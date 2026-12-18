@@ -51,3 +51,4 @@ ml/data/
 ml/runs/
 *.onnx
 *.tflite
+*.pdf
