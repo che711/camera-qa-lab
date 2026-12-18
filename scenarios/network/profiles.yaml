@@ -1,0 +1,56 @@
+# Профили плохой сети для tc netem. Тест выбирает профиль по имени.
+# Числа стартовые, потом подстраиваются под реальные замеры.
+#
+# Поля профиля или шага:
+#   delay_ms   — задержка каждого пакета
+#   jitter_ms  — разброс задержки: 50 ± 30 значит от 20 до 80 мс (равномерно)
+#   loss_pct   — доля потерянных пакетов, 0–100
+#   rate_kbit  — скорость канала; нет поля — без ограничения
+#
+# Профиль из шагов меняет правила во время теста. Шаг длится duration_s секунд,
+# берёт правила другого профиля (use) и/или задаёт свои.
+#
+# Посмотреть команды без root: python -m stand.common.netem show lte_rural --dev eth1
+
+profiles:
+  good_wifi:
+    title: Хороший домашний Wi-Fi
+    delay_ms: 20
+    loss_pct: 0.1
+
+  busy_wifi:
+    title: Перегруженный Wi-Fi
+    delay_ms: 50
+    jitter_ms: 30
+    loss_pct: 2
+
+  lte_rural:
+    title: LTE за городом
+    delay_ms: 80
+    jitter_ms: 40
+    loss_pct: 1
+    rate_kbit: 2000
+
+  weak_3g:
+    title: Слабый 3G
+    delay_ms: 200
+    jitter_ms: 80
+    loss_pct: 1
+    rate_kbit: 500
+
+  tunnel:
+    title: Тоннель — обрыв на 5 с
+    steps:
+      - {duration_s: 30, use: good_wifi}
+      - {duration_s: 5, loss_pct: 100}
+      - {duration_s: 30, use: good_wifi}
+
+  staircase:
+    title: Лесенка — скорость падает каждые 20 с, пока поток не сломается
+    steps:
+      - {duration_s: 20, use: good_wifi, rate_kbit: 4000}
+      - {duration_s: 20, use: good_wifi, rate_kbit: 2000}
+      - {duration_s: 20, use: good_wifi, rate_kbit: 1000}
+      - {duration_s: 20, use: good_wifi, rate_kbit: 500}
+      - {duration_s: 20, use: good_wifi, rate_kbit: 250}
+      - {duration_s: 20, use: good_wifi, rate_kbit: 125}
