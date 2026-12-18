@@ -1,0 +1,13 @@
+{
+  "folders": [
+    { "name": "test-screen", "path": "firmware/test-screen" },
+    { "name": "camera-qa-lab (корень)", "path": "." }
+  ],
+  "settings": {
+    "files.exclude": { "**/.pio": true },
+    "search.exclude": { "**/.pio": true }
+  },
+  "extensions": {
+    "recommendations": ["platformio.platformio-ide"]
+  }
+}

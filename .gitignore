@@ -1,0 +1,53 @@
+# Секреты
+.env
+*.env.local
+**/secrets.h
+
+# Редакторы и ОС
+.vscode/
+.idea/
+.DS_Store
+
+# SolidCraft: файл блокировки открытой модели
+.~*.lock
+
+# PlatformIO (test-screen, fleet)
+.pio/
+
+# ESP-IDF (p4-camera): sdkconfig.defaults и dependencies.lock коммитятся
+build/
+managed_components/
+sdkconfig
+sdkconfig.old
+
+# Python (stand, sim, ml)
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Go (platform)
+platform/bin/
+*.test
+coverage.out
+
+# Playwright / Node (зритель видео)
+node_modules/
+test-results/
+playwright-report/
+
+# Прогоны: сырые результаты — локально, примеры для README — в results/
+out/
+allure-results/
+allure-report/
+
+# Тяжёлые и чужие данные — скачиваются скриптом, не коммитятся
+assets/video/
+*.y4m
+*.mp4
+ml/data/
+ml/runs/
+*.onnx
+*.tflite
