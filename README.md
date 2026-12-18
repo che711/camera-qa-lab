@@ -2,7 +2,9 @@
 
 Автоматизированный стенд hardware-in-the-loop для IP-камеры на ESP32-P4: как камера ведёт себя при плохой сети и сетевых сбоях, при обновлении по воздуху и проблемах с питанием. Плюс оценка AI-агента на железе и платформа результатов с CI и режимом без железа.
 
-**Статус:** начало работы. Пока в репозитории только экран для быстрых проверок (`test-screen`) и его корпус.
+[![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
+
+**Статус:** идёт v0.1. Готовы основа стенда (общий формат результатов, профили плохой сети, CI) и экран для быстрых проверок (`test-screen`) с корпусом. Следующее — цепочка видео компонента 1 и `make demo`.
 
 ## Компоненты
 
@@ -23,20 +25,21 @@
 
 ```text
 README.md        что это, схема, как запустить, результаты
-docs/            архитектура, ограничения, решения
-firmware/        test-screen/ (есть), p4-camera/, fleet/, lamp/, light-sensor/
+Makefile         make help — все команды
+docs/            архитектура, решения
+firmware/        test-screen/ (есть); позже p4-camera/, fleet/, lamp/, light-sensor/
 hardware/        test-screen/ (есть): корпус экрана
-stand/           оркестратор и проверки: video/, ota/, agent/, power/, common/
-platform/        сервис результатов
-ml/              обучение и проверка модели детекции
-sim/             режим без железа
-scenarios/       сценарии и профили в YAML
+stand/common/    общий код: формат результатов, профили netem
+stand/video/     компонент 1 (заготовка); позже ota/, agent/, power/
+scenarios/       сценарии и профили в YAML: network/profiles.yaml
+sim/             режим без железа (план)
 results/         результаты настоящих прогонов
-tools/           вспомогательное
+tests/           тесты самого стенда
 .github/         CI
+platform/, ml/, tools/   появятся вместе со своими компонентами
 ```
 
-Папки появляются вместе с компонентами.
+Подробнее — в [docs/architecture.md](docs/architecture.md), почему так — в [docs/decisions.md](docs/decisions.md).
 
 ## Результаты
 
@@ -46,9 +49,21 @@ tools/           вспомогательное
 {"component": "video", "version": "p4-camera-0.3.0", "commit": "a1b2c3d", "scenario": "lte_rural", "metric": "latency_p95_ms", "value": 412, "run_id": "2027-01-10T21:04:11Z"}
 ```
 
+Поля и правила — в [docs/architecture.md](docs/architecture.md#формат-результатов).
+
 ## Быстрый старт
 
-Пока работает только экран:
+Стенд (Python 3.11+):
+
+```bash
+make check                               # окружение .venv, стиль, тесты
+.venv/bin/python -m stand.common.netem list                          # профили сети
+.venv/bin/python -m stand.common.netem show tunnel --dev enx0 --ingress  # команды tc, без запуска
+```
+
+`make demo` (стенд без железа) и `make hil` (прогон на железе) появятся вместе с цепочкой видео.
+
+Экран:
 
 ```bash
 cd firmware/test-screen

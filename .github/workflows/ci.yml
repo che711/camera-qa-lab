@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  stand:
+    name: Стенд (Python)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Зависимости
+        run: pip install -e ".[dev]"
+
+      - name: Стиль
+        run: |
+          ruff check --output-format=github .
+          ruff format --check .
+
+      - name: Тесты
+        run: pytest --junitxml=out/junit.xml
+
+      - name: Формат results/
+        run: python -m stand.common.results check results
+
+      - name: Отчёт тестов
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-stand
+          path: out/junit.xml
+          if-no-files-found: ignore
+
+  firmware-test-screen:
+    name: Прошивка test-screen
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/test-screen/platformio.ini') }}
+
+      - name: PlatformIO
+        run: pip install platformio
+
+      # Без secrets.h прошивка собирается без Wi-Fi и OTA — как раз то, что есть в CI.
+      - name: Сборка
+        run: pio run -d firmware/test-screen -e s3

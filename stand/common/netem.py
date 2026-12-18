@@ -17,6 +17,7 @@ netem работает только на исходящем трафике ин�
 from __future__ import annotations
 
 import argparse
+import contextlib
 import re
 import subprocess
 import sys
@@ -68,7 +69,8 @@ class Impairment:
         if self.loss_pct > 100:
             raise ValueError(f"loss_pct: ожидается 0–100, получено {self.loss_pct!r}")
         if self.rate_kbit is not None and (
-            not isinstance(self.rate_kbit, int) or isinstance(self.rate_kbit, bool)
+            not isinstance(self.rate_kbit, int)
+            or isinstance(self.rate_kbit, bool)
             or self.rate_kbit <= 0
         ):
             raise ValueError(f"rate_kbit: ожидается целое > 0, получено {self.rate_kbit!r}")
@@ -175,7 +177,7 @@ def load_profiles(path: Path | str = DEFAULT_PROFILES) -> dict[str, Profile]:
             base: dict[str, Any] = {}
             if "use" in params:
                 ref = params.pop("use")
-                if ref not in profiles:
+                if ref not in profiles or not profiles[ref].is_static:
                     raise ValueError(f"{where}: use: {ref!r} — нет такого профиля без шагов")
                 base = asdict(profiles[ref].steps[0].impairment)
             steps.append(Step(float(duration), _impairment({**base, **params}, where)))
@@ -261,10 +263,8 @@ class Netem:
     def teardown(self) -> None:
         """Убирает правила. Чего нет — пропускает: команда может упасть, это нормально."""
         for cmd in teardown_commands(self.dev, ingress=self.ingress, ifb=self.ifb):
-            try:
+            with contextlib.suppress(subprocess.CalledProcessError):
                 self._run(self._prefix + cmd)
-            except subprocess.CalledProcessError:
-                pass
 
     def play(
         self,
@@ -314,9 +314,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "list":
         for p in profiles.values():
             if p.is_static:
-                print(f"{p.name:<12} {p.title}: {p.steps[0].impairment.describe()}")
+                summary = p.steps[0].impairment.describe()
             else:
-                print(f"{p.name:<12} {p.title}: {len(p.steps)} шагов, {_num(p.duration_s or 0)} с")
+                summary = f"шагов: {len(p.steps)}, всего {_num(p.duration_s or 0)} с"
+            print(f"{p.name:<12} {p.title}: {summary}")
         return 0
 
     if args.name not in profiles:
