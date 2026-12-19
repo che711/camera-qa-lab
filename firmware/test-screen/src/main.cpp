@@ -1,13 +1,16 @@
 // test_card: проверка связки ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
 // Меню из шести плиток: цвета, рисование, SD-карта, сведения, скорость, калибровка.
-// Если есть src/secrets.h — Wi-Fi и прошивка по воздуху (ArduinoOTA, tcard.local).
+// Если есть src/secrets.h — Wi-Fi, прошивка по воздуху (ArduinoOTA, tcard.local)
+// и веб-страница http://tcard.local/ с часами и кнопками.
 #include <Arduino.h>
 #include <ArduinoOTA.h>
 #include <SD.h>
 #include <SPI.h>
 #include <Preferences.h>
+#include <WebServer.h>
 #include <WiFi.h>
 #include <stdarg.h>
+#include <time.h>
 
 #include "lgfx_setup.h"
 #include "pins.h"
@@ -90,16 +93,115 @@ static void netBegin() {
 #endif
 }
 
+// ---------------- веб-страница ----------------
+// Обработчики вызываются из netService(), то есть из цикла любого экрана. Поэтому кнопки
+// не рисуют на дисплее, а трогают только подсветку: текущий экран остаётся как был.
+
+#if HAVE_WIFI
+static WebServer http(80);
+static uint8_t brightness = LCD_BRIGHTNESS;
+
+static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>test_card</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:24px;text-align:center}
+ #clock{font-size:clamp(48px,16vw,120px);font-variant-numeric:tabular-nums;font-weight:600;margin:8px 0}
+ #date,#info{color:#999}
+ .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:24px 0}
+ button{font-size:18px;padding:14px 22px;border:0;border-radius:10px;background:#2a5bd7;color:#fff;cursor:pointer}
+ button:active{transform:scale(.97)} button.warn{background:#b33}
+ #msg{min-height:1.4em;color:#8c8}
+</style></head><body>
+<div id="clock">--:--:--</div><div id="date">время ещё не получено</div>
+<div class="row">
+ <button onclick="act('blink')">Мигнуть подсветкой</button>
+ <button onclick="act('brightness?delta=-40')">Темнее</button>
+ <button onclick="act('brightness?delta=40')">Ярче</button>
+ <button class="warn" onclick="confirm('Перезагрузить плату?')&&act('restart')">Перезагрузить</button>
+</div>
+<div id="msg"></div><div id="info"></div>
+<script>
+const $=id=>document.getElementById(id);
+async function tick(){
+ try{
+  const s=await (await fetch('/api/status')).json();
+  $('clock').textContent=s.synced?s.time:'--:--:--';
+  $('date').textContent=s.synced?s.date:'время ещё не получено (NTP)';
+  $('info').textContent=`${s.ip} · сигнал ${s.rssi} дБм · свободно ${(s.heap/1024).toFixed(0)} КБ · `+
+    `подсветка ${s.brightness}/255 · работает ${Math.floor(s.uptime/60)} мин`;
+ }catch(e){$('info').textContent='плата не отвечает'}
+}
+async function act(path){
+ try{const r=await fetch('/api/'+path,{method:'POST'});$('msg').textContent=await r.text();}
+ catch(e){$('msg').textContent='ошибка: '+e}
+ tick();
+}
+tick();setInterval(tick,1000);
+</script></body></html>)HTML";
+
+static void httpSetup() {
+  http.on("/", HTTP_GET, []() { http.send_P(200, "text/html; charset=utf-8", PAGE); });
+
+  http.on("/api/status", HTTP_GET, []() {
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    bool synced = t.tm_year + 1900 >= 2024;  // до первой синхронизации часы стоят в 1970
+    char clock[16], date[16], json[256];
+    strftime(clock, sizeof clock, "%H:%M:%S", &t);
+    strftime(date, sizeof date, "%d.%m.%Y", &t);
+    snprintf(json, sizeof json,
+             "{\"synced\":%s,\"time\":\"%s\",\"date\":\"%s\",\"uptime\":%lu,\"rssi\":%d,"
+             "\"heap\":%u,\"brightness\":%u,\"ip\":\"%s\"}",
+             synced ? "true" : "false", clock, date, (unsigned long)(millis() / 1000), WiFi.RSSI(),
+             (unsigned)ESP.getFreeHeap(), brightness, WiFi.localIP().toString().c_str());
+    http.send(200, "application/json", json);
+  });
+
+  http.on("/api/blink", HTTP_POST, []() {
+    for (int i = 0; i < 3; i++) {
+      lcd.setBrightness(0);
+      delay(150);
+      lcd.setBrightness(brightness);
+      delay(150);
+    }
+    http.send(200, "text/plain; charset=utf-8", "мигнул");
+  });
+
+  http.on("/api/brightness", HTTP_POST, []() {
+    int v = http.hasArg("value") ? http.arg("value").toInt() : brightness + http.arg("delta").toInt();
+    brightness = constrain(v, 10, 255);  // совсем в ноль не гасим: иначе экран выглядит мёртвым
+    lcd.setBrightness(brightness);
+    http.send(200, "text/plain; charset=utf-8", "подсветка " + String(brightness) + "/255");
+  });
+
+  http.on("/api/restart", HTTP_POST, []() {
+    http.send(200, "text/plain; charset=utf-8", "перезагружаюсь...");
+    delay(300);
+    ESP.restart();
+  });
+
+  http.onNotFound([]() { http.send(404, "text/plain; charset=utf-8", "нет такой страницы"); });
+  http.begin();
+}
+#endif
+
 // Вызывается из опроса тача, то есть из цикла любого экрана.
 static void netService() {
 #if HAVE_WIFI
   if (WiFi.status() != WL_CONNECTED) return;
   if (!otaReady) {
     ArduinoOTA.begin();
+    httpSetup();
+    configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
     otaReady = true;
-    Serial.printf("Wi-Fi: %s, OTA: %s.local\n", WiFi.localIP().toString().c_str(), OTA_HOSTNAME);
+    Serial.printf("Wi-Fi: %s, OTA: %s.local, web: http://%s.local/\n", WiFi.localIP().toString().c_str(),
+                  OTA_HOSTNAME, OTA_HOSTNAME);
   }
   ArduinoOTA.handle();
+  http.handleClient();
 #endif
 }
 
