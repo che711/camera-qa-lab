@@ -32,8 +32,8 @@ test: install  ## тесты стенда, отчёт в out/junit.xml
 check: lint test  ## всё, что проверяет CI для Python
 	$(BIN)/python -m stand.common.results check results
 
-firmware:  ## собрать прошивку test-screen (нужен PlatformIO)
-	pio run -d firmware/test-screen -e s3
+firmware:  ## собрать прошивку testcard (нужен PlatformIO)
+	pio run -d firmware/testcard -e s3
 
 clean:  ## удалить временные файлы
 	rm -rf out .pytest_cache .ruff_cache

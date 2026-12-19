@@ -1,6 +1,6 @@
 {
   "folders": [
-    { "name": "test-screen", "path": "firmware/test-screen" },
+    { "name": "testcard", "path": "firmware/testcard" },
     { "name": "camera-qa-lab (корень)", "path": "." }
   ],
   "settings": {

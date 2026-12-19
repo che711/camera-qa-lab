@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Статус:** идёт v0.1. Готовы основа стенда (общий формат результатов, профили плохой сети, CI) и экран для быстрых проверок (`test-screen`) с корпусом. Следующее — цепочка видео компонента 1 и `make demo`.
+**Статус:** идёт v0.1. Готовы основа стенда (общий формат результатов, профили плохой сети, CI) и экран для быстрых проверок (`testcard`) с корпусом. Следующее — цепочка видео компонента 1 и `make demo`.
 
 ## Компоненты
 
@@ -27,8 +27,8 @@
 README.md        что это, схема, как запустить, результаты
 Makefile         make help — все команды
 docs/            архитектура, решения
-firmware/        test-screen/ (есть); позже p4-camera/, fleet/, lamp/, light-sensor/
-hardware/        test-screen/ (есть): корпус экрана
+firmware/        testcard/ (есть); позже p4-camera/, fleet/, lamp/, light-sensor/
+hardware/        testcard/ (есть): корпус экрана
 stand/common/    общий код: формат результатов, профили netem
 stand/video/     компонент 1 (заготовка); позже ota/, agent/, power/
 scenarios/       сценарии и профили в YAML: network/profiles.yaml
@@ -66,13 +66,13 @@ make check                               # окружение .venv, стиль,
 Экран:
 
 ```bash
-cd firmware/test-screen
+cd firmware/testcard
 pio run -e s3 -t upload
 ```
 
-Подробности — в [firmware/test-screen/README.md](firmware/test-screen/README.md).
+Подробности — в [firmware/testcard/README.md](firmware/testcard/README.md).
 
-В VS Code открывайте `camera-qa-lab.code-workspace`: PlatformIO найдёт проект в `firmware/test-screen`.
+В VS Code открывайте `camera-qa-lab.code-workspace`: PlatformIO найдёт проект в `firmware/testcard`.
 
 ## Лицензии
 

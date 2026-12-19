@@ -48,8 +48,8 @@ jobs:
           path: out/junit.xml
           if-no-files-found: ignore
 
-  firmware-test-screen:
-    name: Прошивка test-screen
+  firmware-testcard:
+    name: Прошивка testcard
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -61,11 +61,11 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-${{ runner.os }}-${{ hashFiles('firmware/test-screen/platformio.ini') }}
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/testcard/platformio.ini') }}
 
       - name: PlatformIO
         run: pip install platformio
 
       # Без secrets.h прошивка собирается без Wi-Fi и OTA — как раз то, что есть в CI.
       - name: Сборка
-        run: pio run -d firmware/test-screen -e s3
+        run: pio run -d firmware/testcard -e s3

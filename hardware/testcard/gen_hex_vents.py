@@ -6,9 +6,9 @@ one sketch of pointy hexagons per face, each cut by one extrude.
   - back cover: honeycomb over the whole plate inside the lip, except a solid strip
     along the magnets (through holes: they hold the case to the outside pad); hexagons
     are clipped by the strip, so its edges are straight
-  - side walls (±X) and end walls (±Y): 3 rows, vertex up along Z (prints without supports)
-  - left wall (-X): no hexes around the DC jack hole (DcJackHole); back cover: none under
-    the jack clamp (DcClampPad / DcClampStop)
+  - side walls (±X) and end walls (±Y): rows that fit between Z_LO and Z_HI (4 at D 29),
+    vertex up along Z (prints without supports)
+  - end walls: none around the cable keyhole (CableHole at kh_z, CableSlot up to the rim)
 
 Frame: case centred in XY, Z = 0 front face, Z = D rear rim. Positions are numbers,
 so rerun this after changing D or the cable hole, and replace the Hex* features.
@@ -25,7 +25,7 @@ PX = S + WEB       # pitch along a row
 PY = PX * math.sqrt(3) / 2   # row pitch
 R = S / math.sqrt(3)         # circumradius (vertex distance)
 
-D, COV_T, WALL = 24.0, 1.5, 2.0
+D, COV_T, WALL = 29.0, 1.5, 2.0
 
 # back cover
 COVER_XL, COVER_YL = 25.6, 48.8          # hexes stay inside the lip
@@ -36,15 +36,12 @@ STRIP_Y = (ESP_Y - MAG_PITCH - BOSS_R - BOSS_KEEP, ESP_Y + MAG_PITCH + BOSS_R + 
 MIN_PIECE = 2.0                                   # mm2: smaller clipped pieces are left solid
 
 # walls: rows between the front plate and the cover lip
-Z_LO, Z_HI = 3.0, 21.0
-ZC = (2.5 + 21.0) / 2
+Z_LO, Z_HI = 3.0, D - 3.0
+N_ROWS = int((Z_HI - Z_LO - 2 * R) // PY) + 1
+ZC = (Z_LO + Z_HI) / 2
 SIDE_YL = 46.0                     # clear of the corner columns (|y| >= 47.5)
 END_XL = 23.0                      # clear of the corner columns (|x| >= 24)
-KH_Z, KH_R, KH_W, KH_KEEP = D - 10.5, 2.5, 1.0, 1.5   # cable keyhole on the end walls
-# DC jack 5.5x2.1 on the left wall (-X): hole r = dc_hole/2 at (Y dc_y, Z dc_z)
-DC_Y, DC_Z, DC_R, DC_KEEP = -42.0, 16.0, 5.15, 1.5
-# jack clamp on the cover (x, y box): hexes touching it are left solid (dc_len 7 needs x up to -20.7; -13 leaves room up to dc_len 14.5)
-CLAMP_X, CLAMP_Y = (-30.0, -13.0), (-48.0, -37.5)
+KH_Z, KH_R, KH_W, KH_KEEP = 13.5, 2.5, 1.0, 1.5   # cable keyhole on the end walls (kh_z)
 
 
 def hexagon(cx, cy):
@@ -110,21 +107,16 @@ def cover_polys():
         cy = k * PY
         if abs(cx) + S / 2 > COVER_XL or abs(cy) + R > COVER_YL:
             continue
-        if (cx + S / 2 > CLAMP_X[0] and cx - S / 2 < CLAMP_X[1]
-                and cy + R > CLAMP_Y[0] and cy - R < CLAMP_Y[1]):
-            continue
         out += minus_strip(hexagon(cx, cy))
     return out
 
 
-def wall_centres(half_len, keyhole, dc_jack=False):
+def wall_centres(half_len, keyhole):
     """(u, z) centres on a wall; u runs along the wall."""
     out = []
-    for u, k in grid((-1, 0, 1), 8):
-        z = ZC + k * PY
+    for u, k in grid(range(N_ROWS), 8):
+        z = ZC + (k - (N_ROWS - 1) / 2) * PY
         if z - R < Z_LO or z + R > Z_HI or abs(u) + S / 2 > half_len:
-            continue
-        if dc_jack and dist_to_hex((DC_Y, DC_Z), u, z) < DC_R + DC_KEEP:
             continue
         if keyhole:
             if dist_to_hex((0.0, KH_Z), u, z) < KH_R + KH_KEEP:
@@ -159,14 +151,13 @@ def main():
     hex_area = 1.5 * math.sqrt(3) * R * R
     cover = cover_polys()
     side = wall_centres(SIDE_YL, keyhole=False)
-    side_l = wall_centres(SIDE_YL, keyhole=False, dc_jack=True)
     end = wall_centres(END_XL, keyhole=True)
     cmds = []
     cmds += sketch_cut("HexCover", "XY", "D + cov_t", [], "cov_t + 0.1", "negative", "Cover",
                        polys=cover)
     # YZ plane: sketch x = +Y, y = +Z
     cmds += sketch_cut("HexSideR", "YZ", "W/2", side, "wall + 0.2", "negative", "Case")
-    cmds += sketch_cut("HexSideL", "YZ", "-W/2", side_l, "wall + 0.2", "positive", "Case")
+    cmds += sketch_cut("HexSideL", "YZ", "-W/2", side, "wall + 0.2", "positive", "Case")
     # XZ plane: sketch x = +X, y = -Z
     end_xz = [(u, -z) for u, z in end]
     cmds += sketch_cut("HexEndB", "XZ", "L/2", end_xz, "wall + 0.2", "negative", "Case")
@@ -174,9 +165,9 @@ def main():
     with open(sys.argv[1], "w") as f:
         json.dump(cmds, f)
     removed_cover = sum(area(p) for p in cover) * COV_T
-    removed_walls = (len(side) + len(side_l) + 2 * len(end)) * hex_area * WALL
-    print(f"cover {len(cover)} pieces, side walls {len(side)} / {len(side_l)} (left, DC jack), "
-          f"end wall {len(end)} each")
+    removed_walls = (2 * len(side) + 2 * len(end)) * hex_area * WALL
+    print(f"cover {len(cover)} pieces, side wall {len(side)} each, end wall {len(end)} each, "
+          f"{N_ROWS} rows")
     print(f"removed: cover {removed_cover:.2f} mm3, walls {removed_walls:.2f} mm3")
 
 
