@@ -65,6 +65,9 @@
 #ifndef LCD_BRIGHTNESS
 #define LCD_BRIGHTNESS 200      // 0–255
 #endif
+#ifndef TIME_ZONE
+#define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // часы веб-страницы: Europe/Warsaw (POSIX TZ)
+#endif
 #ifndef OTA_HOSTNAME
 #define OTA_HOSTNAME  "tcard"   // адрес tcard.local; сеть — в src/secrets.h
 #endif

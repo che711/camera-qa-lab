@@ -1,13 +1,16 @@
 // test_card: проверка связки ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
 // Меню из шести плиток: цвета, рисование, SD-карта, сведения, скорость, калибровка.
-// Если есть src/secrets.h — Wi-Fi и прошивка по воздуху (ArduinoOTA, tcard.local).
+// Если есть src/secrets.h — Wi-Fi, прошивка по воздуху (ArduinoOTA, tcard.local)
+// и веб-страница http://tcard.local/ с часами и кнопками.
 #include <Arduino.h>
 #include <ArduinoOTA.h>
 #include <SD.h>
 #include <SPI.h>
 #include <Preferences.h>
+#include <WebServer.h>
 #include <WiFi.h>
 #include <stdarg.h>
+#include <time.h>
 
 #include "lgfx_setup.h"
 #include "pins.h"
@@ -28,6 +31,67 @@ static Preferences prefs;
 static const int HDR_H = 40;
 static const uint16_t HDR_BG = 0x2129;   // тёмно-синий
 static const uint16_t BTN_GREY = 0x4208;
+
+// ---------------- зеркало экрана для веб-страницы ----------------
+// Прошивка запоминает, что сейчас на дисплее: заголовок, кнопки и строки текста.
+// Страница рисует то же самое, а нажатие в браузере приходит как виртуальное касание
+// и обрабатывается тем же кодом экранов, что и палец (см. touchNow).
+
+struct UiButton {
+  int16_t x, y, w, h;
+  const char* label;  // строковые литералы: указатель живёт всё время
+  uint16_t color;
+};
+
+static struct {
+  uint32_t rev = 0;  // растёт при каждом изменении: странице есть смысл перерисоваться
+  char title[24] = "";
+  char hint[48] = "";
+  int32_t bg = -1;  // заливка всего экрана (RGB565) или -1
+  int8_t hdr = 1;   // шапка: 0 — нет, 1 — с заголовком, 2 — пустая (в ней свои кнопки)
+  UiButton btn[16];
+  int nbtn = 0;
+  struct {
+    char text[112];
+    uint16_t color;
+  } line[16];
+  int nline = 0;
+} ui;
+
+static void uiScreen(const char* title, const char* hint = "", int32_t bg = -1, int8_t hdr = 1) {
+  strlcpy(ui.title, title, sizeof ui.title);
+  strlcpy(ui.hint, hint, sizeof ui.hint);
+  ui.bg = bg;
+  ui.hdr = hdr;
+  ui.nbtn = 0;
+  ui.nline = 0;
+  ui.rev++;
+}
+
+static void uiButton(int16_t x, int16_t y, int16_t w, int16_t h, const char* label, uint16_t color) {
+  int i = 0;
+  while (i < ui.nbtn && !(ui.btn[i].x == x && ui.btn[i].y == y)) i++;  // перерисовка той же кнопки
+  if (i == ui.nbtn) {
+    if (ui.nbtn == 16) return;
+    ui.nbtn++;
+  }
+  ui.btn[i] = {x, y, w, h, label, color};
+  ui.rev++;
+}
+
+static void uiLine(int row, const char* text, uint16_t color) {
+  if (row < 0 || row >= 16) return;
+  for (int i = ui.nline; i < row; i++) ui.line[i].text[0] = 0;
+  if (row >= ui.nline) ui.nline = row + 1;
+  strlcpy(ui.line[row].text, text, sizeof ui.line[row].text);
+  ui.line[row].color = color;
+  ui.rev++;
+}
+
+// Виртуальное касание из браузера: точка считается нажатой до vtUntil (millis).
+static int vtX, vtY;
+static uint32_t vtUntil = 0;
+static bool vtPressed() { return vtUntil && int32_t(vtUntil - millis()) > 0; }
 
 // ---------------- Wi-Fi и OTA ----------------
 
@@ -90,16 +154,246 @@ static void netBegin() {
 #endif
 }
 
+// ---------------- веб-страница ----------------
+// Обработчики вызываются из netService(), то есть из цикла любого экрана. Поэтому кнопки
+// не рисуют на дисплее, а трогают только подсветку: текущий экран остаётся как был.
+
+#if HAVE_WIFI
+static WebServer http(80);
+static uint8_t brightness = LCD_BRIGHTNESS;
+
+static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>test_card</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#111;color:#eee;margin:0;padding:16px;text-align:center}
+ #clock{font-size:clamp(36px,10vw,72px);font-variant-numeric:tabular-nums;font-weight:600}
+ #date,#info,#note{color:#999;font-size:14px}
+ #screen{position:relative;margin:16px auto;width:min(100%,720px);aspect-ratio:480/320;background:#000;
+  border:6px solid #333;border-radius:10px;overflow:hidden;touch-action:none;user-select:none;cursor:crosshair}
+ #hdr{position:absolute;left:0;top:0;right:0;height:12.5%;background:#212c4a;display:flex;align-items:center;
+  padding-left:2%;font-weight:700;pointer-events:none}
+ #hint{position:absolute;right:2%;bottom:3%;color:#ccc;background:#0008;padding:0 .4em;pointer-events:none}
+ .b{position:absolute;border-radius:.5em;display:flex;align-items:center;justify-content:center;font-weight:700;
+  color:#fff;cursor:pointer;box-sizing:border-box}
+ .b:active{filter:brightness(1.4)}
+ #lines{position:absolute;left:2%;top:15%;text-align:left;white-space:pre;font-family:monospace;pointer-events:none}
+ canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+ button{font-size:16px;padding:10px 18px;border:0;border-radius:10px;background:#2a5bd7;color:#fff;cursor:pointer}
+ button.warn{background:#b33}
+</style></head><body>
+<div id="clock">--:--:--</div><div id="date">время ещё не получено</div>
+<div id="screen"><canvas id="ink" width="480" height="320"></canvas><div id="hdr"></div><div id="lines"></div>
+ <div id="hint"></div></div>
+<div id="note">Это копия дисплея: нажатие здесь — то же, что касание пальцем. Калибровка — только на самом экране.</div>
+<div class="row">
+ <button onclick="act('blink')">Мигнуть подсветкой</button>
+ <button onclick="act('brightness?delta=-40')">Темнее</button>
+ <button onclick="act('brightness?delta=40')">Ярче</button>
+ <button class="warn" onclick="confirm('Перезагрузить плату?')&&act('restart')">Перезагрузить</button>
+</div>
+<div id="info"></div>
+<script>
+const $=id=>document.getElementById(id), scr=$('screen'), ink=$('ink').getContext('2d');
+let W=480,H=320,rev=-1,title='',inkColor='#fff',busy=false,pending=null,down=false;
+const k=()=>scr.clientWidth/W;
+
+async function tick(){
+ try{
+  const s=await (await fetch('/api/status')).json();
+  $('clock').textContent=s.synced?s.time:'--:--:--';
+  $('date').textContent=s.synced?s.date:'время ещё не получено (NTP)';
+  $('info').textContent=`${s.ip} · сигнал ${s.rssi} дБм · свободно ${(s.heap/1024).toFixed(0)} КБ · `+
+   `подсветка ${s.brightness}/255 · работает ${Math.floor(s.uptime/60)} мин`;
+ }catch(e){$('info').textContent='плата не отвечает'}
+}
+async function act(path){
+ try{await fetch('/api/'+path,{method:'POST'})}catch(e){}
+ tick();
+}
+function render(u){
+ if(u.title!==title){ink.clearRect(0,0,W,H);title=u.title}
+ W=u.w;H=u.h;const s=k();
+ scr.style.background=u.bg||'#000';
+ const hdr=$('hdr');hdr.style.display=u.header?'flex':'none';hdr.textContent=u.title;hdr.style.fontSize=18*s+'px';
+ $('hint').textContent=u.hint;$('hint').style.fontSize=13*s+'px';
+ scr.querySelectorAll('.b').forEach(e=>e.remove());
+ for(const b of u.buttons){
+  const e=document.createElement('div');e.className='b';e.textContent=b.label;
+  Object.assign(e.style,{left:b.x*s+'px',top:b.y*s+'px',width:b.w*s+'px',height:b.h*s+'px',
+   background:b.color,fontSize:14*s+'px',borderRadius:(b.label?8:0)*s+'px'});
+  e.dataset.x=b.x+b.w/2;e.dataset.y=b.y+b.h/2;e.dataset.label=b.label;e.dataset.color=b.color;
+  scr.appendChild(e);
+ }
+ const L=$('lines');L.style.fontSize=13*s+'px';L.style.lineHeight=18*s+'px';L.innerHTML='';
+ for(const l of u.lines){const d=document.createElement('div');d.textContent=l.t||' ';d.style.color=l.c;L.appendChild(d)}
+}
+async function ui(){
+ try{const u=await (await fetch('/api/ui')).json();if(u.rev!==rev){rev=u.rev;render(u)}}catch(e){}
+}
+async function touch(x,y,mode){
+ pending={x:Math.round(x),y:Math.round(y),mode};
+ if(busy)return;
+ busy=true;
+ while(pending){const p=pending;pending=null;
+  try{await fetch(`/api/touch?x=${p.x}&y=${p.y}&mode=${p.mode}`,{method:'POST'})}catch(e){}}
+ busy=false;setTimeout(ui,120);
+}
+function pos(ev){const r=scr.getBoundingClientRect();return[(ev.clientX-r.left)/r.width*W,(ev.clientY-r.top)/r.height*H]}
+let last=null;
+scr.addEventListener('pointerdown',ev=>{
+ const b=ev.target.closest('.b');
+ if(b){
+  if(b.dataset.label==='Calibrate'&&!confirm('Калибровка делается только пальцем на самом экране. Запустить?'))return;
+  if(title==='Paint'&&!b.dataset.label)inkColor=b.dataset.color;
+  if(b.dataset.label==='Clear')ink.clearRect(0,0,W,H);
+  touch(+b.dataset.x,+b.dataset.y,'tap');return;
+ }
+ const [x,y]=pos(ev);
+ if(title==='Paint'&&y>40){down=true;last=[x,y];scr.setPointerCapture(ev.pointerId);
+  ink.fillStyle=inkColor;ink.beginPath();ink.arc(x,y,3,0,7);ink.fill();touch(x,y,'hold');}
+ else touch(x,y,'tap');
+});
+scr.addEventListener('pointermove',ev=>{
+ if(!down)return;const [x,y]=pos(ev);if(y<=40)return;
+ ink.strokeStyle=inkColor;ink.lineWidth=6;ink.lineCap='round';ink.beginPath();ink.moveTo(...last);ink.lineTo(x,y);ink.stroke();
+ last=[x,y];touch(x,y,'hold');
+});
+const up=ev=>{if(!down)return;down=false;const [x,y]=pos(ev);touch(x,y,'up')};
+scr.addEventListener('pointerup',up);scr.addEventListener('pointercancel',up);
+window.addEventListener('resize',()=>{rev=-1;ui()});
+tick();ui();setInterval(tick,1000);setInterval(ui,500);
+</script></body></html>)HTML";
+
+static void httpSetup() {
+  http.on("/", HTTP_GET, []() { http.send_P(200, "text/html; charset=utf-8", PAGE); });
+
+  http.on("/api/status", HTTP_GET, []() {
+    time_t now = time(nullptr);
+    struct tm t;
+    localtime_r(&now, &t);
+    bool synced = t.tm_year + 1900 >= 2024;  // до первой синхронизации часы стоят в 1970
+    char clock[16], date[16], json[256];
+    strftime(clock, sizeof clock, "%H:%M:%S", &t);
+    strftime(date, sizeof date, "%d.%m.%Y", &t);
+    snprintf(json, sizeof json,
+             "{\"synced\":%s,\"time\":\"%s\",\"date\":\"%s\",\"uptime\":%lu,\"rssi\":%d,"
+             "\"heap\":%u,\"brightness\":%u,\"ip\":\"%s\"}",
+             synced ? "true" : "false", clock, date, (unsigned long)(millis() / 1000), WiFi.RSSI(),
+             (unsigned)ESP.getFreeHeap(), brightness, WiFi.localIP().toString().c_str());
+    http.send(200, "application/json", json);
+  });
+
+  http.on("/api/blink", HTTP_POST, []() {
+    for (int i = 0; i < 3; i++) {
+      lcd.setBrightness(0);
+      delay(150);
+      lcd.setBrightness(brightness);
+      delay(150);
+    }
+    http.send(200, "text/plain; charset=utf-8", "мигнул");
+  });
+
+  http.on("/api/brightness", HTTP_POST, []() {
+    int v = http.hasArg("value") ? http.arg("value").toInt() : brightness + http.arg("delta").toInt();
+    brightness = constrain(v, 10, 255);  // совсем в ноль не гасим: иначе экран выглядит мёртвым
+    lcd.setBrightness(brightness);
+    http.send(200, "text/plain; charset=utf-8", "подсветка " + String(brightness) + "/255");
+  });
+
+  http.on("/api/restart", HTTP_POST, []() {
+    http.send(200, "text/plain; charset=utf-8", "перезагружаюсь...");
+    delay(300);
+    ESP.restart();
+  });
+
+  // Что сейчас на дисплее — для копии экрана на странице.
+  http.on("/api/ui", HTTP_GET, []() {
+    auto str = [](String& o, const char* t) {
+      o += '"';
+      for (; *t; ++t) {
+        if (*t == '"' || *t == '\\') o += '\\';
+        o += (uint8_t)*t < 0x20 ? ' ' : *t;
+      }
+      o += '"';
+    };
+    auto color = [](String& o, uint16_t c) {
+      char b[10];
+      snprintf(b, sizeof b, "\"#%02x%02x%02x\"", ((c >> 11) & 31) * 255 / 31, ((c >> 5) & 63) * 255 / 63,
+               (c & 31) * 255 / 31);
+      o += b;
+    };
+    String o;
+    o.reserve(3072);
+    o += "{\"rev\":" + String(ui.rev) + ",\"w\":" + String(lcd.width()) + ",\"h\":" + String(lcd.height());
+    o += ",\"title\":";
+    str(o, ui.title);
+    o += ",\"header\":";
+    if (ui.hdr == 0) o += "false";
+    else if (ui.hdr == 2) o += "\"\"";
+    else str(o, ui.title);
+    o += ",\"hint\":";
+    str(o, ui.hint);
+    o += ",\"bg\":";
+    if (ui.bg < 0) o += "null";
+    else color(o, ui.bg);
+    o += ",\"buttons\":[";
+    for (int i = 0; i < ui.nbtn; i++) {
+      const UiButton& b = ui.btn[i];
+      if (i) o += ',';
+      o += "{\"x\":" + String(b.x) + ",\"y\":" + String(b.y) + ",\"w\":" + String(b.w) + ",\"h\":" + String(b.h);
+      o += ",\"label\":";
+      str(o, b.label);
+      o += ",\"color\":";
+      color(o, b.color);
+      o += '}';
+    }
+    o += "],\"lines\":[";
+    for (int i = 0; i < ui.nline; i++) {
+      if (i) o += ',';
+      o += "{\"t\":";
+      str(o, ui.line[i].text);
+      o += ",\"c\":";
+      color(o, ui.line[i].color);
+      o += '}';
+    }
+    o += "]}";
+    http.send(200, "application/json", o);
+  });
+
+  // Касание из браузера: tap — короткое нажатие, hold — держать (рисование), up — отпустить.
+  http.on("/api/touch", HTTP_POST, []() {
+    vtX = constrain(http.arg("x").toInt(), 0, lcd.width() - 1);
+    vtY = constrain(http.arg("y").toInt(), 0, lcd.height() - 1);
+    String mode = http.arg("mode");
+    if (mode == "up")
+      vtUntil = 0;
+    else
+      vtUntil = (millis() + (mode == "hold" ? 300 : 60)) | 1;  // 0 значит «не нажато»
+    http.send(200, "text/plain", "ok");
+  });
+
+  http.onNotFound([]() { http.send(404, "text/plain; charset=utf-8", "нет такой страницы"); });
+  http.begin();
+}
+#endif
+
 // Вызывается из опроса тача, то есть из цикла любого экрана.
 static void netService() {
 #if HAVE_WIFI
   if (WiFi.status() != WL_CONNECTED) return;
   if (!otaReady) {
     ArduinoOTA.begin();
+    httpSetup();
+    configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
     otaReady = true;
-    Serial.printf("Wi-Fi: %s, OTA: %s.local\n", WiFi.localIP().toString().c_str(), OTA_HOSTNAME);
+    Serial.printf("Wi-Fi: %s, OTA: %s.local, web: http://%s.local/\n", WiFi.localIP().toString().c_str(),
+                  OTA_HOSTNAME, OTA_HOSTNAME);
   }
   ArduinoOTA.handle();
+  http.handleClient();
 #endif
 }
 
@@ -117,6 +411,11 @@ static String netStatus() {
 
 static bool touchNow(int& x, int& y) {
   netService();
+  if (vtPressed()) {
+    x = vtX;
+    y = vtY;
+    return true;
+  }
   lgfx::touch_point_t tp;
   if (lcd.getTouch(&tp)) {
     x = tp.x;
@@ -151,6 +450,7 @@ struct Button {
 };
 
 static void drawButton(const Button& b) {
+  uiButton(b.x, b.y, b.w, b.h, b.label, b.color);
   lcd.fillRoundRect(b.x, b.y, b.w, b.h, 8, b.color);
   lcd.setFont(&fonts::FreeSansBold9pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
@@ -174,12 +474,17 @@ static void header(const char* title) {
   lcd.setTextDatum(textdatum_t::middle_left);
   lcd.setTextColor(TFT_WHITE);
   lcd.drawString(title, 10, HDR_H / 2);
+  uiScreen(title);
 }
 
 static int logY;
 static bool logToSerial = true;
 
-static void logStart() { logY = HDR_H + 8; }
+static void logStart() {
+  logY = HDR_H + 8;
+  ui.nline = 0;
+  ui.rev++;
+}
 
 static void logf(uint16_t color, const char* fmt, ...) {
   char buf[112];
@@ -191,6 +496,7 @@ static void logf(uint16_t color, const char* fmt, ...) {
   lcd.setTextDatum(textdatum_t::top_left);
   lcd.setTextColor(color, TFT_BLACK);
   lcd.drawString(buf, 10, logY);
+  uiLine((logY - (HDR_H + 8)) / 18, buf, color);
   logY += 18;
   if (logToSerial) Serial.println(buf);
 }
@@ -198,6 +504,7 @@ static void logf(uint16_t color, const char* fmt, ...) {
 // ---------------- калибровка ----------------
 
 static void calibrate() {
+  uiScreen("Calibrate", "only on the device: touch the arrow tips", -1, 0);
   lcd.fillScreen(TFT_BLACK);
   lcd.setFont(&fonts::FreeSans9pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
@@ -264,6 +571,8 @@ static void screenColors() {
     lcd.setTextDatum(textdatum_t::bottom_right);
     lcd.setTextColor(TFT_WHITE, TFT_BLACK);
     lcd.drawString(lbl, W - 30, H - 30);
+    static const int32_t solid[] = {TFT_RED, TFT_GREEN, TFT_BLUE, TFT_WHITE, TFT_BLACK};
+    uiScreen("Colors", lbl, i < 5 ? solid[i] : -1, 0);
     Serial.printf("colors: %s\n", names[i]);
 
     int x, y;
@@ -286,10 +595,12 @@ static void screenPaint() {
     for (int i = 0; i < NP; i++) {
       int x = 8 + i * (SW + SG);
       lcd.fillRect(x, 6, SW, 28, pal[i]);
+      uiButton(x, 6, SW, 28, "", pal[i]);
       if (pal[i] == color) lcd.drawRect(x - 3, 3, SW + 6, 34, TFT_WHITE);
     }
   };
 
+  uiScreen("Paint", "draw with the mouse", -1, 2);
   lcd.fillScreen(TFT_BLACK);
   lcd.fillRect(0, 0, W, HDR_H, HDR_BG);
   drawSwatches();
