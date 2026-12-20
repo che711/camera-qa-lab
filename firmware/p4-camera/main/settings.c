@@ -1,0 +1,82 @@
+#include "settings.h"
+
+#include <string.h>
+
+#include "esp_log.h"
+#include "nvs.h"
+
+#define NVS_NS       "p4cam"
+#define NVS_KEY      "cam"
+#define SETTINGS_VER 2
+
+static const char *TAG = "settings";
+
+typedef struct {
+    uint32_t version;
+    cam_settings_t s;
+} stored_t;
+
+void settings_defaults(cam_settings_t *s)
+{
+    *s = (cam_settings_t) {
+        .width = 1280,
+        .height = 960,
+        .fps = 45,
+        .quality = 80,
+        .vflip = false,
+        .hmirror = false,
+        .brightness = CAM_CTRL_UNSET,
+        .contrast = CAM_CTRL_UNSET,
+        .saturation = CAM_CTRL_UNSET,
+        .hue = CAM_CTRL_UNSET,
+    };
+}
+
+esp_err_t settings_load(cam_settings_t *s)
+{
+    settings_defaults(s);
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NS, NVS_READONLY, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    stored_t st;
+    size_t len = sizeof(st);
+    err = nvs_get_blob(h, NVS_KEY, &st, &len);
+    nvs_close(h);
+    if (err == ESP_OK && len == sizeof(st) && st.version == SETTINGS_VER) {
+        *s = st.s;
+        ESP_LOGI(TAG, "loaded: %ux%u@%u q%u", s->width, s->height, s->fps, s->quality);
+        return ESP_OK;
+    }
+    return ESP_ERR_NOT_FOUND;
+}
+
+esp_err_t settings_save(const cam_settings_t *s)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    stored_t st = {.version = SETTINGS_VER, .s = *s};
+    err = nvs_set_blob(h, NVS_KEY, &st, sizeof(st));
+    if (err == ESP_OK) {
+        err = nvs_commit(h);
+    }
+    nvs_close(h);
+    return err;
+}
+
+esp_err_t settings_erase(void)
+{
+    nvs_handle_t h;
+    esp_err_t err = nvs_open(NVS_NS, NVS_READWRITE, &h);
+    if (err != ESP_OK) {
+        return err;
+    }
+    nvs_erase_key(h, NVS_KEY);
+    err = nvs_commit(h);
+    nvs_close(h);
+    return err;
+}
