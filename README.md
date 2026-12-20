@@ -27,8 +27,9 @@
 README.md        что это, схема, как запустить, результаты
 Makefile         make help — все команды
 docs/            архитектура, решения
-firmware/        testcard/ (есть); позже p4-camera/, fleet/, lamp/, light-sensor/
-hardware/        testcard/ (есть): корпус экрана
+firmware/        testcard/, p4-camera/ (просмотр в браузере); позже fleet/, lamp/, light-sensor/
+hardware/        testcard/: корпус экрана; p4-camera/: корпус камеры на ESP32-P4
+backups/         заводские прошивки плат, чтобы вернуть их в исходное состояние
 stand/common/    общий код: формат результатов, профили netem
 stand/video/     компонент 1 (заготовка); позже ota/, agent/, power/
 scenarios/       сценарии и профили в YAML: network/profiles.yaml

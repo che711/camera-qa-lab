@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>P4 camera</title>
+<style>
+  :root {
+    --bg: #111418; --panel: #1a1e24; --line: #2a3038; --text: #e6e9ee; --muted: #8a93a0;
+    --accent: #4da3ff; --ok: #3fbf74; --warn: #e0a83a; --bad: #e5534b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .addr { color: var(--muted); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); display: inline-block; }
+  .dot.on { background: var(--ok); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+
+  .stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; display: flex;
+           align-items: center; justify-content: center; min-height: 240px; aspect-ratio: 4 / 3; }
+  .stage img { max-width: 100%; max-height: 100%; display: block; }
+  .stage.full { position: fixed; inset: 0; z-index: 10; border-radius: 0; aspect-ratio: auto; }
+  .grid { position: absolute; pointer-events: none; display: none;
+          background:
+            linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
+            linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% + .5px), transparent calc(66.66% + .5px)); }
+  .grid::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%);
+          background: linear-gradient(rgba(255,80,80,.9), rgba(255,80,80,.9)) center / 1px 100% no-repeat,
+                      linear-gradient(rgba(255,80,80,.9), rgba(255,80,80,.9)) center / 100% 1px no-repeat; }
+  .stage.with-grid .grid { display: block; }
+  .osd { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border-radius: 4px; font: 12px ui-monospace, monospace;
+         background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
+  .badge { position: absolute; right: 8px; top: 8px; padding: 3px 7px; border-radius: 4px; font-size: 12px;
+           background: rgba(0,0,0,.55); }
+  .msg { position: absolute; color: var(--muted); }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+                   padding: 7px 12px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { border-color: var(--accent); color: var(--accent); }
+  button.danger:hover { border-color: var(--bad); color: var(--bad); }
+  select { width: 100%; }
+
+  aside { display: flex; flex-direction: column; gap: 12px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  .row label { flex: 0 0 110px; color: var(--muted); }
+  .row input[type=range] { flex: 1; accent-color: var(--accent); }
+  .row output { flex: 0 0 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .row .reset { padding: 2px 6px; font-size: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 8px 0; cursor: pointer; }
+  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
+  dt { color: var(--muted); }
+  dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+  .bar { height: 8px; background: #0b0d10; border-radius: 4px; overflow: hidden; position: relative; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); left: 0; }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .buttons { display: flex; gap: 8px; }
+  .buttons button { flex: 1; }
+  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel);
+           border: 1px solid var(--line); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  #toast.show { opacity: 1; }
+  #toast.err { border-color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="online" title="связь с камерой"></span>
+  <h1>P4 camera</h1>
+  <span class="addr" id="addr"></span>
+</header>
+
+<main>
+  <div>
+    <div class="stage" id="stage">
+      <img id="view" alt="">
+      <div class="grid" id="grid"></div>
+      <div class="osd" id="osd">—</div>
+      <div class="badge" id="badge">поток</div>
+      <div class="msg" id="msg">подключение…</div>
+    </div>
+    <div class="toolbar">
+      <button id="btnPlay" title="Пробел">Пауза</button>
+      <button id="btnSnap" title="S">Снимок</button>
+      <button id="btnFull" title="F">Во весь экран</button>
+      <button id="btnRotate" title="Перевернуть и отразить: камера стоит вверх ногами">Повернуть 180°</button>
+      <button id="btnGrid" title="G">Сетка</button>
+    </div>
+  </div>
+
+  <aside>
+    <section>
+      <h2>Изображение</h2>
+      <div class="row"><label for="mode">Режим</label><select id="mode"></select></div>
+      <div class="row"><label for="quality">Качество JPEG</label>
+        <input type="range" id="quality" min="10" max="95" step="5"><output id="qualityOut"></output></div>
+      <label class="check"><input type="checkbox" id="vflip"> Перевернуть по вертикали</label>
+      <label class="check"><input type="checkbox" id="hmirror"> Отразить по горизонтали</label>
+      <div id="ctrls"></div>
+    </section>
+
+    <section>
+      <h2>Фокус</h2>
+      <div class="bar"><i id="focusBar"></i><b id="focusPeak"></b></div>
+      <div class="row"><label>Резкость</label><output id="focusVal" style="flex:1;text-align:left">—</output>
+        <button class="reset" id="focusReset">сбросить пик</button></div>
+      <p class="hint">Вращайте объектив, пока полоса не дойдёт до жёлтой метки — максимума резкости. Считается по центру кадра.</p>
+    </section>
+
+    <section>
+      <h2>Состояние</h2>
+      <dl id="status"></dl>
+    </section>
+
+    <section>
+      <div class="buttons">
+        <button id="btnDefaults">По умолчанию</button>
+        <button id="btnRestart" class="danger">Перезагрузить</button>
+      </div>
+    </section>
+  </aside>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const CTRL_NAMES = { brightness: 'Яркость', contrast: 'Контраст', saturation: 'Насыщенность', hue: 'Оттенок' };
+let settings = null, playing = true, statusFails = 0;
+
+function toast(text, err) {
+  const t = $('toast');
+  t.textContent = text; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = '', 2500);
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.status + ' ' + r.statusText);
+  return data;
+}
+
+/* ---------- поток ---------- */
+const view = $('view');
+function startStream() {
+  view.src = '/stream?t=' + Date.now();
+  $('badge').textContent = 'поток'; $('btnPlay').textContent = 'Пауза';
+}
+function pauseStream() {
+  view.src = '/capture?t=' + Date.now();   /* последний кадр вместо потока: соединение закрывается */
+  $('badge').textContent = 'пауза'; $('btnPlay').textContent = 'Смотреть';
+}
+view.onload = () => { $('msg').style.display = 'none'; };
+view.onerror = () => {
+  $('msg').style.display = ''; $('msg').textContent = 'нет картинки, переподключение…';
+  if (playing) setTimeout(startStream, 2000);
+};
+$('btnPlay').onclick = () => { playing = !playing; playing ? startStream() : pauseStream(); };
+
+$('btnSnap').onclick = async () => {
+  try {
+    const r = await fetch('/capture?t=' + Date.now());
+    if (!r.ok) throw new Error(r.status);
+    const blob = await r.blob();
+    const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = `p4cam-${ts}.jpg`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    toast(`снимок ${(blob.size / 1024).toFixed(0)} КБ`);
+  } catch (e) { toast('снимок не получился: ' + e.message, true); }
+};
+
+$('btnFull').onclick = () => {
+  const st = $('stage');
+  if (document.fullscreenElement) document.exitFullscreen();
+  else if (st.requestFullscreen) st.requestFullscreen().catch(() => st.classList.toggle('full'));
+  else st.classList.toggle('full');
+};
+$('btnGrid').onclick = () => {
+  $('stage').classList.toggle('with-grid');
+  $('btnGrid').classList.toggle('on', $('stage').classList.contains('with-grid'));
+};
+$('btnRotate').onclick = () => {
+  if (!settings) return;
+  const on = !(settings.vflip && settings.hmirror);
+  save({ vflip: on, hmirror: on });
+};
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === ' ') { e.preventDefault(); $('btnPlay').click(); }
+  else if (e.key === 's' || e.key === 'ы') $('btnSnap').click();
+  else if (e.key === 'f' || e.key === 'а') $('btnFull').click();
+  else if (e.key === 'g' || e.key === 'п') $('btnGrid').click();
+});
+
+/* ---------- настройки ---------- */
+function modeKey(m) { return `${m.width}x${m.height}@${m.fps}`; }
+
+function render(s) {
+  settings = s;
+  const sel = $('mode');
+  sel.innerHTML = '';
+  for (const m of s.modes) {
+    const o = document.createElement('option');
+    o.value = modeKey(m);
+    o.textContent = `${m.width}×${m.height}, ${m.fps} к/с`;
+    sel.appendChild(o);
+  }
+  sel.value = modeKey(s.mode);
+  $('quality').value = s.quality; $('qualityOut').textContent = s.quality;
+  $('vflip').checked = s.vflip; $('hmirror').checked = s.hmirror;
+  $('btnRotate').classList.toggle('on', s.vflip && s.hmirror);
+
+  const box = $('ctrls');
+  box.innerHTML = '';
+  for (const [key, c] of Object.entries(s.controls)) {
+    if (!c.supported) continue;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<label>${CTRL_NAMES[key] || key}</label>
+      <input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}">
+      <output>${c.value}</output><button class="reset" title="по умолчанию: ${c.default}">↺</button>`;
+    const [input, out, reset] = [row.querySelector('input'), row.querySelector('output'), row.querySelector('button')];
+    input.oninput = () => { out.textContent = input.value; debounced(key, () => save({ controls: { [key]: +input.value } })); };
+    reset.onclick = () => save({ controls: { [key]: null } });
+    box.appendChild(row);
+  }
+}
+
+const timers = {};
+function debounced(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 300); }
+
+async function save(patch) {
+  try { render(await api('/api/settings', patch)); }
+  catch (e) { toast('не применилось: ' + e.message, true); load(); }
+}
+async function load() {
+  try { render(await api('/api/settings')); } catch (e) { setTimeout(load, 3000); }
+}
+
+$('mode').onchange = e => {
+  const [wh, fps] = e.target.value.split('@'), [w, h] = wh.split('x');
+  toast('смена режима…');
+  save({ mode: { width: +w, height: +h, fps: +fps } });
+};
+$('quality').oninput = e => { $('qualityOut').textContent = e.target.value; debounced('q', () => save({ quality: +e.target.value })); };
+$('vflip').onchange = e => save({ vflip: e.target.checked });
+$('hmirror').onchange = e => save({ hmirror: e.target.checked });
+$('btnDefaults').onclick = async () => {
+  try { render(await api('/api/defaults', {})); toast('настройки по умолчанию'); } catch (e) { toast(e.message, true); }
+};
+$('btnRestart').onclick = async () => {
+  if (!confirm('Перезагрузить камеру?')) return;
+  try { await api('/api/restart', {}); } catch (e) {}
+  toast('перезагрузка…');
+  setTimeout(() => location.reload(), 6000);
+};
+
+/* ---------- состояние ---------- */
+function fmtBytes(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : (n / 1024).toFixed(0) + ' КБ'; }
+function fmtUptime(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return (d ? d + ' д ' : '') + (h ? h + ' ч ' : '') + m + ' мин';
+}
+async function poll() {
+  try {
+    const s = await api('/api/status');
+    statusFails = 0;
+    $('online').classList.add('on');
+    const st = s.stream, n = s.net;
+    const ip = n.eth.ip || n.wifi.ip;
+    $('addr').textContent = `${s.hostname}.local${ip ? ' · ' + ip : ''}`;
+    $('osd').textContent = `${st.width}×${st.height} · ${st.encode_fps || st.capture_fps} к/с · ${(st.jpeg_bytes / 1024).toFixed(0)} КБ`;
+    const rows = [
+      ['Сенсор', `${s.sensor.name} (${s.sensor.pid})`],
+      ['Режим', `${st.width}×${st.height}, ${st.fps_nominal} к/с`],
+      ['С сенсора', `${st.capture_fps} к/с`],
+      ['JPEG', `${st.encode_fps} к/с · ${st.encode_ms} мс · ${fmtBytes(st.jpeg_bytes)}`],
+      ['Кадры', `${st.frames} · ошибок ${st.errors} · пропущено ${st.dropped}`],
+      ['Зрители', st.clients],
+      ['Ethernet', n.eth.link ? `${n.eth.ip || 'нет адреса'} · ${n.eth.speed_mbps} Мбит/с` : 'нет линка'],
+      ['Wi-Fi', !n.wifi.configured ? 'выключен' : n.wifi.connected ? `${n.wifi.ip} · ${n.wifi.ssid} · ${n.wifi.rssi} дБм` : `подключение к ${n.wifi.ssid}…`],
+      ['Память', `PSRAM ${fmtBytes(s.mem.psram_free)} · внутр. ${fmtBytes(s.mem.internal_free)}`],
+      ['Работает', fmtUptime(s.uptime_s)],
+      ['Прошивка', `${s.fw.version} · ${s.fw.idf}`],
+      ['Чип', `ESP32-P4 ${s.chip_rev}`],
+    ];
+    $('status').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  } catch (e) {
+    if (++statusFails >= 2) $('online').classList.remove('on');
+  }
+}
+
+/* ---------- фокус: дисперсия лапласиана по центру кадра ---------- */
+const fc = document.createElement('canvas');
+fc.width = 160; fc.height = 120;
+const fctx = fc.getContext('2d', { willReadFrequently: true });
+let focusPeak = 0;
+function focus() {
+  if (!view.naturalWidth) return;
+  const sw = view.naturalWidth / 3, sh = view.naturalHeight / 3;
+  try { fctx.drawImage(view, sw, sh, sw, sh, 0, 0, fc.width, fc.height); } catch (e) { return; }
+  const px = fctx.getImageData(0, 0, fc.width, fc.height).data, W = fc.width, H = fc.height;
+  const g = new Float32Array(W * H);
+  for (let i = 0; i < W * H; i++) g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  let sum = 0, sum2 = 0, n = 0;
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W];
+    sum += l; sum2 += l * l; n++;
+  }
+  const v = sum2 / n - (sum / n) ** 2;
+  focusPeak = Math.max(focusPeak, v);
+  $('focusVal').textContent = v.toFixed(0) + (focusPeak ? ` (${Math.round(100 * v / focusPeak)}% от пика)` : '');
+  const scale = Math.max(focusPeak * 1.1, 1);
+  $('focusBar').style.width = (100 * v / scale) + '%';
+  $('focusPeak').style.left = (100 * focusPeak / scale) + '%';
+}
+$('focusReset').onclick = () => { focusPeak = 0; };
+
+load();
+startStream();
+poll();
+setInterval(poll, 1000);
+setInterval(focus, 250);
+</script>
+</body>
+</html>

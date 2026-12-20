@@ -1,0 +1,9 @@
+dependencies:
+  idf: ">=6.1"
+  espressif/esp_video: "~2.6.0"
+  espressif/cjson: "^1.7.19"
+  espressif/mdns: "^1.16.0"
+  # Wi-Fi через ESP32-C6 на плате (SDIO). Версии как в примере esp_video simple_video_server:
+  # host esp_hosted 2.x совместим с прошивкой, которую Waveshare ставит в C6.
+  espressif/esp_wifi_remote: "==1.6.3"
+  espressif/esp_hosted: ">=2.11,<3.0"
