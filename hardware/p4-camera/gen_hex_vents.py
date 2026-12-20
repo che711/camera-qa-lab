@@ -7,13 +7,17 @@ one sketch of hexagons per face, each cut by one extrude.
     magnets and round the board standoffs. The grid is placed against the magnets exactly
     as on the testcard back cover, so the testcard wall pad (wall_pad_v2.stl) fits: its
     four hexagonal pegs go into cells of this grid
-  - front wall (+Y, by the GPIO header) and left wall (-X): rows between the cover lip and
-    the face plate, vertex up along Z (prints without supports); the left wall keeps clear
-    of the BOOT/RST holes and the microSD slot
+  - lid: two blocks of whole cells left and right of the camera, between the rear edge and
+    the label (added in the slicer, about x 8..75, y 34..44), clear of the camera and its
+    posts, the screws, the pillars' webs below the lid and the lid's lip
+  - front wall (+Y, by the GPIO header) and left wall (-X) of the frame: rows between the
+    bottom cover's lip and the lid's lip, vertex up along Z (prints without supports); they
+    keep clear of the pillars that join the walls, of the BOOT/RST holes and of the
+    microSD slot
 
 Frame: board coordinates. The board's lower-left corner is the origin, Z = 0 the outer
 face of the bottom cover, Z up. Positions are numbers: rerun this after moving the
-magnets, the walls or the face plate, and replace the Hex* features.
+magnets, the walls, the pillars or the lid, and replace the Hex* features.
 
 usage: python3 gen_hex_vents.py OUT.json
 """
@@ -28,9 +32,9 @@ PY = PX * math.sqrt(3) / 2   # row pitch
 R = S / math.sqrt(3)         # circumradius (vertex distance)
 
 # case (see the parameters in p4_camera_case.sc)
-IX0, IX1, IY0, IY1 = -0.6, 87.3, -5.4, 57.0   # inner walls
+IX0, IX1, IY0, IY1 = -0.6, 87.3, -1.6, 57.0   # inner walls
 WALL, COV_T, LIP_H = 2.0, 1.5, 2.5
-ZF = 28.6                                      # underside of the face plate
+ZF = 28.6                                      # top of the frame = underside of the lid
 PCBZ = 8.6                                     # top of the P4 board
 
 # bottom cover: magnets along X, as the testcard magnets along Y
@@ -48,8 +52,16 @@ MIN_PIECE = 2.0                     # mm2: smaller clipped pieces are left solid
 PEGS = [(MX + 25.58, MY + 9.9), (MX + 25.58, MY - 9.9),
         (MX - 20.15, MY + 9.9), (MX - 20.15, MY - 9.9)]
 
-# walls: rows between the cover lip and the face plate
-Z_LO, Z_HI = COV_T + LIP_H + 1.0, ZF - 1.0
+# lid: same grid as the cover (vertex along X), whole cells only
+LID_T = 1.5
+LID_PATCHES = [(LIP_IN[0] + COVER_MARGIN, 22.6), (59.4, LIP_IN[1] - COVER_MARGIN)]  # x ranges
+LID_Y = (LIP_IN[2] + COVER_MARGIN, 31.0)        # below the label
+LID_KEEP_CIRCLES = [(3.5, 3.5, 5.0), (61.5, 3.5, 5.0)]          # lid screws over the pillars
+LID_KEEP_BOXES = [(IX0 - 1, 3.5 + 1, IY0 - 1, 3.5 + 1),         # pillar webs under the lid
+                  (60.0 - 1, 63.0 + 1, IY0 - 1, 3.5 + 1)]
+
+# walls: rows between the bottom cover's lip and the lid's lip
+Z_LO, Z_HI = COV_T + LIP_H + 1.0, ZF - LIP_H - 1.0
 N_ROWS = int((Z_HI - Z_LO - 2 * R) // PY) + 1
 ZC = (Z_LO + Z_HI) / 2
 FRONT_U0, FRONT_HALF = (IX0 + IX1) / 2, (IX1 - IX0) / 2 - 3.0 - 1.0
@@ -57,6 +69,10 @@ LEFT_U_MIN, LEFT_U_MAX = IY0 + 3.0 + 1.0, IY1 - 3.0 - 1.0
 BUTTONS = [(9.2, PCBZ + 1.5), (14.8, PCBZ + 1.5)]   # (y, z), hole r 1.5
 BUTTON_KEEP = 1.5 + 1.5
 TF_SLOT = (21.7 - 1.4 - 1.5, 35.7 + 1.4 + 1.5, 4.7 - 1.5, 7.5 + 1.5)  # y0, y1, z0, z1
+# where the pillars (board holes, M3 for the lid) join a wall: (from, to) along the wall
+PILLAR_KEEP = 1.0
+FRONT_PILLARS = [(IX0, 3.5), (60.0, 63.0)]
+LEFT_PILLARS = [(IY0, 3.5), (52.5, IY1)]
 
 
 def hexagon(cx, cy, angle):
@@ -130,6 +146,42 @@ def cover_polys():
     return out
 
 
+def lid_centres():
+    """Whole cells inside the lid patches; the grid phase that fits the most cells,
+    then the one with the most even margins."""
+    def fits(cx, cy):
+        h = hexagon(cx, cy, 0)
+        xs, ys = [p[0] for p in h], [p[1] for p in h]
+        if min(ys) < LID_Y[0] or max(ys) > LID_Y[1]:
+            return False
+        if not any(min(xs) >= a and max(xs) <= b for a, b in LID_PATCHES):
+            return False
+        if any(dist_to_poly((x, y), h) < r for x, y, r in LID_KEEP_CIRCLES):
+            return False
+        return not any(max(xs) > x0 and min(xs) < x1 and max(ys) > y0 and min(ys) < y1
+                       for x0, x1, y0, y1 in LID_KEEP_BOXES)
+
+    best = None
+    for i in range(24):
+        for j in range(24):
+            ox, oy = i * PY * 2 / 24, j * PX / 24
+            cells = []
+            for k in range(-2, 18):
+                for m in range(-2, 8):
+                    cx = ox + k * PY
+                    cy = oy + m * PX + (PX / 2 if k % 2 else 0.0)
+                    if fits(cx, cy):
+                        cells.append((cx, cy))
+            if not cells:
+                continue
+            ys = [c[1] for c in cells]
+            slack = abs((min(ys) - R - LID_Y[0]) - (LID_Y[1] - max(ys) - R))
+            key = (len(cells), -slack)
+            if best is None or key > best[0]:
+                best = (key, cells)
+    return best[1]
+
+
 def wall_centres(u0, u_min, u_max, keep):
     """(u, z) centres on a wall, vertex up; u runs along the wall."""
     out = []
@@ -146,7 +198,13 @@ def wall_centres(u0, u_min, u_max, keep):
     return out
 
 
+def near_pillar(u, spans):
+    return any(u + S / 2 > a - PILLAR_KEEP and u - S / 2 < b + PILLAR_KEEP for a, b in spans)
+
+
 def left_keep(u, z):
+    if near_pillar(u, LEFT_PILLARS):
+        return True
     h = hexagon(u, z, 90)
     if any(dist_to_poly(b, h) < BUTTON_KEEP for b in BUTTONS):
         return True
@@ -177,21 +235,25 @@ def main():
     hex_area = 1.5 * math.sqrt(3) * R * R
     cover = cover_polys()
     front = wall_centres(FRONT_U0, FRONT_U0 - FRONT_HALF, FRONT_U0 + FRONT_HALF,
-                         lambda u, z: False)
+                         lambda u, z: near_pillar(u, FRONT_PILLARS))
     left = wall_centres((LEFT_U_MIN + LEFT_U_MAX) / 2, LEFT_U_MIN, LEFT_U_MAX, left_keep)
     cmds = []
+    lid = lid_centres()
+    cmds += sketch_cut("HexLid", "XY", ZF + LID_T + 0.1, lid, 0, "lid_t + 0.2", "negative",
+                       "Lid")
     cmds += sketch_cut("HexCover", "XY", -0.1, [], 0, "cov_t + 0.2", "positive", "Cover",
                        polys=cover)
     # XZ plane: sketch x = +X, y = -Z, normal +Y
     cmds += sketch_cut("HexFront", "XZ", IY1 + WALL + 0.1, [(u, -z) for u, z in front], 90,
-                       "wall + 0.2", "negative", "Shell")
+                       "wall + 0.2", "negative", "Frame")
     # YZ plane: sketch x = +Y, y = +Z, normal +X
     cmds += sketch_cut("HexLeft", "YZ", IX0 - WALL - 0.1, left, 90,
-                       "wall + 0.2", "positive", "Shell")
+                       "wall + 0.2", "positive", "Frame")
     with open(sys.argv[1], "w") as f:
         json.dump(cmds, f)
     removed_cover = sum(area(p) for p in cover) * COV_T
     removed_walls = (len(front) + len(left)) * hex_area * WALL
+    print(f"lid {len(lid)} cells, removed {len(lid) * hex_area * LID_T:.2f} mm3")
     print(f"cover {len(cover)} pieces, front wall {len(front)}, left wall {len(left)}, "
           f"{N_ROWS} rows")
     print(f"removed: cover {removed_cover:.2f} mm3, walls {removed_walls:.2f} mm3")
