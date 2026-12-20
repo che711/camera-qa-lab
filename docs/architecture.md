@@ -21,7 +21,7 @@
 | `stand/<компонент>/` | проверки компонента: `video/` (1), позже `ota/`, `agent/`, `power/` |
 | `scenarios/` | данные для сценариев в YAML: `network/profiles.yaml` — профили сети |
 | `sim/` | режим без железа: та же цепочка с программными заменами устройств |
-| `firmware/` | прошивки: `test-screen/` (есть), позже `p4-camera/`, `fleet/`, `lamp/`, `light-sensor/` |
+| `firmware/` | прошивки: `testcard/` (есть), позже `p4-camera/`, `fleet/`, `lamp/`, `light-sensor/` |
 | `hardware/` | корпуса и крепления |
 | `results/` | результаты настоящих прогонов, по ним строится README |
 | `tests/` | тесты самого стенда: они проверяют обвязку, а не камеру |

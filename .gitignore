@@ -11,7 +11,12 @@
 # SolidCraft: файл блокировки открытой модели
 .~*.lock
 
-# PlatformIO (test-screen, fleet)
+# Исходники CAD не храним, в репозитории только STL / 3MF для печати
+*.sc
+*.step
+*.stp
+
+# PlatformIO (testcard, fleet)
 .pio/
 
 # ESP-IDF (p4-camera): sdkconfig.defaults и dependencies.lock коммитятся
