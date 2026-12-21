@@ -346,8 +346,7 @@ esp_err_t recorder_start(void)
     s_st.recording = true;
     s_stop = false;
     xSemaphoreGive(s_lock);
-    /* ядро 1: кодер JPEG и HTTP на ядре 0 */
-    if (xTaskCreatePinnedToCore(rec_task, "recorder", 6144, NULL, 4, &s_task, 1) != pdPASS) {
+    if (xTaskCreatePinnedToCore(rec_task, "recorder", 6144, NULL, 4, &s_task, 0) != pdPASS) {
         xSemaphoreTake(s_lock, portMAX_DELAY);
         s_st.recording = false;
         xSemaphoreGive(s_lock);

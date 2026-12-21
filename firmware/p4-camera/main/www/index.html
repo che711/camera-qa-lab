@@ -115,7 +115,7 @@
     <section class="files">
       <h2>Записи на microSD <span id="sdFree" style="text-transform:none;letter-spacing:0"></span></h2>
       <table id="files"></table>
-      <p class="hint">Файлы AVI (MJPEG): открываются в VLC, mpv, ffmpeg. Браузер их не показывает — скачайте.</p>
+      <p class="hint">«Смотреть» — запись играет в окне камеры, «К камере» — назад к живой картинке. Скачанные файлы AVI (MJPEG) открываются в VLC, mpv, ffmpeg.</p>
     </section>
   </div>
 
@@ -201,7 +201,18 @@ view.onerror = () => {
   $('msg').style.display = ''; $('msg').textContent = 'нет картинки, переподключение…';
   if (playing) setTimeout(startStream, 2000);
 };
-$('btnPlay').onclick = () => { playing = !playing; playing ? startStream() : pauseStream(); };
+let replay = null; /* имя файла, который сейчас проигрывается с карты */
+$('btnPlay').onclick = () => {
+  if (replay) { replay = null; playing = true; startStream(); return; }
+  playing = !playing; playing ? startStream() : pauseStream();
+};
+/* Запись с карты в том же окне: камера отдаёт кадры AVI как MJPEG с записанной скоростью. */
+function playFile(name) {
+  replay = name; playing = false;
+  view.src = '/play/' + encodeURIComponent(name) + '?t=' + Date.now();
+  $('badge').textContent = '▶ ' + name; $('btnPlay').textContent = 'К камере';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 $('btnSnap').onclick = async () => {
   try {
@@ -316,8 +327,8 @@ function showRec(r) {
     ? `<span class="rec-dot"></span>Стоп ${fmtDur(r.seconds)} · ${fmtBytes(r.bytes)} · ${r.fps} к/с`
     : '<span class="rec-dot"></span>Запись';
   $('badge').classList.toggle('rec', r.recording);
-  if (r.recording) $('badge').textContent = '● запись ' + fmtDur(r.seconds);
-  else if ($('badge').textContent.startsWith('●')) $('badge').textContent = playing ? 'поток' : 'пауза';
+  if (r.recording && !replay) $('badge').textContent = '● запись ' + fmtDur(r.seconds);
+  else if ($('badge').textContent.startsWith('●')) $('badge').textContent = replay ? '▶ ' + replay : playing ? 'поток' : 'пауза';
   if (was && !r.recording) {
     if (r.error) toast(`запись остановлена: ${r.error}`, true);
     loadFiles();
@@ -343,12 +354,14 @@ async function loadFiles() {
     $('files').innerHTML = files.length ? files.map(f => {
       const busy = rec && rec.recording && rec.file === f.name;
       return `<tr><td>${f.name}</td><td class="num">${fmtBytes(f.bytes)}</td><td class="act">` +
-        (busy ? 'пишется…' : `<a class="btn" href="/sd/${encodeURIComponent(f.name)}" download>скачать</a> ` +
+        (busy ? 'пишется…' : (/\.avi$/i.test(f.name) && f.bytes ? `<button data-play="${f.name}">смотреть</button> ` : '') +
+          `<a class="btn" href="/sd/${encodeURIComponent(f.name)}" download>скачать</a> ` +
           `<button class="danger" data-del="${f.name}">удалить</button>`) + '</td></tr>';
     }).join('') : `<tr><td class="num" style="text-align:left">${d.mounted ? 'записей нет' : 'вставьте карту FAT32'}</td></tr>`;
   } catch (e) { $('files').innerHTML = `<tr><td>${e.message}</td></tr>`; }
 }
 $('files').onclick = async e => {
+  if (e.target.dataset && e.target.dataset.play) { playFile(e.target.dataset.play); return; }
   const name = e.target.dataset && e.target.dataset.del;
   if (!name || !confirm(`Удалить ${name}?`)) return;
   try { await api('/api/files?name=' + encodeURIComponent(name), undefined, 'DELETE'); toast('удалено'); } catch (err) { toast(err.message, true); }

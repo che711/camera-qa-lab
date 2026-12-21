@@ -22,6 +22,7 @@
  *   GET  /api/files           файлы на карте и свободное место
  *   DELETE /api/files?name=X  удалить файл
  *   GET  /sd/<имя>            скачать файл
+ *   GET  /play/<имя>          проиграть AVI с карты как MJPEG (для <img>), с записанной скоростью
  */
 #include "web.h"
 
@@ -778,6 +779,105 @@ static esp_err_t download_handler(httpd_req_t *req)
     return run_slow(req, download_job);
 }
 
+/* Проигрывание AVI с карты: кадры '00dc' по порядку, без индекса (так играются и оборванные
+ * записи), паузы между кадрами — по dwMicroSecPerFrame из заголовка. Если сеть не успевает
+ * (по Wi-Fi через C6 это 1–2 МБ/с, а запись идёт 3–5 МБ/с), кадры пропускаются: запись
+ * идёт со своей длительностью, просто реже. */
+static esp_err_t play_job(httpd_req_t *req, cJSON *body)
+{
+    const char *name = req->uri + strlen("/play/");
+    char clean[72];
+    size_t n = strcspn(name, "?");
+    if (n >= sizeof(clean)) {
+        return bad_request(req, "bad name");
+    }
+    memcpy(clean, name, n);
+    clean[n] = 0;
+    if (!valid_name(clean)) {
+        return bad_request(req, "bad name");
+    }
+    char path[96];
+    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", clean);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        httpd_resp_set_status(req, "404 Not Found");
+        return httpd_resp_sendstr(req, "no such file");
+    }
+    uint8_t h[224];
+    if (read(fd, h, sizeof(h)) != sizeof(h) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "AVI ", 4) ||
+        memcmp(h + 220, "movi", 4)) {
+        close(fd);
+        return bad_request(req, "not an AVI from this camera");
+    }
+    uint32_t us_per_frame = h[32] | h[33] << 8 | h[34] << 16 | (uint32_t)h[35] << 24;
+    if (us_per_frame == 0 || us_per_frame > 1000000) {
+        us_per_frame = 100000; /* запись оборвалась, заголовок не дописан: 10 к/с */
+    }
+
+    httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=" BOUNDARY);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    size_t cap = 512 * 1024;
+    uint8_t *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    esp_err_t err = buf ? ESP_OK : ESP_ERR_NO_MEM;
+    int64_t next = esp_timer_get_time();
+    uint32_t frames = 0, skipped = 0;
+    while (err == ESP_OK) {
+        uint8_t ck[8];
+        if (read(fd, ck, 8) != 8) {
+            break;
+        }
+        uint32_t len = ck[4] | ck[5] << 8 | ck[6] << 16 | (uint32_t)ck[7] << 24;
+        if (memcmp(ck, "00dc", 4) != 0) {
+            break; /* idx1 или мусор в конце оборванного файла */
+        }
+        if (frames > 0 && esp_timer_get_time() > next + us_per_frame) {
+            lseek(fd, len + (len & 1), SEEK_CUR); /* отстаём больше чем на кадр */
+            next += us_per_frame;
+            skipped++;
+            continue;
+        }
+        if (len > cap) {
+            uint8_t *nb = heap_caps_realloc(buf, len, MALLOC_CAP_SPIRAM);
+            if (!nb) {
+                break;
+            }
+            buf = nb;
+            cap = len;
+        }
+        if (read(fd, buf, len) != (ssize_t)len) {
+            break;
+        }
+        if (len & 1) {
+            lseek(fd, 1, SEEK_CUR);
+        }
+        int64_t wait = next - esp_timer_get_time();
+        if (wait > 0) {
+            vTaskDelay(pdMS_TO_TICKS(wait / 1000));
+        }
+        next += us_per_frame;
+        char hdr[128];
+        int hl = snprintf(hdr, sizeof(hdr), "\r\n--" BOUNDARY "\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
+                          (unsigned)len);
+        err = httpd_resp_send_chunk(req, hdr, hl);
+        if (err == ESP_OK) {
+            err = httpd_resp_send_chunk(req, (const char *)buf, len);
+        }
+        frames++;
+    }
+    close(fd);
+    free(buf);
+    ESP_LOGI(TAG, "play %s: показано %u кадров, пропущено %u", clean, (unsigned)frames, (unsigned)skipped);
+    if (err == ESP_OK) {
+        httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return ESP_OK;
+}
+
+static esp_err_t play_handler(httpd_req_t *req)
+{
+    return run_slow(req, play_job);
+}
+
 esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
@@ -812,6 +912,7 @@ esp_err_t web_start(void)
         {.uri = "/api/files", .method = HTTP_GET, .handler = files_get_handler},
         {.uri = "/api/files", .method = HTTP_DELETE, .handler = files_delete_handler},
         {.uri = "/sd/*", .method = HTTP_GET, .handler = download_handler},
+        {.uri = "/play/*", .method = HTTP_GET, .handler = play_handler},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(srv, &uris[i]);
