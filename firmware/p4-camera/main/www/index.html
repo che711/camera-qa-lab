@@ -23,7 +23,24 @@
   .stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; display: flex;
            align-items: center; justify-content: center; min-height: 240px; aspect-ratio: 4 / 3; }
   .stage img { max-width: 100%; max-height: 100%; display: block; }
-  .stage.full { position: fixed; inset: 0; z-index: 10; border-radius: 0; aspect-ratio: auto; }
+  /* картинка — примерно на половину высоты экрана, во весь экран — кнопкой F */
+  .stage { width: min(100%, calc(50vh * 4 / 3)); margin: 0 auto; }
+  .stage.full { position: fixed; inset: 0; z-index: 10; border-radius: 0; aspect-ratio: auto; width: auto; margin: 0; }
+  .stage:fullscreen { width: 100%; aspect-ratio: auto; border-radius: 0; }
+  .toolbar.center { justify-content: center; }
+  button.rec { border-color: var(--bad); color: var(--bad); }
+  .rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
+  button.rec .rec-dot { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  .badge.rec { background: rgba(229,83,75,.85); }
+  .files { width: min(100%, calc(50vh * 4 / 3)); margin: 16px auto 0; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  td { padding: 5px 4px; border-top: 1px solid var(--line); }
+  td.num { text-align: right; color: var(--muted); }
+  td.act { text-align: right; white-space: nowrap; }
+  td.act a, td.act button { padding: 2px 8px; font-size: 12px; }
+  a.btn { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; display: inline-block; }
+  a.btn:hover { border-color: var(--accent); }
   .grid { position: absolute; pointer-events: none; display: none;
           background:
             linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
@@ -87,13 +104,19 @@
       <div class="badge" id="badge">поток</div>
       <div class="msg" id="msg">подключение…</div>
     </div>
-    <div class="toolbar">
+    <div class="toolbar center">
+      <button id="btnRec" title="R: запись видео на microSD"><span class="rec-dot"></span>Запись</button>
       <button id="btnPlay" title="Пробел">Пауза</button>
       <button id="btnSnap" title="S">Снимок</button>
       <button id="btnFull" title="F">Во весь экран</button>
       <button id="btnRotate" title="Перевернуть и отразить: камера стоит вверх ногами">Повернуть 180°</button>
       <button id="btnGrid" title="G">Сетка</button>
     </div>
+    <section class="files">
+      <h2>Записи на microSD <span id="sdFree" style="text-transform:none;letter-spacing:0"></span></h2>
+      <table id="files"></table>
+      <p class="hint">«Смотреть» — запись играет в окне камеры, «К камере» — назад к живой картинке. Скачанные файлы AVI (MJPEG) открываются в VLC, mpv, ffmpeg.</p>
+    </section>
   </div>
 
   <aside>
@@ -155,8 +178,8 @@ function toast(text, err) {
   clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = '', 2500);
 }
 
-async function api(path, body) {
-  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+async function api(path, body, method) {
+  const opt = body === undefined ? { method: method || 'GET' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   const r = await fetch(path, opt);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || r.status + ' ' + r.statusText);
@@ -178,7 +201,18 @@ view.onerror = () => {
   $('msg').style.display = ''; $('msg').textContent = 'нет картинки, переподключение…';
   if (playing) setTimeout(startStream, 2000);
 };
-$('btnPlay').onclick = () => { playing = !playing; playing ? startStream() : pauseStream(); };
+let replay = null; /* имя файла, который сейчас проигрывается с карты */
+$('btnPlay').onclick = () => {
+  if (replay) { replay = null; playing = true; startStream(); return; }
+  playing = !playing; playing ? startStream() : pauseStream();
+};
+/* Запись с карты в том же окне: камера отдаёт кадры AVI как MJPEG с записанной скоростью. */
+function playFile(name) {
+  replay = name; playing = false;
+  view.src = '/play/' + encodeURIComponent(name) + '?t=' + Date.now();
+  $('badge').textContent = '▶ ' + name; $('btnPlay').textContent = 'К камере';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
 
 $('btnSnap').onclick = async () => {
   try {
@@ -211,10 +245,12 @@ $('btnRotate').onclick = () => {
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; /* Ctrl+R — перезагрузка страницы, а не запись */
   if (e.key === ' ') { e.preventDefault(); $('btnPlay').click(); }
   else if (e.key === 's' || e.key === 'ы') $('btnSnap').click();
   else if (e.key === 'f' || e.key === 'а') $('btnFull').click();
   else if (e.key === 'g' || e.key === 'п') $('btnGrid').click();
+  else if (e.key === 'r' || e.key === 'к') $('btnRec').click();
 });
 
 /* ---------- настройки ---------- */
@@ -280,6 +316,59 @@ $('btnRestart').onclick = async () => {
   setTimeout(() => location.reload(), 6000);
 };
 
+/* ---------- запись на карту ---------- */
+let rec = null;
+function fmtDur(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function showRec(r) {
+  const was = rec && rec.recording;
+  rec = r;
+  const b = $('btnRec');
+  b.classList.toggle('rec', r.recording);
+  b.innerHTML = r.recording
+    ? `<span class="rec-dot"></span>Стоп ${fmtDur(r.seconds)} · ${fmtBytes(r.bytes)} · ${r.fps} к/с`
+    : '<span class="rec-dot"></span>Запись';
+  $('badge').classList.toggle('rec', r.recording);
+  if (r.recording && !replay) $('badge').textContent = '● запись ' + fmtDur(r.seconds);
+  else if ($('badge').textContent.startsWith('●')) $('badge').textContent = replay ? '▶ ' + replay : playing ? 'поток' : 'пауза';
+  if (was && !r.recording) {
+    if (r.error) toast(`запись остановлена: ${r.error}`, true);
+    loadFiles();
+  }
+}
+$('btnRec').onclick = async () => {
+  const b = $('btnRec');
+  b.disabled = true;
+  try {
+    const on = !(rec && rec.recording);
+    const r = await api('/api/record', { on });
+    showRec(r);
+    toast(on ? `запись в ${r.file}` : `сохранено: ${r.file}, ${fmtDur(r.seconds)}, ${fmtBytes(r.bytes)}`);
+    if (!on) loadFiles();
+  } catch (e) { toast(e.message, true); }
+  b.disabled = false;
+};
+async function loadFiles() {
+  try {
+    const d = await api('/api/files');
+    $('sdFree').textContent = d.mounted ? `· свободно ${(d.free_mb / 1024).toFixed(1)} из ${(d.size_mb / 1024).toFixed(1)} ГБ` : '· карты нет';
+    const files = d.files.sort((a, b) => b.name.localeCompare(a.name));
+    $('files').innerHTML = files.length ? files.map(f => {
+      const busy = rec && rec.recording && rec.file === f.name;
+      return `<tr><td>${f.name}</td><td class="num">${fmtBytes(f.bytes)}</td><td class="act">` +
+        (busy ? 'пишется…' : (/\.avi$/i.test(f.name) && f.bytes ? `<button data-play="${f.name}">смотреть</button> ` : '') +
+          `<a class="btn" href="/sd/${encodeURIComponent(f.name)}" download>скачать</a> ` +
+          `<button class="danger" data-del="${f.name}">удалить</button>`) + '</td></tr>';
+    }).join('') : `<tr><td class="num" style="text-align:left">${d.mounted ? 'записей нет' : 'вставьте карту FAT32'}</td></tr>`;
+  } catch (e) { $('files').innerHTML = `<tr><td>${e.message}</td></tr>`; }
+}
+$('files').onclick = async e => {
+  if (e.target.dataset && e.target.dataset.play) { playFile(e.target.dataset.play); return; }
+  const name = e.target.dataset && e.target.dataset.del;
+  if (!name || !confirm(`Удалить ${name}?`)) return;
+  try { await api('/api/files?name=' + encodeURIComponent(name), undefined, 'DELETE'); toast('удалено'); } catch (err) { toast(err.message, true); }
+  loadFiles();
+};
+
 /* ---------- проверка корпуса ---------- */
 $('vol').oninput = () => { $('volOut').textContent = $('vol').value; };
 const vol = () => +$('vol').value;
@@ -336,6 +425,7 @@ async function poll() {
     statusFails = 0;
     $('online').classList.add('on');
     const st = s.stream, n = s.net;
+    showRec(s.record);
     const ip = n.eth.ip || n.wifi.ip;
     $('addr').textContent = `${s.hostname}.local${ip ? ' · ' + ip : ''}`;
     $('osd').textContent = `${st.width}×${st.height} · ${st.encode_fps || st.capture_fps} к/с · ${(st.jpeg_bytes / 1024).toFixed(0)} КБ`;
@@ -388,6 +478,7 @@ function focus() {
 $('focusReset').onclick = () => { focusPeak = 0; };
 
 load();
+loadFiles();
 startStream();
 poll();
 setInterval(poll, 1000);

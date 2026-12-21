@@ -35,6 +35,9 @@
 #define JPEG_SLOT_BYTES   (1920 * 1088)       /* с запасом для 1080p */
 #define DEMAND_TIMEOUT_US (2 * 1000 * 1000)   /* кодировать ещё 2 с после последнего запроса кадра */
 #define EV_NEW_FRAME      BIT0
+/* Драйвер OV5647 в esp_cam_sensor с HFLIP = 0 отдаёт зеркальную картинку (надписи читаются
+ * задом наперёд). Чтобы «Отразить» = выкл. давало нормальное изображение, бит инвертируем. */
+#define SENSOR_HFLIP_INVERTED 1
 
 static const char *TAG = "camera";
 
@@ -246,7 +249,7 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
         }
     }
     if (mode_changed || s.hmirror != s_cur.hmirror) {
-        if (set_user_ctrl(s_fd, V4L2_CID_HFLIP, s.hmirror) != 0) {
+        if (set_user_ctrl(s_fd, V4L2_CID_HFLIP, s.hmirror != SENSOR_HFLIP_INVERTED) != 0) {
             ESP_LOGW(TAG, "hmirror not applied");
         }
     }

@@ -29,5 +29,9 @@ typedef struct {
 esp_err_t sdcard_mount(void);
 void sdcard_get_info(sdcard_info_t *info);
 
+/* Размонтировать и смонтировать заново: после сбоя карта перестаёт отвечать, пока её не
+ * инициализировать снова. Открытые на карте файлы после этого недействительны. */
+esp_err_t sdcard_remount(void);
+
 /* Записать файл bytes, прочитать и сверить, удалить. Скорость в МБ/с. */
 esp_err_t sdcard_bench(uint32_t bytes, sdcard_bench_t *out);

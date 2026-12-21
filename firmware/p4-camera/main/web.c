@@ -15,13 +15,25 @@
  *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: уровень микрофона, потом запись в динамик
  *   POST /api/test/sd     {"mb":8}: запись, чтение и сверка файла на microSD
  *   GET  /api/test/wifi   RSSI своей точки (20 замеров за 2 с) и скан эфира
+ *
+ * Запись на microSD:
+ *   GET  /api/record          идёт ли запись, файл, кадры, размер
+ *   POST /api/record          {"on":true} — начать, {"on":false} — остановить
+ *   GET  /api/files           файлы на карте и свободное место
+ *   DELETE /api/files?name=X  удалить файл
+ *   GET  /sd/<имя>            скачать файл
+ *   GET  /play/<имя>          проиграть AVI с карты как MJPEG (для <img>), с записанной скоростью
  */
 #include "web.h"
 
 #include <inttypes.h>
 #include <stdatomic.h>
 #include <string.h>
+#include <dirent.h>
+#include <fcntl.h>
 #include <sys/param.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "audio.h"
 #include "camera.h"
@@ -36,6 +48,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net.h"
+#include "recorder.h"
 #include "sdcard.h"
 #include "settings.h"
 
@@ -246,6 +259,22 @@ static esp_err_t capture_handler(httpd_req_t *req)
     return err;
 }
 
+static cJSON *record_json(void)
+{
+    recorder_state_t r;
+    recorder_get_state(&r);
+    cJSON *o = cJSON_CreateObject();
+    cJSON_AddBoolToObject(o, "recording", r.recording);
+    cJSON_AddStringToObject(o, "file", r.file);
+    cJSON_AddNumberToObject(o, "frames", r.frames);
+    cJSON_AddNumberToObject(o, "bytes", (double)r.bytes);
+    cJSON_AddNumberToObject(o, "seconds", (int)(r.seconds * 10) / 10.0);
+    cJSON_AddNumberToObject(o, "fps", (int)(r.fps * 10) / 10.0);
+    cJSON_AddStringToObject(o, "error", r.error);
+    cJSON_AddNumberToObject(o, "recoveries", r.recoveries);
+    return o;
+}
+
 /* ---------- API ---------- */
 
 static esp_err_t status_handler(httpd_req_t *req)
@@ -316,6 +345,8 @@ static esp_err_t status_handler(httpd_req_t *req)
         cJSON_AddNumberToObject(sdj, "freq_khz", sd.freq_khz);
         cJSON_AddNumberToObject(sdj, "bus_width", sd.bus_width);
     }
+
+    cJSON_AddItemToObject(root, "record", record_json());
 
     cJSON *mem = cJSON_AddObjectToObject(root, "mem");
     cJSON_AddNumberToObject(mem, "internal_free", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
@@ -524,6 +555,9 @@ static esp_err_t mic_job(httpd_req_t *req, cJSON *body)
 static esp_err_t sd_job(httpd_req_t *req, cJSON *body)
 {
     sdcard_bench_t b;
+    if (recorder_active()) {
+        return send_err(req, ESP_ERR_INVALID_STATE, "sd (идёт запись)");
+    }
     esp_err_t err = sdcard_bench(json_int(body, "mb", 8) * 1024 * 1024, &b);
     if (err != ESP_OK) {
         return send_err(req, err, err == ESP_ERR_INVALID_ARG ? "sd" : "sd (нет карты, не FAT или не отвечает)");
@@ -602,10 +636,260 @@ static esp_err_t wifi_test_handler(httpd_req_t *req)
     return run_slow(req, wifi_job);
 }
 
+/* ---------- запись и файлы на карте ---------- */
+
+static esp_err_t record_get_handler(httpd_req_t *req)
+{
+    return send_json(req, record_json());
+}
+
+static esp_err_t record_post_handler(httpd_req_t *req)
+{
+    cJSON *j = recv_json(req);
+    cJSON *on = j ? cJSON_GetObjectItem(j, "on") : NULL;
+    if (!cJSON_IsBool(on)) {
+        cJSON_Delete(j);
+        return bad_request(req, "need {\"on\": true|false}");
+    }
+    bool start = cJSON_IsTrue(on);
+    cJSON_Delete(j);
+    esp_err_t err = start ? recorder_start() : recorder_stop();
+    if (err == ESP_ERR_NOT_FOUND) {
+        return send_err(req, err, "record (нет карты, не FAT32 или не читается)");
+    }
+    if (err == ESP_ERR_NO_MEM && start) {
+        return send_err(req, ESP_ERR_INVALID_STATE, "record (на карте меньше 64 МБ)");
+    }
+    if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
+        return send_err(req, err, "record");
+    }
+    return send_json(req, record_json());
+}
+
+/* Имя файла в корне карты: без путей и скрытых файлов. */
+static bool valid_name(const char *n)
+{
+    size_t len = strlen(n);
+    if (len == 0 || len > 64 || n[0] == '.') {
+        return false;
+    }
+    for (size_t i = 0; i < len; i++) {
+        char c = n[i];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' ||
+              c == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static esp_err_t files_get_handler(httpd_req_t *req)
+{
+    sdcard_info_t info;
+    sdcard_get_info(&info);
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "mounted", info.mounted);
+    cJSON_AddNumberToObject(root, "free_mb", (double)(info.free_bytes >> 20));
+    cJSON_AddNumberToObject(root, "size_mb", (double)(info.size_bytes >> 20));
+    cJSON *arr = cJSON_AddArrayToObject(root, "files");
+    DIR *d = info.mounted ? opendir(SDCARD_MOUNT) : NULL;
+    if (info.mounted && !d && !recorder_active() && sdcard_remount() == ESP_OK) {
+        d = opendir(SDCARD_MOUNT); /* карта перестала отвечать после сбоя: переподключили */
+    }
+    if (d) {
+        struct dirent *e;
+        char path[300];
+        while ((e = readdir(d))) {
+            if (e->d_type == DT_DIR || !valid_name(e->d_name)) {
+                continue;
+            }
+            snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", e->d_name);
+            struct stat st;
+            if (stat(path, &st) != 0) {
+                continue;
+            }
+            cJSON *f = cJSON_CreateObject();
+            cJSON_AddStringToObject(f, "name", e->d_name);
+            cJSON_AddNumberToObject(f, "bytes", (double)st.st_size);
+            cJSON_AddItemToArray(arr, f);
+        }
+        closedir(d);
+    }
+    return send_json(req, root);
+}
+
+static esp_err_t files_delete_handler(httpd_req_t *req)
+{
+    char q[96], name[72];
+    if (httpd_req_get_url_query_str(req, q, sizeof(q)) != ESP_OK ||
+        httpd_query_key_value(q, "name", name, sizeof(name)) != ESP_OK || !valid_name(name)) {
+        return bad_request(req, "need ?name=FILE");
+    }
+    recorder_state_t r;
+    recorder_get_state(&r);
+    if (r.recording && strcasecmp(r.file, name) == 0) {
+        return send_err(req, ESP_ERR_INVALID_STATE, "delete (файл пишется)");
+    }
+    char path[96];
+    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", name);
+    if (unlink(path) != 0) {
+        return send_err(req, ESP_ERR_NOT_FOUND, "delete");
+    }
+    ESP_LOGI(TAG, "deleted %s", path);
+    return files_get_handler(req);
+}
+
+/* Скачивание идёт в своей задаче: большой файл по Wi-Fi тянется минутами. */
+static esp_err_t download_job(httpd_req_t *req, cJSON *body)
+{
+    const char *name = req->uri + strlen("/sd/");
+    char clean[72];
+    size_t n = strcspn(name, "?");
+    if (n >= sizeof(clean)) {
+        return bad_request(req, "bad name");
+    }
+    memcpy(clean, name, n);
+    clean[n] = 0;
+    if (!valid_name(clean)) {
+        return bad_request(req, "bad name");
+    }
+    char path[96];
+    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", clean);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        httpd_resp_set_status(req, "404 Not Found");
+        return httpd_resp_sendstr(req, "no such file");
+    }
+    size_t len = strlen(clean);
+    bool avi = len > 4 && strcasecmp(clean + len - 4, ".avi") == 0;
+    httpd_resp_set_type(req, avi ? "video/x-msvideo" : "application/octet-stream");
+    char disp[112];
+    snprintf(disp, sizeof(disp), "attachment; filename=\"%s\"", clean);
+    httpd_resp_set_hdr(req, "Content-Disposition", disp);
+    enum { CHUNK = 32 * 1024 };
+    char *buf = heap_caps_malloc(CHUNK, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    esp_err_t err = buf ? ESP_OK : ESP_ERR_NO_MEM;
+    ssize_t r;
+    while (err == ESP_OK && (r = read(fd, buf, CHUNK)) > 0) {
+        err = httpd_resp_send_chunk(req, buf, r);
+    }
+    close(fd);
+    free(buf);
+    if (err == ESP_OK) {
+        err = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return err;
+}
+
+static esp_err_t download_handler(httpd_req_t *req)
+{
+    return run_slow(req, download_job);
+}
+
+/* Проигрывание AVI с карты: кадры '00dc' по порядку, без индекса (так играются и оборванные
+ * записи), паузы между кадрами — по dwMicroSecPerFrame из заголовка. Если сеть не успевает
+ * (по Wi-Fi через C6 это 1–2 МБ/с, а запись идёт 3–5 МБ/с), кадры пропускаются: запись
+ * идёт со своей длительностью, просто реже. */
+static esp_err_t play_job(httpd_req_t *req, cJSON *body)
+{
+    const char *name = req->uri + strlen("/play/");
+    char clean[72];
+    size_t n = strcspn(name, "?");
+    if (n >= sizeof(clean)) {
+        return bad_request(req, "bad name");
+    }
+    memcpy(clean, name, n);
+    clean[n] = 0;
+    if (!valid_name(clean)) {
+        return bad_request(req, "bad name");
+    }
+    char path[96];
+    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", clean);
+    int fd = open(path, O_RDONLY);
+    if (fd < 0) {
+        httpd_resp_set_status(req, "404 Not Found");
+        return httpd_resp_sendstr(req, "no such file");
+    }
+    uint8_t h[224];
+    if (read(fd, h, sizeof(h)) != sizeof(h) || memcmp(h, "RIFF", 4) || memcmp(h + 8, "AVI ", 4) ||
+        memcmp(h + 220, "movi", 4)) {
+        close(fd);
+        return bad_request(req, "not an AVI from this camera");
+    }
+    uint32_t us_per_frame = h[32] | h[33] << 8 | h[34] << 16 | (uint32_t)h[35] << 24;
+    if (us_per_frame == 0 || us_per_frame > 1000000) {
+        us_per_frame = 100000; /* запись оборвалась, заголовок не дописан: 10 к/с */
+    }
+
+    httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=" BOUNDARY);
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    size_t cap = 512 * 1024;
+    uint8_t *buf = heap_caps_malloc(cap, MALLOC_CAP_SPIRAM);
+    esp_err_t err = buf ? ESP_OK : ESP_ERR_NO_MEM;
+    int64_t next = esp_timer_get_time();
+    uint32_t frames = 0, skipped = 0;
+    while (err == ESP_OK) {
+        uint8_t ck[8];
+        if (read(fd, ck, 8) != 8) {
+            break;
+        }
+        uint32_t len = ck[4] | ck[5] << 8 | ck[6] << 16 | (uint32_t)ck[7] << 24;
+        if (memcmp(ck, "00dc", 4) != 0) {
+            break; /* idx1 или мусор в конце оборванного файла */
+        }
+        if (frames > 0 && esp_timer_get_time() > next + us_per_frame) {
+            lseek(fd, len + (len & 1), SEEK_CUR); /* отстаём больше чем на кадр */
+            next += us_per_frame;
+            skipped++;
+            continue;
+        }
+        if (len > cap) {
+            uint8_t *nb = heap_caps_realloc(buf, len, MALLOC_CAP_SPIRAM);
+            if (!nb) {
+                break;
+            }
+            buf = nb;
+            cap = len;
+        }
+        if (read(fd, buf, len) != (ssize_t)len) {
+            break;
+        }
+        if (len & 1) {
+            lseek(fd, 1, SEEK_CUR);
+        }
+        int64_t wait = next - esp_timer_get_time();
+        if (wait > 0) {
+            vTaskDelay(pdMS_TO_TICKS(wait / 1000));
+        }
+        next += us_per_frame;
+        char hdr[128];
+        int hl = snprintf(hdr, sizeof(hdr), "\r\n--" BOUNDARY "\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n\r\n",
+                          (unsigned)len);
+        err = httpd_resp_send_chunk(req, hdr, hl);
+        if (err == ESP_OK) {
+            err = httpd_resp_send_chunk(req, (const char *)buf, len);
+        }
+        frames++;
+    }
+    close(fd);
+    free(buf);
+    ESP_LOGI(TAG, "play %s: показано %u кадров, пропущено %u", clean, (unsigned)frames, (unsigned)skipped);
+    if (err == ESP_OK) {
+        httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return ESP_OK;
+}
+
+static esp_err_t play_handler(httpd_req_t *req)
+{
+    return run_slow(req, play_job);
+}
+
 esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 16;
+    cfg.max_uri_handlers = 24;
+    cfg.uri_match_fn = httpd_uri_match_wildcard; /* для скачивания с карты: /sd/<имя> */
     cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192;
@@ -630,6 +914,12 @@ esp_err_t web_start(void)
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/sd", .method = HTTP_POST, .handler = sd_handler},
         {.uri = "/api/test/wifi", .method = HTTP_GET, .handler = wifi_test_handler},
+        {.uri = "/api/record", .method = HTTP_GET, .handler = record_get_handler},
+        {.uri = "/api/record", .method = HTTP_POST, .handler = record_post_handler},
+        {.uri = "/api/files", .method = HTTP_GET, .handler = files_get_handler},
+        {.uri = "/api/files", .method = HTTP_DELETE, .handler = files_delete_handler},
+        {.uri = "/sd/*", .method = HTTP_GET, .handler = download_handler},
+        {.uri = "/play/*", .method = HTTP_GET, .handler = play_handler},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(srv, &uris[i]);

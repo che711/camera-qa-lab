@@ -7,11 +7,10 @@ one sketch of hexagons per face, each cut by one extrude.
     magnets and round the board standoffs. The grid is placed against the magnets exactly
     as on the testcard back cover, so the testcard wall pad (wall_pad_v2.stl) fits: its
     four hexagonal pegs go into cells of this grid
-  - lid: whole cells beside the camera (a block on each side where there is room; with
-    the camera at XE = 9 only the right one fits), between the rear edge and y 31, clear
-    of the camera and its screws, the lid screws, the M3 bosses and their webs below the lid,
-    the speaker holder and the lid's lip; plus a grille over the speaker: cells inside
-    the oval of its front
+  - lid: whole cells wherever the plate is free: inside the lid's lip, clear of the
+    camera (its board plus CAM_KEEP stays solid, so the lens does not shift), the GPIO slot,
+    the lid screws, the M3 bosses and their webs below the lid and the speaker holder;
+    plus a grille over the speaker: cells inside the oval of its front
   - front wall (+Y, by the GPIO header) and left wall (-X) of the frame: rows between the
     bottom cover's lip and the lid's lip, vertex up along Z (prints without supports); they
     keep clear of the pillars that join the walls, of the M3 bosses at the top of the
@@ -57,10 +56,12 @@ PEGS = [(MX + 25.58, MY + 9.9), (MX + 25.58, MY - 9.9),
 
 # lid: same grid as the cover (vertex along X), whole cells only
 LID_T = 1.5
-XE, CAM_W, CAM_KEEP = 9.0, 32.0, 2.4            # camera board x = XE..XE+CAM_W (xe in the CAD)
-LID_PATCHES = [(LIP_IN[0] + COVER_MARGIN, XE - CAM_KEEP),
-               (XE + CAM_W + CAM_KEEP, LIP_IN[1] - COVER_MARGIN)]  # x ranges
-LID_Y = (LIP_IN[2] + COVER_MARGIN, 31.0)
+XE, YCAM, CAM_W, CAM_KEEP = 9.0, 27.7, 32.0, 2.4  # camera board x = XE..XE+CAM_W, centred
+                                                 # on the lens at YCAM (xe, ycam in the CAD)
+LID_AREA = (LIP_IN[0] + COVER_MARGIN, LIP_IN[1] - COVER_MARGIN,
+            LIP_IN[2] + COVER_MARGIN, LIP_IN[3] - COVER_MARGIN)   # x0, x1, y0, y1
+GPIO_SLOT = (7.4, 58.0, 49.5, 55.5)              # slot in the lid over the GPIO header
+SLOT_KEEP = 1.2
 # speaker 30 x 20 x 6.8 under the lid, long side along Y, front against the lid;
 # its holder (corner posts 1.2 mm and snap tabs 1.4 mm, 0.25 mm clearance) round it
 SPK = (43.8, 63.8, 16.0, 46.0)                  # x0, x1, y0, y1 of the speaker
@@ -69,9 +70,15 @@ SPK_GRILLE = ((SPK[0] + SPK[1]) / 2, (SPK[2] + SPK[3]) / 2, 9.0, 13.4)  # oval: 
 # M3 bosses at the top of the pillars (diameter BOSS_D from BOSS_Z0 up to ZF), joined to
 # the rear and front walls by webs x 3.5..7 and 58..65
 BOSS_D, BOSS_Z0 = 8.5, ZF - 6.3
-LID_KEEP_CIRCLES = [(3.5, 3.5, BOSS_D / 2 + 1), (61.5, 3.5, BOSS_D / 2 + 1)]
+LID_KEEP_CIRCLES = [(x, y, BOSS_D / 2 + 1) for x in (3.5, 61.5) for y in (3.5, 52.5)]
 LID_KEEP_BOXES = [(IX0 - 1, 7.0 + 1, IY0 - 1, 3.5 + 1),         # pillar and boss webs
-                  (58.0 - 1, 65.0 + 1, IY0 - 1, 3.5 + 1)]
+                  (58.0 - 1, 65.0 + 1, IY0 - 1, 3.5 + 1),
+                  (IX0 - 1, 7.0 + 1, 52.5 - 1, IY1 + 1),
+                  (58.0 - 1, 65.0 + 1, 52.5 - 1, IY1 + 1),
+                  (XE - CAM_KEEP, XE + CAM_W + CAM_KEEP,      # camera board
+                   YCAM - CAM_W / 2 - CAM_KEEP, YCAM + CAM_W / 2 + CAM_KEEP),
+                  (GPIO_SLOT[0] - SLOT_KEEP, GPIO_SLOT[1] + SLOT_KEEP,
+                   GPIO_SLOT[2] - SLOT_KEEP, GPIO_SLOT[3] + SLOT_KEEP)]
 
 # walls: rows between the bottom cover's lip and the lid's lip
 Z_LO, Z_HI = COV_T + LIP_H + 1.0, ZF - LIP_H - 1.0
@@ -172,9 +179,8 @@ def lid_centres():
     """Whole cells inside the lid patches; the grid phase that fits the most cells,
     then the one with the most even margins."""
     def in_patch(xs, ys):
-        if min(ys) < LID_Y[0] or max(ys) > LID_Y[1]:
-            return False
-        if not any(min(xs) >= a and max(xs) <= b for a, b in LID_PATCHES):
+        ax0, ax1, ay0, ay1 = LID_AREA
+        if min(xs) < ax0 or max(xs) > ax1 or min(ys) < ay0 or max(ys) > ay1:
             return False
         x0, x1, y0, y1 = SPK_HOLDER
         m = COVER_MARGIN
@@ -200,8 +206,8 @@ def lid_centres():
         for j in range(24):
             ox, oy = i * PY * 2 / 24, j * PX / 24
             cells = []
-            for k in range(-2, 18):
-                for m in range(-2, 8):
+            for k in range(-2, 20):
+                for m in range(-2, 12):
                     cx = ox + k * PY
                     cy = oy + m * PX + (PX / 2 if k % 2 else 0.0)
                     if fits(cx, cy):
@@ -209,7 +215,7 @@ def lid_centres():
             if not cells:
                 continue
             ys = [c[1] for c in cells]
-            slack = abs((min(ys) - R - LID_Y[0]) - (LID_Y[1] - max(ys) - R))
+            slack = abs((min(ys) - R - LID_AREA[2]) - (LID_AREA[3] - max(ys) - R))
             key = (len(cells), -slack)
             if best is None or key > best[0]:
                 best = (key, cells)
