@@ -25,6 +25,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "sd_pwr_ctrl_by_on_chip_ldo.h"
+#include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
 
 #define SD_PWR_GPIO  45 /* низкий — питание карты включено */

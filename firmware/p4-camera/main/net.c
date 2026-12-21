@@ -1,5 +1,6 @@
 #include "net.h"
 
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_eth.h"
@@ -177,4 +178,69 @@ void net_get_status(net_status_t *st)
             st->wifi_rssi = ap.rssi;
         }
     }
+}
+
+esp_err_t net_wifi_scan(net_ap_t *aps, int max, int *found)
+{
+    *found = 0;
+    if (!s_st.wifi_configured) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    wifi_scan_config_t sc = {.show_hidden = false, .scan_type = WIFI_SCAN_TYPE_ACTIVE};
+    esp_err_t err = esp_wifi_scan_start(&sc, true);
+    if (err != ESP_OK) {
+        return err;
+    }
+    uint16_t n = max;
+    wifi_ap_record_t *rec = calloc(max, sizeof(*rec));
+    if (!rec) {
+        esp_wifi_clear_ap_list();
+        return ESP_ERR_NO_MEM;
+    }
+    err = esp_wifi_scan_get_ap_records(&n, rec); /* уже отсортированы по RSSI */
+    for (int i = 0; err == ESP_OK && i < n; i++) {
+        strlcpy(aps[i].ssid, (char *)rec[i].ssid, sizeof(aps[i].ssid));
+        memcpy(aps[i].bssid, rec[i].bssid, 6);
+        aps[i].rssi = rec[i].rssi;
+        aps[i].channel = rec[i].primary;
+    }
+    if (err == ESP_OK) {
+        *found = n;
+        ESP_LOGI(TAG, "scan: %d APs, strongest %s %d dBm", n, n ? aps[0].ssid : "-", n ? aps[0].rssi : 0);
+    }
+    free(rec);
+    return err;
+}
+
+esp_err_t net_wifi_rssi(int samples, int interval_ms, net_rssi_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (!s_st.wifi_connected) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    int sum = 0;
+    out->rssi_min = 0;
+    out->rssi_max = -127;
+    for (int i = 0; i < samples; i++) {
+        wifi_ap_record_t ap;
+        if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
+            if (!out->samples) {
+                out->rssi_min = ap.rssi;
+                out->channel = ap.primary;
+                memcpy(out->bssid, ap.bssid, 6);
+            }
+            out->rssi_min = ap.rssi < out->rssi_min ? ap.rssi : out->rssi_min;
+            out->rssi_max = ap.rssi > out->rssi_max ? ap.rssi : out->rssi_max;
+            sum += ap.rssi;
+            out->samples++;
+        }
+        vTaskDelay(pdMS_TO_TICKS(interval_ms));
+    }
+    if (!out->samples) {
+        return ESP_FAIL;
+    }
+    out->rssi_avg = (float)sum / out->samples;
+    ESP_LOGI(TAG, "rssi %d samples: avg %.1f, min %d, max %d dBm, ch %d", out->samples, out->rssi_avg,
+             out->rssi_min, out->rssi_max, out->channel);
+    return ESP_OK;
 }

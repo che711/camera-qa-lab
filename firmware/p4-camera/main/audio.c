@@ -34,7 +34,9 @@
 static const char *TAG = "audio";
 
 static esp_codec_dev_handle_t s_dev;
-static SemaphoreHandle_t s_lock; /* один звук или запись за раз */
+/* Один звук или запись за раз. Двоичный семафор, а не мьютекс: тон занимает его в HTTP-обработчике,
+ * а отпускает задача tone_task, мьютекс FreeRTOS так не умеет (assert в xTaskPriorityDisinherit). */
+static SemaphoreHandle_t s_lock;
 
 typedef struct {
     int freq, freq_to, ms, volume;
@@ -97,7 +99,8 @@ esp_err_t audio_init(i2c_master_bus_handle_t bus)
     if (!s_dev) {
         return ESP_FAIL;
     }
-    s_lock = xSemaphoreCreateMutex();
+    s_lock = xSemaphoreCreateBinary();
+    xSemaphoreGive(s_lock);
     ESP_LOGI(TAG, "CHECK AUDIO: OK, ES8311 + NS4150B, I2S %d Hz", AUD_RATE);
     return ESP_OK;
 }
