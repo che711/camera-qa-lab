@@ -6,7 +6,7 @@
  *
  * Сейчас: проверка камеры при старте, просмотр в браузере (MJPEG) по Ethernet или Wi-Fi,
  * настройки изображения с сохранением в NVS; проверка динамика, микрофона, microSD и антенны
- * Wi-Fi через /api/test/... См. README.md.
+ * Wi-Fi через /api/test/... См. camera-qa-lab-docs.md, «Камера P4: прошивка».
  */
 #include <inttypes.h>
 

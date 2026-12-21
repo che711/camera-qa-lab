@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Статус:** идёт v0.1. Готовы основа стенда (общий формат результатов, профили плохой сети, CI) и экран для быстрых проверок (`testcard`) с корпусом. Следующее — цепочка видео компонента 1 и `make demo`.
+**Статус:** идёт v0.1. Готовы основа стенда (общий формат результатов, профили плохой сети, CI) экран TestCard — источник картинки для камеры, корпуса экрана и камеры на ESP32-P4; камера показывает картинку в браузере (MJPEG). Следующее — цепочка видео компонента 1 и `make demo`.
 
 ## Компоненты
 
@@ -19,28 +19,27 @@
 | 7 | Детекция на камере | полнота, точность и ложные тревоги своей модели | v0.8 |
 | 8 | AI-агент правит код | тесты проекта отсекают плохой код, написанный агентом | v0.5 |
 
-Пока камеры на P4 нет, её место в стенде занимают вебкамера и ESP32-CAM ([VisionNode-32](https://github.com/che711/VisionNode-32)).
+Камера снимает только экран TestCard: оба устройства стоят друг напротив друга в закрытом корпусе, без монитора и внешнего света. Пока у камеры на P4 нет потока H.264, её место могут занимать вебкамера и ESP32-CAM ([VisionNode-32](https://github.com/che711/VisionNode-32)).
 
 ## Структура
 
 ```text
 README.md        что это, схема, как запустить, результаты
+camera-qa-lab-docs.md   вся документация: архитектура, решения, компоненты, прошивки, корпуса
 Makefile         make help — все команды
-docs/            архитектура, решения
 firmware/        testcard/, p4-camera/ (просмотр в браузере); позже fleet/, lamp/, light-sensor/
 hardware/        testcard/: корпус экрана; p4-camera/: корпус камеры на ESP32-P4
 backups/         заводские прошивки плат, чтобы вернуть их в исходное состояние
 stand/common/    общий код: формат результатов, профили netem
 stand/video/     компонент 1 (заготовка); позже ota/, agent/, power/
 scenarios/       сценарии и профили в YAML: network/profiles.yaml
-sim/             режим без железа (план)
 results/         результаты настоящих прогонов
 tests/           тесты самого стенда
 .github/         CI
-platform/, ml/, tools/   появятся вместе со своими компонентами
+sim/, platform/, ml/, tools/   появятся вместе со своими компонентами
 ```
 
-Подробнее — в [docs/architecture.md](docs/architecture.md), почему так — в [docs/decisions.md](docs/decisions.md).
+Подробнее — в [архитектуре](camera-qa-lab-docs.md#архитектура), почему так — в [решениях](camera-qa-lab-docs.md#решения).
 
 ## Результаты
 
@@ -50,7 +49,7 @@ platform/, ml/, tools/   появятся вместе со своими ком�
 {"component": "video", "version": "p4-camera-0.3.0", "commit": "a1b2c3d", "scenario": "lte_rural", "metric": "latency_p95_ms", "value": 412, "run_id": "2027-01-10T21:04:11Z"}
 ```
 
-Поля и правила — в [docs/architecture.md](docs/architecture.md#формат-результатов).
+Поля и правила — в [документации](camera-qa-lab-docs.md#формат-результатов).
 
 ## Быстрый старт
 
@@ -71,7 +70,7 @@ cd firmware/testcard
 pio run -e s3 -t upload
 ```
 
-Подробности — в [firmware/testcard/README.md](firmware/testcard/README.md).
+Подробности — в [документации](camera-qa-lab-docs.md#testcard-прошивка).
 
 В VS Code открывайте `camera-qa-lab.code-workspace`: PlatformIO найдёт проект в `firmware/testcard`.
 
