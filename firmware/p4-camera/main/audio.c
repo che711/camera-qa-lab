@@ -1,0 +1,247 @@
+/*
+ * Аудио: ES8311 + NS4150B. Пины по схеме Waveshare ESP32-P4-WIFI6-DEV-KIT:
+ *   I2S MCLK GPIO13, SCLK GPIO12, LRCK GPIO10, DSDIN GPIO9 (P4 -> кодек), ASDOUT GPIO11 (кодек -> P4)
+ *   PA_CTRL GPIO53: усилитель NS4150B, активный уровень высокий. Пока в джек 3.5 мм вставлены
+ *   наушники, схема на плате держит усилитель выключенным, и динамик молчит.
+ * GPIO53 выведен и на гребёнку: ничего на него не вешайте.
+ */
+#include "audio.h"
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "driver/i2s_std.h"
+#include "esp_codec_dev.h"
+#include "esp_codec_dev_defaults.h"
+#include "esp_check.h"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+
+#define AUD_MCLK  13
+#define AUD_SCLK  12
+#define AUD_LRCK  10
+#define AUD_DOUT  9   /* DSDIN кодека */
+#define AUD_DIN   11  /* ASDOUT кодека */
+#define AUD_PA    53
+
+#define AUD_RATE  16000
+#define AUD_MIC_GAIN_DB 30.0f
+
+static const char *TAG = "audio";
+
+static esp_codec_dev_handle_t s_dev;
+static SemaphoreHandle_t s_lock; /* один звук или запись за раз */
+
+typedef struct {
+    int freq, freq_to, ms, volume;
+} tone_job_t;
+
+bool audio_ready(void)
+{
+    return s_dev != NULL;
+}
+
+esp_err_t audio_init(i2c_master_bus_handle_t bus)
+{
+    i2s_chan_handle_t tx = NULL, rx = NULL;
+    i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+    chan_cfg.auto_clear = true; /* в паузах — тишина, а не повтор последнего буфера */
+    ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &tx, &rx), TAG, "i2s channel");
+
+    i2s_std_config_t std_cfg = {
+        .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(AUD_RATE),
+        .slot_cfg = I2S_STD_PHILIPS_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+        .gpio_cfg = {
+            .mclk = AUD_MCLK,
+            .bclk = AUD_SCLK,
+            .ws = AUD_LRCK,
+            .dout = AUD_DOUT,
+            .din = AUD_DIN,
+        },
+    };
+    std_cfg.clk_cfg.mclk_multiple = I2S_MCLK_MULTIPLE_256;
+    ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(tx, &std_cfg), TAG, "i2s tx");
+    ESP_RETURN_ON_ERROR(i2s_channel_init_std_mode(rx, &std_cfg), TAG, "i2s rx");
+
+    audio_codec_i2s_cfg_t i2s_cfg = {.port = I2S_NUM_0, .tx_handle = tx, .rx_handle = rx};
+    const audio_codec_data_if_t *data_if = audio_codec_new_i2s_data(&i2s_cfg);
+    audio_codec_i2c_cfg_t i2c_cfg = {.port = 0, .addr = ES8311_CODEC_DEFAULT_ADDR, .bus_handle = bus};
+    const audio_codec_ctrl_if_t *ctrl_if = audio_codec_new_i2c_ctrl(&i2c_cfg);
+    const audio_codec_gpio_if_t *gpio_if = audio_codec_new_gpio();
+    if (!data_if || !ctrl_if || !gpio_if) {
+        return ESP_ERR_NO_MEM;
+    }
+    es8311_codec_cfg_t es_cfg = {
+        .ctrl_if = ctrl_if,
+        .gpio_if = gpio_if,
+        .codec_mode = ESP_CODEC_DEV_WORK_MODE_BOTH,
+        .pa_pin = AUD_PA,
+        .use_mclk = true,
+        .hw_gain = {.pa_voltage = 5.0, .codec_dac_voltage = 3.3},
+    };
+    const audio_codec_if_t *codec_if = es8311_codec_new(&es_cfg);
+    if (!codec_if) {
+        ESP_LOGE(TAG, "CHECK AUDIO: FAIL, ES8311 не отвечает (I2C 0x18)");
+        return ESP_ERR_NOT_FOUND;
+    }
+    esp_codec_dev_cfg_t dev_cfg = {
+        .dev_type = ESP_CODEC_DEV_TYPE_IN_OUT,
+        .codec_if = codec_if,
+        .data_if = data_if,
+    };
+    s_dev = esp_codec_dev_new(&dev_cfg);
+    if (!s_dev) {
+        return ESP_FAIL;
+    }
+    s_lock = xSemaphoreCreateMutex();
+    ESP_LOGI(TAG, "CHECK AUDIO: OK, ES8311 + NS4150B, I2S %d Hz", AUD_RATE);
+    return ESP_OK;
+}
+
+static esp_err_t open_dev(int volume)
+{
+    esp_codec_dev_sample_info_t fs = {.sample_rate = AUD_RATE, .channel = 1, .bits_per_sample = 16};
+    if (esp_codec_dev_open(s_dev, &fs) != ESP_CODEC_DEV_OK) {
+        return ESP_FAIL;
+    }
+    esp_codec_dev_set_out_vol(s_dev, volume);
+    esp_codec_dev_set_in_gain(s_dev, AUD_MIC_GAIN_DB);
+    return ESP_OK;
+}
+
+static void tone_task(void *arg)
+{
+    tone_job_t job = *(tone_job_t *)arg;
+    free(arg);
+
+    enum { CHUNK = AUD_RATE / 50 }; /* 20 мс */
+    int16_t *buf = heap_caps_malloc(CHUNK * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    if (buf && open_dev(job.volume) == ESP_OK) {
+        const int total = job.ms * AUD_RATE / 1000;
+        const int fade = AUD_RATE / 100; /* 10 мс на нарастание и спад: без щелчков */
+        double phase = 0;
+        int f_to = job.freq_to > 0 ? job.freq_to : job.freq;
+        for (int n = 0; n < total; n += CHUNK) {
+            for (int i = 0; i < CHUNK; i++) {
+                int k = n + i;
+                double t = (double)k / total;
+                double f = job.freq * pow((double)f_to / job.freq, t);
+                phase += 2 * M_PI * f / AUD_RATE;
+                if (phase > 2 * M_PI) {
+                    phase -= 2 * M_PI;
+                }
+                double env = 1.0;
+                if (k < fade) {
+                    env = (double)k / fade;
+                } else if (total - k < fade) {
+                    env = (double)(total - k) / fade;
+                }
+                buf[i] = k < total ? (int16_t)(sin(phase) * env * 0.7 * 32767) : 0;
+            }
+            esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
+        }
+        /* дописать тишину, чтобы хвост успел выйти из DMA до выключения усилителя */
+        memset(buf, 0, CHUNK * sizeof(int16_t));
+        for (int i = 0; i < 5; i++) {
+            esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
+        }
+        esp_codec_dev_close(s_dev);
+    } else {
+        ESP_LOGE(TAG, "tone: не удалось открыть кодек");
+    }
+    free(buf);
+    xSemaphoreGive(s_lock);
+    vTaskDelete(NULL);
+}
+
+esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume)
+{
+    if (!s_dev) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (freq < 50 || freq > 8000 || (freq_to && (freq_to < 50 || freq_to > 8000)) || ms < 50 || ms > 10000 ||
+        volume < 0 || volume > 100) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (xSemaphoreTake(s_lock, 0) != pdTRUE) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    tone_job_t *job = malloc(sizeof(*job));
+    if (!job) {
+        xSemaphoreGive(s_lock);
+        return ESP_ERR_NO_MEM;
+    }
+    *job = (tone_job_t){freq, freq_to, ms, volume};
+    if (xTaskCreate(tone_task, "tone", 4096, job, 4, NULL) != pdPASS) {
+        free(job);
+        xSemaphoreGive(s_lock);
+        return ESP_ERR_NO_MEM;
+    }
+    ESP_LOGI(TAG, "tone %d%s%.0d Hz, %d ms, volume %d", freq, freq_to ? "->" : "", freq_to, ms, volume);
+    return ESP_OK;
+}
+
+esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
+{
+    if (!s_dev) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    if (ms < 100 || ms > 5000 || volume < 0 || volume > 100) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (xSemaphoreTake(s_lock, 0) != pdTRUE) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    const int n = ms * AUD_RATE / 1000;
+    int16_t *rec = heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    esp_err_t err = rec ? open_dev(volume) : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+        enum { CHUNK = AUD_RATE / 50 };
+        /* первые 100 мс после включения АЦП — переходный процесс, их не считаем */
+        int16_t skip[CHUNK];
+        for (int i = 0; i < 5; i++) {
+            esp_codec_dev_read(s_dev, skip, sizeof(skip));
+        }
+        for (int i = 0; i < n; i += CHUNK) {
+            int len = (n - i < CHUNK ? n - i : CHUNK) * sizeof(int16_t);
+            if (esp_codec_dev_read(s_dev, rec + i, len) != ESP_CODEC_DEV_OK) {
+                err = ESP_FAIL;
+                break;
+            }
+        }
+    }
+    if (err == ESP_OK) {
+        double mean = 0, sum2 = 0;
+        int peak = 0;
+        for (int i = 0; i < n; i++) {
+            mean += rec[i];
+        }
+        mean /= n;
+        for (int i = 0; i < n; i++) {
+            double v = rec[i] - mean; /* без постоянной составляющей */
+            sum2 += v * v;
+            int a = abs(rec[i]);
+            peak = a > peak ? a : peak;
+        }
+        out->ms = ms;
+        out->rms_dbfs = 20 * log10f(fmaxf(sqrt(sum2 / n), 1) / 32768.0f);
+        out->peak_dbfs = 20 * log10f(fmaxf(peak, 1) / 32768.0f);
+        ESP_LOGI(TAG, "mic %d ms: rms %.1f dBFS, peak %.1f dBFS", ms, out->rms_dbfs, out->peak_dbfs);
+        if (playback) {
+            for (int i = 0; i < n; i += AUD_RATE / 50) {
+                int len = (n - i < AUD_RATE / 50 ? n - i : AUD_RATE / 50) * sizeof(int16_t);
+                esp_codec_dev_write(s_dev, rec + i, len);
+            }
+        }
+    }
+    if (rec && err != ESP_ERR_NO_MEM) {
+        esp_codec_dev_close(s_dev);
+    }
+    free(rec);
+    xSemaphoreGive(s_lock);
+    return err;
+}
