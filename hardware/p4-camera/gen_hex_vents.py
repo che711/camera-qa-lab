@@ -7,19 +7,21 @@ one sketch of hexagons per face, each cut by one extrude.
     magnets and round the board standoffs. The grid is placed against the magnets exactly
     as on the testcard back cover, so the testcard wall pad (wall_pad_v2.stl) fits: its
     four hexagonal pegs go into cells of this grid
-  - lid: two blocks of whole cells left and right of the camera, between the rear edge and
-    the label (added in the slicer, about x 8..75, y 34..44), clear of the camera and its
-    posts, the screws, the pillars' webs below the lid and the lid's lip
+  - lid: whole cells beside the camera (a block on each side where there is room; with
+    the camera at XE = 9 only the right one fits), between the rear edge and y 31, clear
+    of the camera and its posts, the screws, the M3 bosses and their webs below the lid
+    and the lid's lip
   - front wall (+Y, by the GPIO header) and left wall (-X) of the frame: rows between the
     bottom cover's lip and the lid's lip, vertex up along Z (prints without supports); they
-    keep clear of the pillars that join the walls, of the BOOT/RST holes and of the
-    microSD slot
+    keep clear of the pillars that join the walls, of the M3 bosses at the top of the
+    pillars, of the BOOT/RST holes, of the microSD slot and of the SMA antenna pad
 
 Frame: board coordinates. The board's lower-left corner is the origin, Z = 0 the outer
 face of the bottom cover, Z up. Positions are numbers: rerun this after moving the
 magnets, the walls, the pillars or the lid, and replace the Hex* features.
 
-usage: python3 gen_hex_vents.py OUT.json
+usage: python3 gen_hex_vents.py OUT.json [HexLid HexCover HexFront HexLeft]
+(the names pick which cuts go into OUT.json; default: all four)
 """
 import json
 import math
@@ -54,11 +56,16 @@ PEGS = [(MX + 25.58, MY + 9.9), (MX + 25.58, MY - 9.9),
 
 # lid: same grid as the cover (vertex along X), whole cells only
 LID_T = 1.5
-LID_PATCHES = [(LIP_IN[0] + COVER_MARGIN, 22.6), (59.4, LIP_IN[1] - COVER_MARGIN)]  # x ranges
-LID_Y = (LIP_IN[2] + COVER_MARGIN, 31.0)        # below the label
-LID_KEEP_CIRCLES = [(3.5, 3.5, 5.0), (61.5, 3.5, 5.0)]          # lid screws over the pillars
-LID_KEEP_BOXES = [(IX0 - 1, 3.5 + 1, IY0 - 1, 3.5 + 1),         # pillar webs under the lid
-                  (60.0 - 1, 63.0 + 1, IY0 - 1, 3.5 + 1)]
+XE, CAM_W, CAM_KEEP = 9.0, 32.0, 2.4            # camera board x = XE..XE+CAM_W (xe in the CAD)
+LID_PATCHES = [(LIP_IN[0] + COVER_MARGIN, XE - CAM_KEEP),
+               (XE + CAM_W + CAM_KEEP, LIP_IN[1] - COVER_MARGIN)]  # x ranges
+LID_Y = (LIP_IN[2] + COVER_MARGIN, 31.0)
+# M3 bosses at the top of the pillars (diameter BOSS_D from BOSS_Z0 up to ZF), joined to
+# the rear and front walls by webs x 3.5..7 and 58..65
+BOSS_D, BOSS_Z0 = 8.5, ZF - 6.3
+LID_KEEP_CIRCLES = [(3.5, 3.5, BOSS_D / 2 + 1), (61.5, 3.5, BOSS_D / 2 + 1)]
+LID_KEEP_BOXES = [(IX0 - 1, 7.0 + 1, IY0 - 1, 3.5 + 1),         # pillar and boss webs
+                  (58.0 - 1, 65.0 + 1, IY0 - 1, 3.5 + 1)]
 
 # walls: rows between the bottom cover's lip and the lid's lip
 Z_LO, Z_HI = COV_T + LIP_H + 1.0, ZF - LIP_H - 1.0
@@ -73,6 +80,15 @@ TF_SLOT = (21.7 - 1.4 - 1.5, 35.7 + 1.4 + 1.5, 4.7 - 1.5, 7.5 + 1.5)  # y0, y1, 
 PILLAR_KEEP = 1.0
 FRONT_PILLARS = [(IX0, 3.5), (60.0, 63.0)]
 LEFT_PILLARS = [(IY0, 3.5), (52.5, IY1)]
+# rows that reach the M3 bosses: the bosses and their webs touch the walls
+FRONT_BOSSES = [(IX0, 7.0), (58.0, 65.0)]
+LEFT_BOSSES = [(IY0, 3.5 + 1.7), (52.5 - 1.7, IY1)]
+# SMA antenna on the left wall: pad inside y 40.4..51, z 10.9..25.6, nut outside
+ANT_SPAN = (40.4, 51.0)
+
+
+def near_boss(u, z, spans):
+    return z + R > BOSS_Z0 - PILLAR_KEEP and near_pillar(u, spans)
 
 
 def hexagon(cx, cy, angle):
@@ -203,7 +219,7 @@ def near_pillar(u, spans):
 
 
 def left_keep(u, z):
-    if near_pillar(u, LEFT_PILLARS):
+    if near_pillar(u, LEFT_PILLARS + [ANT_SPAN]) or near_boss(u, z, LEFT_BOSSES):
         return True
     h = hexagon(u, z, 90)
     if any(dist_to_poly(b, h) < BUTTON_KEEP for b in BUTTONS):
@@ -235,20 +251,27 @@ def main():
     hex_area = 1.5 * math.sqrt(3) * R * R
     cover = cover_polys()
     front = wall_centres(FRONT_U0, FRONT_U0 - FRONT_HALF, FRONT_U0 + FRONT_HALF,
-                         lambda u, z: near_pillar(u, FRONT_PILLARS))
+                         lambda u, z: near_pillar(u, FRONT_PILLARS)
+                         or near_boss(u, z, FRONT_BOSSES))
     left = wall_centres((LEFT_U_MIN + LEFT_U_MAX) / 2, LEFT_U_MIN, LEFT_U_MAX, left_keep)
-    cmds = []
     lid = lid_centres()
-    cmds += sketch_cut("HexLid", "XY", ZF + LID_T + 0.1, lid, 0, "lid_t + 0.2", "negative",
-                       "Lid")
-    cmds += sketch_cut("HexCover", "XY", -0.1, [], 0, "cov_t + 0.2", "positive", "Cover",
-                       polys=cover)
-    # XZ plane: sketch x = +X, y = -Z, normal +Y
-    cmds += sketch_cut("HexFront", "XZ", IY1 + WALL + 0.1, [(u, -z) for u, z in front], 90,
-                       "wall + 0.2", "negative", "Frame")
-    # YZ plane: sketch x = +Y, y = +Z, normal +X
-    cmds += sketch_cut("HexLeft", "YZ", IX0 - WALL - 0.1, left, 90,
-                       "wall + 0.2", "positive", "Frame")
+    parts = {
+        "HexLid": sketch_cut("HexLid", "XY", ZF + LID_T + 0.1, lid, 0, "lid_t + 0.2",
+                             "negative", "Lid"),
+        "HexCover": sketch_cut("HexCover", "XY", -0.1, [], 0, "cov_t + 0.2", "positive",
+                               "Cover", polys=cover),
+        # XZ plane: sketch x = +X, y = -Z, normal +Y
+        "HexFront": sketch_cut("HexFront", "XZ", IY1 + WALL + 0.1, [(u, -z) for u, z in front],
+                               90, "wall + 0.2", "negative", "Frame"),
+        # YZ plane: sketch x = +Y, y = +Z, normal +X
+        "HexLeft": sketch_cut("HexLeft", "YZ", IX0 - WALL - 0.1, left, 90,
+                              "wall + 0.2", "positive", "Frame"),
+    }
+    names = sys.argv[2:] or list(parts)
+    unknown = [n for n in names if n not in parts]
+    if unknown:
+        sys.exit(f"unknown cut {unknown}; choose from {list(parts)}")
+    cmds = [c for n in names for c in parts[n]]
     with open(sys.argv[1], "w") as f:
         json.dump(cmds, f)
     removed_cover = sum(area(p) for p in cover) * COV_T
