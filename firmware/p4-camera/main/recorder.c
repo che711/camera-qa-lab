@@ -8,6 +8,12 @@
  *     idx1         по 16 байт на кадр                      — индекс, пишется при остановке
  * Если запись оборвалась (питание, карта вынута), индекса нет; VLC такой файл всё равно
  * откроет и предложит восстановить индекс.
+ *
+ * Раз в секунду файл сохраняется на карте (fsync): без этого FATFS не обновляет размер файла,
+ * и при сбое пропадает всё записанное (так получился REC00005.AVI в 0 байт). Если запись на
+ * карту не удалась, карта переподключается, файл обрезается до последнего сохранённого места,
+ * и запись продолжается: теряется не больше секунды. Сбои бывают, потому что карта и Wi-Fi
+ * (ESP32-C6) делят один контроллер SDMMC, а у драйвера ESP-IDF общая очередь событий.
  */
 #include "recorder.h"
 
@@ -30,6 +36,8 @@
 #define MAX_FILE     (2000ULL * 1024 * 1024)
 #define HDR_BYTES    224                          /* всё до первого кадра */
 #define MOVI_FOURCC  220                          /* смещение 'movi': от него считается idx1 */
+#define SYNC_US      (1000 * 1000)                /* fsync раз в секунду */
+#define MAX_RECOVER  5                            /* столько раз подряд переподключать карту */
 
 static const char *TAG = "recorder";
 
@@ -166,13 +174,17 @@ static void avi_finish(int fd, uint32_t frames, uint32_t max_frame, uint64_t mov
     }
 }
 
-/* Следующий свободный номер REC#####.AVI. */
+/* Следующий свободный номер REC#####.AVI; -1 — каталог не читается (иначе можно затереть
+ * REC00001.AVI). */
 static int next_number(void)
 {
     int max = 0;
     DIR *d = opendir(SDCARD_MOUNT);
+    if (!d && sdcard_remount() == ESP_OK) {
+        d = opendir(SDCARD_MOUNT);
+    }
     if (!d) {
-        return 1;
+        return -1;
     }
     struct dirent *e;
     while ((e = readdir(d))) {
@@ -200,6 +212,13 @@ static void rec_task(void *arg)
     xSemaphoreGive(s_lock);
 
     wbuf_t w = {.fd = -1};
+    bool header_done = false;
+    /* последнее место, сохранённое на карте: к нему откатываемся при сбое */
+    struct {
+        uint64_t total, movi;
+        size_t frames;
+        uint32_t max_frame;
+    } synced = {0};
     w.buf = heap_caps_malloc(WBUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
     size_t idx_cap = 4096, frames = 0;
     idx_t *idx = heap_caps_malloc(idx_cap * sizeof(idx_t), MALLOC_CAP_SPIRAM);
@@ -210,6 +229,9 @@ static void rec_task(void *arg)
         goto out;
     }
     w.fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (w.fd < 0 && sdcard_remount() == ESP_OK) {
+        w.fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    }
     if (w.fd < 0) {
         set_error("не открылся файл на карте");
         goto out;
@@ -219,7 +241,8 @@ static void rec_task(void *arg)
     uint32_t seq = 0, max_frame = 0;
     uint64_t movi = 0;
     int64_t t_first = 0, t_last = 0;
-    bool header_done = false;
+    int64_t last_sync = esp_timer_get_time();
+    int recover_run = 0;
 
     while (!s_stop) {
         if (!camera_frame_get(seq, pdMS_TO_TICKS(1000), &f)) {
@@ -278,9 +301,57 @@ static void rec_task(void *arg)
         s_st.fps = secs > 0 ? (frames - 1) / secs : 0;
         xSemaphoreGive(s_lock);
 
+        if (!w.failed && esp_timer_get_time() - last_sync > SYNC_US) {
+            wb_flush(&w);
+            if (!w.failed && fsync(w.fd) != 0) {
+                w.failed = true;
+            }
+            if (!w.failed) {
+                synced.total = w.total;
+                synced.movi = movi;
+                synced.frames = frames;
+                synced.max_frame = max_frame;
+                recover_run = 0;
+            }
+            last_sync = esp_timer_get_time();
+        }
         if (w.failed) {
-            set_error("ошибка записи: карта вынута или полна");
-            break;
+            /* переподключить карту и продолжить с последнего сохранённого места */
+            if (++recover_run > MAX_RECOVER) {
+                sdcard_info_t si;
+                sdcard_get_info(&si);
+                set_error(si.mounted && si.free_bytes < 64ULL * 1024 * 1024 ? "карта заполнена" : "карта не отвечает");
+                break;
+            }
+            ESP_LOGW(TAG, "сбой записи на карту, переподключаю (%d), откат к %u кадрам", recover_run,
+                     (unsigned)synced.frames);
+            close(w.fd);
+            w.fd = -1;
+            vTaskDelay(pdMS_TO_TICKS(200));
+            if (sdcard_remount() != ESP_OK) {
+                set_error("карта не отвечает или вынута");
+                break;
+            }
+            w.fd = open(path, O_RDWR);
+            if (w.fd < 0 || ftruncate(w.fd, synced.total) != 0 || lseek(w.fd, 0, SEEK_END) < 0) {
+                set_error("после сбоя файл не открылся");
+                break;
+            }
+            w.used = 0;
+            w.failed = false;
+            w.total = synced.total;
+            movi = synced.movi;
+            frames = synced.frames;
+            max_frame = synced.max_frame;
+            header_done = synced.total > 0;
+            if (!header_done) {
+                seq = 0; /* заголовок не успел сохраниться: начать файл заново */
+            }
+            last_sync = esp_timer_get_time();
+            xSemaphoreTake(s_lock, portMAX_DELAY);
+            s_st.recoveries++;
+            xSemaphoreGive(s_lock);
+            continue;
         }
         if (w.total + frames * 16 + fbuf_cap > MAX_FILE) {
             set_error("файл дошёл до 2 ГБ");
@@ -315,6 +386,10 @@ out:
         fsync(w.fd);
         close(w.fd);
     }
+    if (w.fd >= 0 && header_done && w.failed) {
+        /* выходим после сбоя: хотя бы сохранённое до него осталось читаемым */
+        ftruncate(w.fd, synced.total);
+    }
     if (w.fd >= 0 && frames == 0) {
         unlink(path); /* пустой файл не оставляем */
     }
@@ -340,9 +415,18 @@ esp_err_t recorder_start(void)
     if (err != ESP_OK) {
         return ESP_ERR_NOT_FOUND;
     }
+    int num = next_number();
+    if (num < 0) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    sdcard_info_t si;
+    sdcard_get_info(&si);
+    if (si.free_bytes < 64ULL * 1024 * 1024) {
+        return ESP_ERR_NO_MEM;
+    }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     memset(&s_st, 0, sizeof(s_st));
-    snprintf(s_st.file, sizeof(s_st.file), "REC%05d.AVI", next_number());
+    snprintf(s_st.file, sizeof(s_st.file), "REC%05d.AVI", num);
     s_st.recording = true;
     s_stop = false;
     xSemaphoreGive(s_lock);

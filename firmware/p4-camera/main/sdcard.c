@@ -111,6 +111,19 @@ esp_err_t sdcard_mount(void)
     return err;
 }
 
+esp_err_t sdcard_remount(void)
+{
+    if (!s_lock) {
+        s_lock = xSemaphoreCreateMutex();
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    ESP_LOGW(TAG, "переподключаю карту");
+    unmount();
+    esp_err_t err = mount_locked();
+    xSemaphoreGive(s_lock);
+    return err;
+}
+
 void sdcard_get_info(sdcard_info_t *info)
 {
     memset(info, 0, sizeof(*info));

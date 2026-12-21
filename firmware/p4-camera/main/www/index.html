@@ -245,6 +245,7 @@ $('btnRotate').onclick = () => {
 
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return; /* Ctrl+R — перезагрузка страницы, а не запись */
   if (e.key === ' ') { e.preventDefault(); $('btnPlay').click(); }
   else if (e.key === 's' || e.key === 'ы') $('btnSnap').click();
   else if (e.key === 'f' || e.key === 'а') $('btnFull').click();

@@ -271,6 +271,7 @@ static cJSON *record_json(void)
     cJSON_AddNumberToObject(o, "seconds", (int)(r.seconds * 10) / 10.0);
     cJSON_AddNumberToObject(o, "fps", (int)(r.fps * 10) / 10.0);
     cJSON_AddStringToObject(o, "error", r.error);
+    cJSON_AddNumberToObject(o, "recoveries", r.recoveries);
     return o;
 }
 
@@ -654,7 +655,10 @@ static esp_err_t record_post_handler(httpd_req_t *req)
     cJSON_Delete(j);
     esp_err_t err = start ? recorder_start() : recorder_stop();
     if (err == ESP_ERR_NOT_FOUND) {
-        return send_err(req, err, "record (нет карты или не FAT32)");
+        return send_err(req, err, "record (нет карты, не FAT32 или не читается)");
+    }
+    if (err == ESP_ERR_NO_MEM && start) {
+        return send_err(req, ESP_ERR_INVALID_STATE, "record (на карте меньше 64 МБ)");
     }
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
         return send_err(req, err, "record");
@@ -689,6 +693,9 @@ static esp_err_t files_get_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(root, "size_mb", (double)(info.size_bytes >> 20));
     cJSON *arr = cJSON_AddArrayToObject(root, "files");
     DIR *d = info.mounted ? opendir(SDCARD_MOUNT) : NULL;
+    if (info.mounted && !d && !recorder_active() && sdcard_remount() == ESP_OK) {
+        d = opendir(SDCARD_MOUNT); /* карта перестала отвечать после сбоя: переподключили */
+    }
     if (d) {
         struct dirent *e;
         char path[300];
