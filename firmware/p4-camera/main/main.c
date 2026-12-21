@@ -5,10 +5,12 @@
  * Камера в разъёме CSI (J4): MIPI CSI-2, 2 линии; управление по I2C SCL (GPIO8), SDA (GPIO7).
  *
  * Сейчас: проверка камеры при старте, просмотр в браузере (MJPEG) по Ethernet или Wi-Fi,
- * настройки изображения с сохранением в NVS. См. README.md.
+ * настройки изображения с сохранением в NVS; проверка динамика, микрофона, microSD и антенны
+ * Wi-Fi через /api/test/... См. README.md.
  */
 #include <inttypes.h>
 
+#include "audio.h"
 #include "camera.h"
 #include "driver/i2c_master.h"
 #include "esp_log.h"
@@ -17,6 +19,7 @@
 #include "freertos/task.h"
 #include "net.h"
 #include "nvs_flash.h"
+#include "sdcard.h"
 #include "settings.h"
 #include "web.h"
 
@@ -101,6 +104,9 @@ void app_main(void)
     } else {
         ESP_LOGE(TAG, "CHECK CSI: FAIL, камера не запустилась");
     }
+    /* Звук и карта не обязательны: без них камера работает, ошибка только в логе и в /api/status. */
+    audio_init(bus);
+    sdcard_mount();
     ESP_ERROR_CHECK(web_start());
 
     for (;;) {

@@ -9,6 +9,12 @@
  *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS
  *   POST /api/defaults  настройки по умолчанию
  *   POST /api/restart   перезагрузка
+ *
+ * Проверка периферии в корпусе:
+ *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} или свип {"freq":200,"freq_to":8000,"ms":4000}
+ *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: уровень микрофона, потом запись в динамик
+ *   POST /api/test/sd     {"mb":8}: запись, чтение и сверка файла на microSD
+ *   GET  /api/test/wifi   RSSI своей точки (20 замеров за 2 с) и скан эфира
  */
 #include "web.h"
 
@@ -17,6 +23,7 @@
 #include <string.h>
 #include <sys/param.h>
 
+#include "audio.h"
 #include "camera.h"
 #include "cJSON.h"
 #include "esp_app_desc.h"
@@ -29,6 +36,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net.h"
+#include "sdcard.h"
 #include "settings.h"
 
 #define STREAM_MAX_CLIENTS 3
@@ -294,6 +302,21 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(wifi, "rssi", ns.wifi_rssi);
     cJSON_AddStringToObject(wifi, "ip", ns.wifi_ip);
 
+    cJSON *per = cJSON_AddObjectToObject(root, "periph");
+    cJSON_AddBoolToObject(per, "audio", audio_ready());
+    sdcard_info_t sd;
+    sdcard_get_info(&sd);
+    cJSON *sdj = cJSON_AddObjectToObject(per, "sd");
+    cJSON_AddBoolToObject(sdj, "mounted", sd.mounted);
+    if (sd.mounted) {
+        cJSON_AddStringToObject(sdj, "name", sd.name);
+        cJSON_AddStringToObject(sdj, "type", sd.type);
+        cJSON_AddNumberToObject(sdj, "size_mb", (double)(sd.size_bytes >> 20));
+        cJSON_AddNumberToObject(sdj, "free_mb", (double)(sd.free_bytes >> 20));
+        cJSON_AddNumberToObject(sdj, "freq_khz", sd.freq_khz);
+        cJSON_AddNumberToObject(sdj, "bus_width", sd.bus_width);
+    }
+
     cJSON *mem = cJSON_AddObjectToObject(root, "mem");
     cJSON_AddNumberToObject(mem, "internal_free", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     cJSON_AddNumberToObject(mem, "internal_min_free", heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
@@ -405,10 +428,184 @@ static esp_err_t restart_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
+/* ---------- проверка периферии ---------- */
+
+static int json_int(cJSON *j, const char *key, int def)
+{
+    cJSON *it = j ? cJSON_GetObjectItem(j, key) : NULL;
+    return cJSON_IsNumber(it) ? it->valueint : def;
+}
+
+static esp_err_t send_err(httpd_req_t *req, esp_err_t err, const char *what)
+{
+    const char *status = err == ESP_ERR_INVALID_ARG     ? "400 Bad Request"
+                         : err == ESP_ERR_INVALID_STATE ? "409 Conflict"
+                         : err == ESP_ERR_NOT_FOUND     ? "404 Not Found"
+                                                        : "500 Internal Server Error";
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_type(req, "application/json");
+    char buf[160];
+    snprintf(buf, sizeof(buf), "{\"error\":\"%s: %s\"}", what, esp_err_to_name(err));
+    return httpd_resp_sendstr(req, buf);
+}
+
+static esp_err_t tone_handler(httpd_req_t *req)
+{
+    cJSON *j = req->content_len > 0 ? recv_json(req) : NULL;
+    int freq = json_int(j, "freq", 1000), freq_to = json_int(j, "freq_to", 0);
+    int ms = json_int(j, "ms", 1000), vol = json_int(j, "volume", 60);
+    cJSON_Delete(j);
+    esp_err_t err = audio_play_tone(freq, freq_to, ms, vol);
+    if (err != ESP_OK) {
+        return send_err(req, err, "tone");
+    }
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "playing", true);
+    cJSON_AddNumberToObject(root, "ms", ms);
+    return send_json(req, root);
+}
+
+/* Долгие проверки (секунды) идут в своей задаче, как /stream: сервер тем временем отвечает
+ * на /api/status. Тело запроса читается до передачи в задачу. */
+typedef esp_err_t (*slow_fn_t)(httpd_req_t *req, cJSON *body);
+
+typedef struct {
+    httpd_req_t *req;
+    cJSON *body;
+    slow_fn_t fn;
+} slow_job_t;
+
+static void slow_task(void *arg)
+{
+    slow_job_t *job = arg;
+    job->fn(job->req, job->body);
+    cJSON_Delete(job->body);
+    httpd_req_async_handler_complete(job->req);
+    free(job);
+    vTaskDelete(NULL);
+}
+
+static esp_err_t run_slow(httpd_req_t *req, slow_fn_t fn)
+{
+    cJSON *body = req->content_len > 0 ? recv_json(req) : NULL;
+    slow_job_t *job = calloc(1, sizeof(*job));
+    if (!job || httpd_req_async_handler_begin(req, &job->req) != ESP_OK) {
+        free(job);
+        cJSON_Delete(body);
+        return httpd_resp_send_500(req);
+    }
+    job->body = body;
+    job->fn = fn;
+    if (xTaskCreatePinnedToCore(slow_task, "test", 6144, job, 4, NULL, 0) != pdPASS) {
+        httpd_req_async_handler_complete(job->req);
+        cJSON_Delete(body);
+        free(job);
+        return ESP_FAIL;
+    }
+    return ESP_OK;
+}
+
+static esp_err_t mic_job(httpd_req_t *req, cJSON *body)
+{
+    audio_level_t lv;
+    int ms = json_int(body, "ms", 3000), vol = json_int(body, "volume", 60);
+    cJSON *pb = body ? cJSON_GetObjectItem(body, "playback") : NULL;
+    esp_err_t err = audio_record(ms, pb ? cJSON_IsTrue(pb) : true, vol, &lv);
+    if (err != ESP_OK) {
+        return send_err(req, err, "mic");
+    }
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddNumberToObject(root, "ms", lv.ms);
+    cJSON_AddNumberToObject(root, "rms_dbfs", (int)(lv.rms_dbfs * 10) / 10.0);
+    cJSON_AddNumberToObject(root, "peak_dbfs", (int)(lv.peak_dbfs * 10) / 10.0);
+    return send_json(req, root);
+}
+
+static esp_err_t sd_job(httpd_req_t *req, cJSON *body)
+{
+    sdcard_bench_t b;
+    esp_err_t err = sdcard_bench(json_int(body, "mb", 8) * 1024 * 1024, &b);
+    if (err != ESP_OK) {
+        return send_err(req, err, err == ESP_ERR_INVALID_ARG ? "sd" : "sd (нет карты, не FAT или не отвечает)");
+    }
+    sdcard_info_t info;
+    sdcard_get_info(&info);
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "name", info.name);
+    cJSON_AddStringToObject(root, "type", info.type);
+    cJSON_AddNumberToObject(root, "size_mb", (double)(info.size_bytes >> 20));
+    cJSON_AddNumberToObject(root, "free_mb", (double)(info.free_bytes >> 20));
+    cJSON_AddNumberToObject(root, "freq_khz", info.freq_khz);
+    cJSON_AddNumberToObject(root, "bus_width", info.bus_width);
+    cJSON_AddNumberToObject(root, "test_bytes", b.bytes);
+    cJSON_AddNumberToObject(root, "write_mbs", (int)(b.write_mbs * 100) / 100.0);
+    cJSON_AddNumberToObject(root, "read_mbs", (int)(b.read_mbs * 100) / 100.0);
+    cJSON_AddBoolToObject(root, "verify_ok", b.verify_ok);
+    return send_json(req, root);
+}
+
+static void add_bssid(cJSON *o, const uint8_t *b)
+{
+    char s[18];
+    snprintf(s, sizeof(s), "%02x:%02x:%02x:%02x:%02x:%02x", b[0], b[1], b[2], b[3], b[4], b[5]);
+    cJSON_AddStringToObject(o, "bssid", s);
+}
+
+static esp_err_t wifi_job(httpd_req_t *req, cJSON *body)
+{
+    enum { MAX_AP = 20 };
+    cJSON *root = cJSON_CreateObject();
+    net_rssi_t r;
+    if (net_wifi_rssi(20, 100, &r) == ESP_OK) {
+        cJSON *c = cJSON_AddObjectToObject(root, "connected");
+        net_status_t ns;
+        net_get_status(&ns);
+        cJSON_AddStringToObject(c, "ssid", ns.wifi_ssid);
+        add_bssid(c, r.bssid);
+        cJSON_AddNumberToObject(c, "channel", r.channel);
+        cJSON_AddNumberToObject(c, "samples", r.samples);
+        cJSON_AddNumberToObject(c, "rssi_avg", (int)(r.rssi_avg * 10) / 10.0);
+        cJSON_AddNumberToObject(c, "rssi_min", r.rssi_min);
+        cJSON_AddNumberToObject(c, "rssi_max", r.rssi_max);
+    }
+    net_ap_t *aps = calloc(MAX_AP, sizeof(net_ap_t));
+    int n = 0;
+    esp_err_t err = aps ? net_wifi_scan(aps, MAX_AP, &n) : ESP_ERR_NO_MEM;
+    if (err != ESP_OK) {
+        cJSON_AddStringToObject(root, "scan_error", esp_err_to_name(err));
+    }
+    cJSON *arr = cJSON_AddArrayToObject(root, "aps");
+    for (int i = 0; i < n; i++) {
+        cJSON *a = cJSON_CreateObject();
+        cJSON_AddStringToObject(a, "ssid", aps[i].ssid);
+        add_bssid(a, aps[i].bssid);
+        cJSON_AddNumberToObject(a, "channel", aps[i].channel);
+        cJSON_AddNumberToObject(a, "rssi", aps[i].rssi);
+        cJSON_AddItemToArray(arr, a);
+    }
+    free(aps);
+    return send_json(req, root);
+}
+
+static esp_err_t mic_handler(httpd_req_t *req)
+{
+    return run_slow(req, mic_job);
+}
+
+static esp_err_t sd_handler(httpd_req_t *req)
+{
+    return run_slow(req, sd_job);
+}
+
+static esp_err_t wifi_test_handler(httpd_req_t *req)
+{
+    return run_slow(req, wifi_job);
+}
+
 esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 12;
+    cfg.max_uri_handlers = 16;
     cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192;
@@ -429,6 +626,10 @@ esp_err_t web_start(void)
         {.uri = "/api/settings", .method = HTTP_POST, .handler = settings_post_handler},
         {.uri = "/api/defaults", .method = HTTP_POST, .handler = defaults_handler},
         {.uri = "/api/restart", .method = HTTP_POST, .handler = restart_handler},
+        {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
+        {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
+        {.uri = "/api/test/sd", .method = HTTP_POST, .handler = sd_handler},
+        {.uri = "/api/test/wifi", .method = HTTP_GET, .handler = wifi_test_handler},
     };
     for (size_t i = 0; i < sizeof(uris) / sizeof(uris[0]); i++) {
         httpd_register_uri_handler(srv, &uris[i]);

@@ -116,6 +116,20 @@
     </section>
 
     <section>
+      <h2>Проверка корпуса</h2>
+      <div class="row"><label for="vol">Громкость</label>
+        <input type="range" id="vol" min="0" max="100" step="5" value="60"><output id="volOut">60</output></div>
+      <div class="toolbar" style="margin-top:0">
+        <button id="tTone" title="1 кГц, 1 с">Тон 1 кГц</button>
+        <button id="tSweep" title="200 Гц → 8 кГц за 5 с: ищите дребезг корпуса">Свип</button>
+        <button id="tMic" title="3 с записи, потом проигрывание">Микрофон</button>
+        <button id="tSd" title="8 МБ: запись, чтение, сверка">microSD</button>
+        <button id="tWifi" title="RSSI своей точки и скан эфира, 4–6 с">Wi-Fi</button>
+      </div>
+      <dl id="testOut" style="margin-top:10px"></dl>
+    </section>
+
+    <section>
       <h2>Состояние</h2>
       <dl id="status"></dl>
     </section>
@@ -266,6 +280,50 @@ $('btnRestart').onclick = async () => {
   setTimeout(() => location.reload(), 6000);
 };
 
+/* ---------- проверка корпуса ---------- */
+$('vol').oninput = () => { $('volOut').textContent = $('vol').value; };
+const vol = () => +$('vol').value;
+function testShow(rows) { $('testOut').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); }
+async function test(btn, title, fn) {
+  btn.disabled = true;
+  testShow([[title, 'идёт…']]);
+  try { testShow(await fn()); } catch (e) { testShow([[title, 'ошибка: ' + e.message]]); }
+  btn.disabled = false;
+}
+$('tTone').onclick = e => test(e.target, 'Тон', async () => {
+  await api('/api/test/tone', { freq: 1000, ms: 1000, volume: vol() });
+  return [['Тон', '1 кГц, 1 с — слышно?']];
+});
+$('tSweep').onclick = e => test(e.target, 'Свип', async () => {
+  await api('/api/test/tone', { freq: 200, freq_to: 8000, ms: 5000, volume: vol() });
+  return [['Свип', '200 Гц → 8 кГц, 5 с: слушайте дребезг']];
+});
+$('tMic').onclick = e => test(e.target, 'Микрофон', async () => {
+  const r = await api('/api/test/mic', { ms: 3000, playback: true, volume: vol() });
+  return [['Микрофон', `RMS ${r.rms_dbfs} дБFS · пик ${r.peak_dbfs} дБFS`], ['', 'запись проигрывается в динамик']];
+});
+$('tSd').onclick = e => test(e.target, 'microSD', async () => {
+  const r = await api('/api/test/sd', { mb: 8 });
+  return [
+    ['Карта', `${r.type} ${r.name} · ${(r.size_mb / 1024).toFixed(1)} ГБ`],
+    ['Шина', `${r.bus_width} бит · ${(r.freq_khz / 1000).toFixed(0)} МГц`],
+    ['Запись', `${r.write_mbs} МБ/с`], ['Чтение', `${r.read_mbs} МБ/с`],
+    ['Сверка', r.verify_ok ? 'OK' : '<span style="color:var(--bad)">ОШИБКА</span>'],
+  ];
+});
+$('tWifi').onclick = e => test(e.target, 'Wi-Fi', async () => {
+  const r = await api('/api/test/wifi');
+  const rows = [];
+  if (r.connected) {
+    const c = r.connected;
+    rows.push(['Своя точка', `${c.ssid} · канал ${c.channel}`]);
+    rows.push(['RSSI', `${c.rssi_avg} дБм (${c.rssi_min}…${c.rssi_max}, ${c.samples} замеров)`]);
+  } else rows.push(['Своя точка', 'не подключено']);
+  if (r.scan_error) rows.push(['Скан', r.scan_error]);
+  r.aps.slice(0, 8).forEach(a => rows.push([a.ssid || '(скрытая)', `${a.rssi} дБм · к ${a.channel}`]));
+  return rows;
+});
+
 /* ---------- состояние ---------- */
 function fmtBytes(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : (n / 1024).toFixed(0) + ' КБ'; }
 function fmtUptime(s) {
@@ -290,6 +348,8 @@ async function poll() {
       ['Зрители', st.clients],
       ['Ethernet', n.eth.link ? `${n.eth.ip || 'нет адреса'} · ${n.eth.speed_mbps} Мбит/с` : 'нет линка'],
       ['Wi-Fi', !n.wifi.configured ? 'выключен' : n.wifi.connected ? `${n.wifi.ip} · ${n.wifi.ssid} · ${n.wifi.rssi} дБм` : `подключение к ${n.wifi.ssid}…`],
+      ['microSD', s.periph.sd.mounted ? `${s.periph.sd.type} ${s.periph.sd.name} · ${(s.periph.sd.size_mb / 1024).toFixed(1)} ГБ · своб. ${(s.periph.sd.free_mb / 1024).toFixed(1)} ГБ` : 'нет карты'],
+      ['Звук', s.periph.audio ? 'ES8311 OK' : 'кодек не найден'],
       ['Память', `PSRAM ${fmtBytes(s.mem.psram_free)} · внутр. ${fmtBytes(s.mem.internal_free)}`],
       ['Работает', fmtUptime(s.uptime_s)],
       ['Прошивка', `${s.fw.version} · ${s.fw.idf}`],
