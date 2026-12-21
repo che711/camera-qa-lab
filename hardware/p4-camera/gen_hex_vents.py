@@ -4,9 +4,9 @@
 Writes a JSON list of SolidCraft commands (for the MCP `batch` tool's `path`):
 one sketch of hexagons per face, each cut by one extrude.
   - bottom cover: honeycomb over the plate inside the lip, except a solid strip along the
-    magnets and round the board standoffs. The grid is placed against the magnets exactly
-    as on the testcard back cover, so the testcard wall pad (wall_pad_v2.stl) fits: its
-    four hexagonal pegs go into cells of this grid
+    two magnet rows (the test stand's adapters hold the case by 2 x 3 magnets) and round
+    the board standoffs. The grid is placed against the magnets as on the testcard back
+    cover
   - lid: whole cells wherever the plate is free: inside the lid's lip, clear of the
     camera (its board plus CAM_KEEP stays solid, so the lens does not shift), the GPIO slot,
     the lid screws, the M3 bosses and their webs below the lid and the speaker holder;
@@ -40,9 +40,11 @@ ZF = 28.6                                      # top of the frame = underside of
 PCBZ = 8.6                                     # top of the P4 board
 
 # bottom cover: magnets along X, as the testcard magnets along Y
-MX, MY, MAG_PITCH = 43.35, 27.0, 20.0
+MX, MY, MAG_PITCH = 43.35, 35.2, 20.0   # MY: upper magnet row = ycam + mag_s / 2 (my in the CAD)
+MAG_S = 15.0                        # second row at y = MY - MAG_S: the rows straddle the lens
 BOSS_R, BOSS_KEEP = 5.0, 1.2
 STRIP_Y = 7.4                       # = flat of the hexes at y = MY +- 9.9: straight edge
+STRIP_LO = MY - 23.9                # = flat of the hexes at y = MY - 26.4, below the 2nd row
 STRIP_X = MAG_PITCH + BOSS_R + BOSS_KEEP
 GRID_X0 = -3.0                      # rows at x = MX + k*PY - 3 (testcard: y = k*PY, magnet at 3)
 LIP_IN = (IX0 + 0.25 + 1.2, IX1 - 0.25 - 1.2, IY0 + 0.25 + 1.2, IY1 - 0.25 - 1.2)
@@ -50,9 +52,6 @@ COVER_MARGIN = 0.8
 STANDOFFS = [(3.5, 3.5), (61.5, 3.5), (3.5, 52.5), (61.5, 52.5)]
 STANDOFF_KEEP = 3.0 + 1.0
 MIN_PIECE = 2.0                     # mm2: smaller clipped pieces are left solid
-# where the wall pad's pegs go: these cells must stay whole
-PEGS = [(MX + 25.58, MY + 9.9), (MX + 25.58, MY - 9.9),
-        (MX - 20.15, MY + 9.9), (MX - 20.15, MY - 9.9)]
 
 # lid: same grid as the cover (vertex along X), whole cells only
 LID_T = 1.5
@@ -145,8 +144,8 @@ def area(poly):
 
 def minus_strip(poly):
     """poly minus the solid strip along the magnets, as disjoint convex pieces."""
-    pieces = [clip(poly, 0, 1, MY + STRIP_Y), clip(poly, 0, -1, -(MY - STRIP_Y))]
-    mid = clip(clip(poly, 0, -1, -(MY + STRIP_Y)), 0, 1, MY - STRIP_Y)
+    pieces = [clip(poly, 0, 1, MY + STRIP_Y), clip(poly, 0, -1, -STRIP_LO)]
+    mid = clip(clip(poly, 0, -1, -(MY + STRIP_Y)), 0, 1, STRIP_LO)
     if len(mid) >= 3:
         pieces += [clip(mid, 1, 0, MX + STRIP_X), clip(mid, -1, 0, -(MX - STRIP_X))]
     return [p for p in pieces if len(p) >= 3 and area(p) >= MIN_PIECE]
@@ -155,7 +154,7 @@ def minus_strip(poly):
 def cover_polys():
     """Hexagon outlines (vertex along X, clipped by the magnet strip) for the cover."""
     x_lo, x_hi, y_lo, y_hi = LIP_IN
-    out, centres = [], set()
+    out = []
     for k in range(-12, 13):
         cx = MX + k * PY + GRID_X0
         off = PX / 2 if k % 2 else 0.0
@@ -167,11 +166,7 @@ def cover_polys():
             h = hexagon(cx, cy, 0)
             if any(dist_to_poly(s, h) < STANDOFF_KEEP for s in STANDOFFS):
                 continue
-            centres.add((round(cx, 2), round(cy, 2)))
             out += minus_strip(h)
-    for px, py in PEGS:
-        if not any(abs(px - cx) < 0.1 and abs(py - cy) < 0.1 for cx, cy in centres):
-            sys.exit(f"no whole cell for a wall-pad peg at ({px:.2f}, {py:.2f})")
     return out
 
 
