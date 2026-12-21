@@ -87,7 +87,7 @@ static esp_err_t mount_locked(void)
     if (err != ESP_OK) {
         s_card = NULL;
         if (err == ESP_FAIL) {
-            ESP_LOGE(TAG, "CHECK SD: FAIL, карта есть, но нет FAT: отформатируйте в FAT32 или exFAT");
+            ESP_LOGE(TAG, "CHECK SD: FAIL, карта есть, но не FAT32 (exFAT не поддерживается): отформатируйте в FAT32");
         } else {
             ESP_LOGW(TAG, "CHECK SD: карты нет или не отвечает (%s)", esp_err_to_name(err));
         }
