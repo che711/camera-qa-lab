@@ -9,8 +9,9 @@ one sketch of hexagons per face, each cut by one extrude.
     four hexagonal pegs go into cells of this grid
   - lid: whole cells beside the camera (a block on each side where there is room; with
     the camera at XE = 9 only the right one fits), between the rear edge and y 31, clear
-    of the camera and its posts, the screws, the M3 bosses and their webs below the lid
-    and the lid's lip
+    of the camera and its screws, the lid screws, the M3 bosses and their webs below the lid,
+    the speaker holder and the lid's lip; plus a grille over the speaker: cells inside
+    the oval of its front
   - front wall (+Y, by the GPIO header) and left wall (-X) of the frame: rows between the
     bottom cover's lip and the lid's lip, vertex up along Z (prints without supports); they
     keep clear of the pillars that join the walls, of the M3 bosses at the top of the
@@ -60,6 +61,11 @@ XE, CAM_W, CAM_KEEP = 9.0, 32.0, 2.4            # camera board x = XE..XE+CAM_W 
 LID_PATCHES = [(LIP_IN[0] + COVER_MARGIN, XE - CAM_KEEP),
                (XE + CAM_W + CAM_KEEP, LIP_IN[1] - COVER_MARGIN)]  # x ranges
 LID_Y = (LIP_IN[2] + COVER_MARGIN, 31.0)
+# speaker 30 x 20 x 6.8 under the lid, long side along Y, front against the lid;
+# its holder (corner posts 1.2 mm and snap tabs 1.4 mm, 0.25 mm clearance) round it
+SPK = (43.8, 63.8, 16.0, 46.0)                  # x0, x1, y0, y1 of the speaker
+SPK_HOLDER = (SPK[0] - 1.45, SPK[1] + 1.45, SPK[2] - 1.45, SPK[3] + 1.45)
+SPK_GRILLE = ((SPK[0] + SPK[1]) / 2, (SPK[2] + SPK[3]) / 2, 9.0, 13.4)  # oval: cx, cy, a, b
 # M3 bosses at the top of the pillars (diameter BOSS_D from BOSS_Z0 up to ZF), joined to
 # the rear and front walls by webs x 3.5..7 and 58..65
 BOSS_D, BOSS_Z0 = 8.5, ZF - 6.3
@@ -165,12 +171,24 @@ def cover_polys():
 def lid_centres():
     """Whole cells inside the lid patches; the grid phase that fits the most cells,
     then the one with the most even margins."""
-    def fits(cx, cy):
-        h = hexagon(cx, cy, 0)
-        xs, ys = [p[0] for p in h], [p[1] for p in h]
+    def in_patch(xs, ys):
         if min(ys) < LID_Y[0] or max(ys) > LID_Y[1]:
             return False
         if not any(min(xs) >= a and max(xs) <= b for a, b in LID_PATCHES):
+            return False
+        x0, x1, y0, y1 = SPK_HOLDER
+        m = COVER_MARGIN
+        return not (max(xs) > x0 - m and min(xs) < x1 + m
+                    and max(ys) > y0 - m and min(ys) < y1 + m)
+
+    def in_grille(h):
+        gx, gy, a, b = SPK_GRILLE
+        return all(((x - gx) / a) ** 2 + ((y - gy) / b) ** 2 <= 1 for x, y in h)
+
+    def fits(cx, cy):
+        h = hexagon(cx, cy, 0)
+        xs, ys = [p[0] for p in h], [p[1] for p in h]
+        if not in_patch(xs, ys):
             return False
         if any(dist_to_poly((x, y), h) < r for x, y, r in LID_KEEP_CIRCLES):
             return False
@@ -195,7 +213,16 @@ def lid_centres():
             key = (len(cells), -slack)
             if best is None or key > best[0]:
                 best = (key, cells)
-    return best[1]
+    # the grille: its own grid, centred on the speaker
+    gx, gy = SPK_GRILLE[:2]
+    grille = []
+    for k in range(-4, 5):
+        for m in range(-5, 6):
+            cx = gx + k * PY
+            cy = gy + m * PX + (PX / 2 if k % 2 else 0.0)
+            if in_grille(hexagon(cx, cy, 0)):
+                grille.append((cx, cy))
+    return best[1] + grille
 
 
 def wall_centres(u0, u_min, u_max, keep):
