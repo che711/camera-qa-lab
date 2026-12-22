@@ -59,6 +59,7 @@
   button, select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
                    padding: 7px 12px; font: inherit; cursor: pointer; }
   button:hover { border-color: var(--accent); }
+  button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
   button.on { border-color: var(--accent); color: var(--accent); }
   button.danger:hover { border-color: var(--bad); color: var(--bad); }
   select { width: 100%; }
@@ -101,12 +102,13 @@
       <img id="view" alt="">
       <div class="grid" id="grid"></div>
       <div class="osd" id="osd">—</div>
-      <div class="badge" id="badge">поток</div>
+      <div class="badge" id="badge">—</div>
       <div class="msg" id="msg">подключение…</div>
     </div>
     <div class="toolbar center">
-      <button id="btnRec" title="R: запись видео на microSD"><span class="rec-dot"></span>Запись</button>
-      <button id="btnPlay" title="Пробел">Пауза</button>
+      <button id="btnPlay" title="Пробел: показывать живую картинку. На карту ничего не пишется">▶ Старт</button>
+      <button id="btnStop" title="Пробел: остановить живую картинку. Запись на карту при этом не прерывается">■ Стоп</button>
+      <button id="btnRec" title="R: запись видео на microSD, от просмотра не зависит"><span class="rec-dot"></span>Запись</button>
       <button id="btnSnap" title="S">Снимок</button>
       <button id="btnFull" title="F">Во весь экран</button>
       <button id="btnRotate" title="Перевернуть и отразить: камера стоит вверх ногами">Повернуть 180°</button>
@@ -115,7 +117,7 @@
     <section class="files">
       <h2>Записи на microSD <span id="sdFree" style="text-transform:none;letter-spacing:0"></span></h2>
       <table id="files"></table>
-      <p class="hint">«Смотреть» — запись играет в окне камеры, «К камере» — назад к живой картинке. Скачанные файлы AVI (MJPEG) открываются в VLC, mpv, ffmpeg.</p>
+      <p class="hint">«Смотреть» — запись играет в окне камеры, потом сама возвращается живая картинка; «Старт» — вернуться раньше. Скачанные файлы AVI (MJPEG) открываются в VLC, mpv, ffmpeg.</p>
     </section>
   </div>
 
@@ -170,7 +172,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const CTRL_NAMES = { brightness: 'Яркость', contrast: 'Контраст', saturation: 'Насыщенность', hue: 'Оттенок' };
-let settings = null, playing = true, statusFails = 0;
+let settings = null, statusFails = 0;
 
 function toast(text, err) {
   const t = $('toast');
@@ -187,32 +189,52 @@ async function api(path, body, method) {
 }
 
 /* ---------- поток ---------- */
+/* Что в окне: 'live' — живой поток, 'stop' — остановлен, 'replay' — запись с карты.
+ * Запись на карту идёт отдельно и от этого не зависит. */
 const view = $('view');
-function startStream() {
-  view.src = '/stream?t=' + Date.now();
-  $('badge').textContent = 'поток'; $('btnPlay').textContent = 'Пауза';
+let mode = 'live', replay = null, viewSince = 0, lostPolls = 0, lastUptime = 0;
+
+function showMode() {
+  $('btnPlay').disabled = mode === 'live';
+  $('btnStop').disabled = mode === 'stop';
+  const recording = rec && rec.recording && mode !== 'replay';
+  $('badge').textContent = recording ? '● запись ' + fmtDur(rec.seconds)
+    : mode === 'live' ? 'прямой эфир' : mode === 'replay' ? '▶ ' + replay : 'остановлено';
+  $('badge').classList.toggle('rec', !!recording);
 }
-function pauseStream() {
-  view.src = '/capture?t=' + Date.now();   /* последний кадр вместо потока: соединение закрывается */
-  $('badge').textContent = 'пауза'; $('btnPlay').textContent = 'Смотреть';
+function show(newMode, src) {
+  mode = newMode; viewSince = Date.now(); lostPolls = 0;
+  if (mode !== 'replay') replay = null;
+  view.src = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now();
+  showMode();
+}
+function startLive() { show('live', '/stream'); }
+function stopLive() { show('stop', '/capture'); }   /* последний кадр вместо потока: соединение закрывается */
+/* Запись с карты в том же окне: камера отдаёт кадры AVI как MJPEG с записанной скоростью. */
+function playFile(name) {
+  replay = name;
+  show('replay', '/play/' + encodeURIComponent(name));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 view.onload = () => { $('msg').style.display = 'none'; };
 view.onerror = () => {
-  $('msg').style.display = ''; $('msg').textContent = 'нет картинки, переподключение…';
-  if (playing) setTimeout(startStream, 2000);
+  $('msg').style.display = '';
+  $('msg').textContent = mode === 'stop' ? 'нет картинки' : 'нет картинки, переподключение…';
+  const since = viewSince;
+  if (mode !== 'stop') setTimeout(() => { if (viewSince === since) startLive(); }, 2000);
 };
-let replay = null; /* имя файла, который сейчас проигрывается с карты */
-$('btnPlay').onclick = () => {
-  if (replay) { replay = null; playing = true; startStream(); return; }
-  playing = !playing; playing ? startStream() : pauseStream();
-};
-/* Запись с карты в том же окне: камера отдаёт кадры AVI как MJPEG с записанной скоростью. */
-function playFile(name) {
-  replay = name; playing = false;
-  view.src = '/play/' + encodeURIComponent(name) + '?t=' + Date.now();
-  $('badge').textContent = '▶ ' + name; $('btnPlay').textContent = 'К камере';
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+/* Когда MJPEG обрывается или запись доиграла, браузер молчит, а картинка просто замирает.
+ * Поэтому раз в секунду сверяемся с камерой: раздаёт ли она ещё то, что мы смотрим. */
+function checkView(s) {
+  const rebooted = s.uptime_s < lastUptime;
+  lastUptime = s.uptime_s;
+  if (mode === 'stop' || Date.now() - viewSince < 3000) return;
+  const active = mode === 'live' ? s.stream.clients : s.stream.replays;
+  lostPolls = active ? 0 : lostPolls + 1;
+  if (rebooted || lostPolls >= 2) startLive();
 }
+$('btnPlay').onclick = startLive;
+$('btnStop').onclick = stopLive;
 
 $('btnSnap').onclick = async () => {
   try {
@@ -246,7 +268,7 @@ $('btnRotate').onclick = () => {
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.ctrlKey || e.metaKey || e.altKey) return; /* Ctrl+R — перезагрузка страницы, а не запись */
-  if (e.key === ' ') { e.preventDefault(); $('btnPlay').click(); }
+  if (e.key === ' ') { e.preventDefault(); (mode === 'stop' ? startLive : stopLive)(); }
   else if (e.key === 's' || e.key === 'ы') $('btnSnap').click();
   else if (e.key === 'f' || e.key === 'а') $('btnFull').click();
   else if (e.key === 'g' || e.key === 'п') $('btnGrid').click();
@@ -325,11 +347,9 @@ function showRec(r) {
   const b = $('btnRec');
   b.classList.toggle('rec', r.recording);
   b.innerHTML = r.recording
-    ? `<span class="rec-dot"></span>Стоп ${fmtDur(r.seconds)} · ${fmtBytes(r.bytes)} · ${r.fps} к/с`
+    ? `<span class="rec-dot"></span>Остановить запись ${fmtDur(r.seconds)} · ${fmtBytes(r.bytes)} · ${r.fps} к/с`
     : '<span class="rec-dot"></span>Запись';
-  $('badge').classList.toggle('rec', r.recording);
-  if (r.recording && !replay) $('badge').textContent = '● запись ' + fmtDur(r.seconds);
-  else if ($('badge').textContent.startsWith('●')) $('badge').textContent = replay ? '▶ ' + replay : playing ? 'поток' : 'пауза';
+  showMode();
   if (was && !r.recording) {
     if (r.error) toast(`запись остановлена: ${r.error}`, true);
     loadFiles();
@@ -426,6 +446,7 @@ async function poll() {
     $('online').classList.add('on');
     const st = s.stream, n = s.net;
     showRec(s.record);
+    checkView(s);
     const ip = n.eth.ip || n.wifi.ip;
     $('addr').textContent = `${s.hostname}.local${ip ? ' · ' + ip : ''}`;
     $('osd').textContent = `${st.width}×${st.height} · ${st.encode_fps || st.capture_fps} к/с · ${(st.jpeg_bytes / 1024).toFixed(0)} КБ`;
@@ -479,7 +500,7 @@ $('focusReset').onclick = () => { focusPeak = 0; };
 
 load();
 loadFiles();
-startStream();
+startLive();
 poll();
 setInterval(poll, 1000);
 setInterval(focus, 250);

@@ -61,6 +61,7 @@ extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[] asm("_binary_index_html_end");
 
 static atomic_int s_stream_clients;
+static atomic_int s_replays; /* сколько записей сейчас проигрывается через /play */
 
 /* ---------- помощники ---------- */
 
@@ -318,6 +319,7 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON_AddNumberToObject(s, "errors", st.errors);
     cJSON_AddNumberToObject(s, "dropped", st.dropped);
     cJSON_AddNumberToObject(s, "clients", atomic_load(&s_stream_clients));
+    cJSON_AddNumberToObject(s, "replays", atomic_load(&s_replays));
 
     cJSON *net = cJSON_AddObjectToObject(root, "net");
     cJSON *eth = cJSON_AddObjectToObject(net, "eth");
@@ -828,6 +830,7 @@ static esp_err_t play_job(httpd_req_t *req, cJSON *body)
     esp_err_t err = buf ? ESP_OK : ESP_ERR_NO_MEM;
     int64_t next = esp_timer_get_time();
     uint32_t frames = 0, skipped = 0;
+    s_replays++;
     while (err == ESP_OK) {
         uint8_t ck[8];
         if (read(fd, ck, 8) != 8) {
@@ -871,6 +874,7 @@ static esp_err_t play_job(httpd_req_t *req, cJSON *body)
         }
         frames++;
     }
+    s_replays--;
     close(fd);
     free(buf);
     ESP_LOGI(TAG, "play %s: показано %u кадров, пропущено %u", clean, (unsigned)frames, (unsigned)skipped);
