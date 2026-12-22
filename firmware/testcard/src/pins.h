@@ -68,6 +68,15 @@
 #ifndef TIME_ZONE
 #define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // часы веб-страницы: Europe/Warsaw (POSIX TZ)
 #endif
+#ifndef NTP_SERVER
+#define NTP_SERVER    ""        // сервер времени, для замеров — IP компьютера стенда; "" — публичные.
+#endif                          // Адрес, сохранённый на веб-странице, важнее этого
+#ifndef NTP_INTERVAL_S
+#define NTP_INTERVAL_S 20       // как часто сверяться со своим сервером, с (не меньше 15)
+#endif
+#ifndef MEASURE_PERIOD_MS
+#define MEASURE_PERIOD_MS 50    // кадр измерительного экрана: 20 в секунду, реже кадров камеры (30),
+#endif                          // чтобы каждый номер попал в съёмку
 #ifndef OTA_HOSTNAME
 #define OTA_HOSTNAME  "tcard"   // адрес tcard.local; сеть — в src/secrets.h
 #endif

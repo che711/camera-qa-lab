@@ -1,5 +1,6 @@
 // test_card: проверка связки ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
-// Меню из шести плиток: цвета, рисование, SD-карта, сведения, скорость, калибровка.
+// Меню из семи плиток: цвета, рисование, SD-карта, сведения, скорость, калибровка
+// и измерительный экран для камеры (AprilTag с номером кадра и точка, оборот за секунду).
 // Если есть src/secrets.h — Wi-Fi, прошивка по воздуху (ArduinoOTA, tcard.local)
 // и веб-страница http://tcard.local/ с часами и кнопками.
 #include <Arduino.h>
@@ -9,11 +10,16 @@
 #include <Preferences.h>
 #include <WebServer.h>
 #include <WiFi.h>
+#include <esp_sntp.h>
 #include <stdarg.h>
+#include <sys/time.h>
 #include <time.h>
+
+#include <atomic>
 
 #include "lgfx_setup.h"
 #include "pins.h"
+#include "tag36h11.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -93,7 +99,63 @@ static int vtX, vtY;
 static uint32_t vtUntil = 0;
 static bool vtPressed() { return vtUntil && int32_t(vtUntil - millis()) > 0; }
 
+// ---------------- часы (NTP) ----------------
+
+static int64_t clockUs() {
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  return tv.tv_sec * 1000000LL + tv.tv_usec;
+}
+
+struct NtpState {
+  uint32_t syncs = 0;    // сколько раз сверились с текущим сервером; 0 — времени верить нельзя
+  int64_t lastUs = 0;    // когда (esp_timer)
+  int32_t offsetUs = 0;  // насколько часы платы отставали перед последней сверкой (со второй)
+};
+static NtpState ntp;
+static portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;  // пишет задача lwIP, читают остальные
+
+static NtpState ntpState() {
+  portENTER_CRITICAL(&ntpMux);
+  NtpState s = ntp;
+  portEXIT_CRITICAL(&ntpMux);
+  return s;
+}
+
+#if HAVE_WIFI
+static char ntpServer[64] = NTP_SERVER;  // SNTP хранит указатель, поэтому буфер статический
+
+static void onNtpSync(struct timeval* tv) {
+  // В плавном режиме часы к этому моменту ещё не подведены: разница и есть накопленная ошибка.
+  const int64_t diff = tv->tv_sec * 1000000LL + tv->tv_usec - clockUs();
+  portENTER_CRITICAL(&ntpMux);
+  ntp.offsetUs = ntp.syncs ? int32_t(constrain(diff, (int64_t)INT32_MIN, (int64_t)INT32_MAX)) : 0;
+  ntp.syncs++;
+  ntp.lastUs = esp_timer_get_time();
+  portEXIT_CRITICAL(&ntpMux);
+  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // дальше без скачков: точка и лог идут ровно
+}
+
+// Запустить сверку заново. server: nullptr — оставить прежний.
+static void ntpStart(const char* server = nullptr) {
+  if (sntp_enabled()) sntp_stop();
+  if (server) strlcpy(ntpServer, server, sizeof ntpServer);
+  portENTER_CRITICAL(&ntpMux);
+  ntp = NtpState();
+  portEXIT_CRITICAL(&ntpMux);
+  const bool own = ntpServer[0];
+  sntp_set_time_sync_notification_cb(onNtpSync);
+  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);  // первая сверка ставит часы сразу
+  sntp_set_sync_interval(own ? NTP_INTERVAL_S * 1000 : 3600 * 1000);  // публичные серверы часто не опрашиваем
+  // Со своим сервером запасного нет: смешивать разные часы в одном замере нельзя.
+  configTzTime(TIME_ZONE, own ? ntpServer : "pool.ntp.org", own ? nullptr : "time.google.com");
+  Serial.printf("NTP: %s\n", own ? ntpServer : "pool.ntp.org, time.google.com");
+}
+#endif
+
 // ---------------- Wi-Fi и OTA ----------------
+
+static void measureStop();
 
 static bool otaReady = false;
 
@@ -112,6 +174,8 @@ static void netBegin() {
 #if HAVE_WIFI
   WiFi.setHostname(OTA_HOSTNAME);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // со сном ответы NTP задерживаются до сотен мс, и часы уходят на столько же
+  if (prefs.isKey("ntp")) prefs.getString("ntp", ntpServer, sizeof ntpServer);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.printf("Wi-Fi: connecting to \"%s\"\n", WIFI_SSID);
 
@@ -119,6 +183,7 @@ static void netBegin() {
   if (strlen(OTA_PASSWORD)) ArduinoOTA.setPassword(OTA_PASSWORD);
   // Обновление идёт целиком внутри ArduinoOTA.handle() в главном цикле, так что рисовать здесь безопасно.
   ArduinoOTA.onStart([]() {
+    measureStop();  // иначе измерительный экран рисовал бы одновременно с OTA
     Serial.println("OTA: start");
     lcd.fillScreen(TFT_BLACK);
     otaScreen("OTA update", "do not power off", TFT_WHITE);
@@ -154,6 +219,22 @@ static void netBegin() {
 #endif
 }
 
+// ---------------- лог показа кадров ----------------
+// Кольцо в PSRAM: пишет задача измерительного экрана, читает обработчик /api/frames.
+// Запись кадра n готова, когда shownNext > n.
+
+struct ShownFrame {
+  int64_t us;       // время показа: микросекунды Unix (UTC) по часам платы
+  uint32_t drawUs;  // сколько длилась перерисовка кадра
+  uint8_t synced;   // часы к этому моменту были сверены по NTP
+};
+static const uint32_t SHOWN_CAP = 131072;               // 2 МБ, около 1.8 ч при 20 кадрах/с
+static const uint32_t SHOWN_KEEP = SHOWN_CAP - 1024;    // запас, чтобы не затереть кадры во время отдачи
+static ShownFrame* shown = nullptr;
+static std::atomic<uint32_t> shownNext{0};
+static std::atomic<bool> measureRunning{false}, measureStopReq{false}, measureTouched{false};
+static uint32_t measureSession = 0;  // меняется при каждом запуске экрана: номера кадров начинаются с нуля
+
 // ---------------- веб-страница ----------------
 // Обработчики вызываются из netService(), то есть из цикла любого экрана. Поэтому кнопки
 // не рисуют на дисплее, а трогают только подсветку: текущий экран остаётся как был.
@@ -182,6 +263,7 @@ static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
  canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
  .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:12px 0}
  button{font-size:16px;padding:10px 18px;border:0;border-radius:10px;background:#2a5bd7;color:#fff;cursor:pointer}
+ input{font-size:16px;padding:9px;border:1px solid #444;border-radius:10px;background:#222;color:#eee}
  button.warn{background:#b33}
 </style></head><body>
 <div id="clock">--:--:--</div><div id="date">время ещё не получено</div>
@@ -194,6 +276,8 @@ static const char PAGE[] PROGMEM = R"HTML(<!DOCTYPE html>
  <button onclick="act('brightness?delta=40')">Ярче</button>
  <button class="warn" onclick="confirm('Перезагрузить плату?')&&act('restart')">Перезагрузить</button>
 </div>
+<div class="row"><label>NTP-сервер: <input id="ntp" maxlength="63" placeholder="публичные серверы"></label>
+ <button onclick="saveNtp()">Сохранить</button></div>
 <div id="info"></div>
 <script>
 const $=id=>document.getElementById(id), scr=$('screen'), ink=$('ink').getContext('2d');
@@ -206,8 +290,15 @@ async function tick(){
   $('clock').textContent=s.synced?s.time:'--:--:--';
   $('date').textContent=s.synced?s.date:'время ещё не получено (NTP)';
   $('info').textContent=`${s.ip} · сигнал ${s.rssi} дБм · свободно ${(s.heap/1024).toFixed(0)} КБ · `+
-   `подсветка ${s.brightness}/255 · работает ${Math.floor(s.uptime/60)} мин`;
+   `подсветка ${s.brightness}/255 · работает ${Math.floor(s.uptime/60)} мин · `+
+   (s.ntp_syncs?`NTP: сверка ${s.ntp_age} с назад, поправка ${(s.ntp_offset_us/1000).toFixed(1)} мс`:'NTP: сверки ещё не было');
  }catch(e){$('info').textContent='плата не отвечает'}
+}
+async function loadNtp(){try{$('ntp').value=(await (await fetch('/api/settings')).json()).ntp}catch(e){}}
+async function saveNtp(){
+ try{const r=await fetch('/api/settings?ntp='+encodeURIComponent($('ntp').value.trim()),{method:'POST'});
+  if(!r.ok)alert(await r.text())}catch(e){alert('плата не отвечает')}
+ loadNtp();
 }
 async function act(path){
  try{await fetch('/api/'+path,{method:'POST'})}catch(e){}
@@ -264,8 +355,51 @@ scr.addEventListener('pointermove',ev=>{
 const up=ev=>{if(!down)return;down=false;const [x,y]=pos(ev);touch(x,y,'up')};
 scr.addEventListener('pointerup',up);scr.addEventListener('pointercancel',up);
 window.addEventListener('resize',()=>{rev=-1;ui()});
-tick();ui();setInterval(tick,1000);setInterval(ui,500);
+loadNtp();tick();ui();setInterval(tick,1000);setInterval(ui,500);
 </script></body></html>)HTML";
+
+static void sendSettings() {
+  http.send(200, "application/json",
+            String("{\"ntp\":\"") + ntpServer + "\",\"ntp_default\":\"" NTP_SERVER "\"}");
+}
+
+// Лог показа: from — с какого кадра (по умолчанию самый старый), limit — сколько (до 5000).
+// Следующий запрос — с from, равным номеру последнего полученного кадра плюс один.
+static void sendFrames() {
+  const uint32_t next = shownNext.load(std::memory_order_acquire);
+  const uint32_t first = next > SHOWN_KEEP ? next - SHOWN_KEEP : 0;
+  uint32_t from = http.hasArg("from") ? strtoul(http.arg("from").c_str(), nullptr, 10) : first;
+  uint32_t limit = http.hasArg("limit") ? strtoul(http.arg("limit").c_str(), nullptr, 10) : 1000;
+  from = constrain(from, first, next);
+  const uint32_t end = from + min(min(limit, (uint32_t)5000), next - from);
+  const NtpState ns = ntpState();
+
+  char b[400];
+  snprintf(b, sizeof b,
+           "{\"session\":\"%08lx\",\"running\":%s,\"period_ms\":%d,\"tag_family\":\"tag36h11\",\"tag_count\":%d,"
+           "\"first\":%lu,\"next\":%lu,\"ntp\":{\"server\":\"%s\",\"syncs\":%lu,\"age_s\":%ld,\"offset_us\":%ld},"
+           "\"columns\":[\"frame\",\"tag\",\"shown_us\",\"draw_us\",\"synced\"],\"frames\":[",
+           (unsigned long)measureSession, measureRunning ? "true" : "false", MEASURE_PERIOD_MS, TAG_COUNT,
+           (unsigned long)first, (unsigned long)next, ntpServer, (unsigned long)ns.syncs,
+           ns.syncs ? long((esp_timer_get_time() - ns.lastUs) / 1000000) : -1L, (long)ns.offsetUs);
+  http.setContentLength(CONTENT_LENGTH_UNKNOWN);  // ответ частями
+  http.send(200, "application/json", b);
+  String o;
+  o.reserve(4096);
+  for (uint32_t n = from; n < end && http.client().connected(); n++) {
+    const ShownFrame& f = shown[n % SHOWN_CAP];
+    snprintf(b, sizeof b, "%s[%lu,%lu,%lld,%lu,%d]", n == from ? "" : ",", (unsigned long)n,
+             (unsigned long)(n % TAG_COUNT), (long long)f.us, (unsigned long)f.drawUs, f.synced);
+    o += b;
+    if (o.length() > 3900) {
+      http.sendContent(o);
+      o = "";
+    }
+  }
+  o += "]}";
+  http.sendContent(o);
+  http.sendContent("");
+}
 
 static void httpSetup() {
   http.on("/", HTTP_GET, []() { http.send_P(200, "text/html; charset=utf-8", PAGE); });
@@ -275,14 +409,17 @@ static void httpSetup() {
     struct tm t;
     localtime_r(&now, &t);
     bool synced = t.tm_year + 1900 >= 2024;  // до первой синхронизации часы стоят в 1970
-    char clock[16], date[16], json[256];
+    char clock[16], date[16], json[384];
+    const NtpState ns = ntpState();
     strftime(clock, sizeof clock, "%H:%M:%S", &t);
     strftime(date, sizeof date, "%d.%m.%Y", &t);
     snprintf(json, sizeof json,
              "{\"synced\":%s,\"time\":\"%s\",\"date\":\"%s\",\"uptime\":%lu,\"rssi\":%d,"
-             "\"heap\":%u,\"brightness\":%u,\"ip\":\"%s\"}",
+             "\"heap\":%u,\"brightness\":%u,\"ip\":\"%s\","
+             "\"ntp_syncs\":%lu,\"ntp_age\":%ld,\"ntp_offset_us\":%ld}",
              synced ? "true" : "false", clock, date, (unsigned long)(millis() / 1000), WiFi.RSSI(),
-             (unsigned)ESP.getFreeHeap(), brightness, WiFi.localIP().toString().c_str());
+             (unsigned)ESP.getFreeHeap(), brightness, WiFi.localIP().toString().c_str(), (unsigned long)ns.syncs,
+             ns.syncs ? long((esp_timer_get_time() - ns.lastUs) / 1000000) : -1L, (long)ns.offsetUs);
     http.send(200, "application/json", json);
   });
 
@@ -302,6 +439,31 @@ static void httpSetup() {
     lcd.setBrightness(brightness);
     http.send(200, "text/plain; charset=utf-8", "подсветка " + String(brightness) + "/255");
   });
+
+  http.on("/api/settings", HTTP_GET, sendSettings);
+
+  // ntp=адрес — сверять часы с ним; пустая строка — вернуться к NTP_SERVER из pins.h.
+  http.on("/api/settings", HTTP_POST, []() {
+    if (!http.hasArg("ntp")) {
+      http.send(400, "text/plain; charset=utf-8", "нужен параметр ntp");
+      return;
+    }
+    const String v = http.arg("ntp");
+    bool ok = v.length() < sizeof ntpServer;
+    for (size_t i = 0; i < v.length(); i++) ok = ok && (isalnum((uint8_t)v[i]) || v[i] == '.' || v[i] == '-');
+    if (!ok) {
+      http.send(400, "text/plain; charset=utf-8", "ntp: имя или IPv4-адрес, до 63 знаков");
+      return;
+    }
+    if (v.length() ? prefs.putString("ntp", v) != v.length() : prefs.isKey("ntp") && !prefs.remove("ntp")) {
+      http.send(500, "text/plain; charset=utf-8", "не удалось сохранить");
+      return;
+    }
+    ntpStart(v.length() ? v.c_str() : NTP_SERVER);
+    sendSettings();
+  });
+
+  http.on("/api/frames", HTTP_GET, sendFrames);
 
   http.on("/api/restart", HTTP_POST, []() {
     http.send(200, "text/plain; charset=utf-8", "перезагружаюсь...");
@@ -387,7 +549,7 @@ static void netService() {
   if (!otaReady) {
     ArduinoOTA.begin();
     httpSetup();
-    configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
+    ntpStart();
     otaReady = true;
     Serial.printf("Wi-Fi: %s, OTA: %s.local, web: http://%s.local/\n", WiFi.localIP().toString().c_str(),
                   OTA_HOSTNAME, OTA_HOSTNAME);
@@ -881,14 +1043,113 @@ static void screenSpeed() {
   }
 }
 
+// ---------------- экран «Measure» ----------------
+// Единственная картинка, по которой стенд меряет задержку. Рисует отдельная задача с приоритетом
+// выше основного цикла: ответы по HTTP не сбивают кадры. Пока она жива, дисплей и тачскрин
+// трогает только она, основной цикл занят сетью.
+
+static void measureTask(void*) {
+  const int W = lcd.width(), H = lcd.height(), S = min(W, H);
+  const int m = S * 7 / 80;                      // клетка метки: 28 px при 320
+  const int q = (S - TAG_BORDER * m) / 2;        // отступ чёрного квадрата: 48 px, рамка с запасом
+  const int R = S * 23 / 100, r = S * 11 / 320;  // радиус круга и точки: 73 и 11 px
+  const int cx = W > H ? W - R - r - 6 : W / 2, cy = W > H ? H / 2 : H - R - r - 6;
+
+  lcd.fillRect(q, q, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
+  bool white[TAG_BITS] = {};
+  int dotX = -1, dotY = -1, shownSync = -1;
+
+  TickType_t wake = xTaskGetTickCount();
+  for (uint32_t n = 0; !measureStopReq; n++) {
+    const uint32_t t0 = micros();
+    const uint64_t code = TAG_CODES[n % TAG_COUNT];
+    lcd.startWrite();
+    for (int i = 0; i < TAG_BITS; i++) {  // только изменившиеся клетки: весь экран рисовался бы >100 мс
+      const bool w = tagBitWhite(code, i);
+      if (w == white[i]) continue;
+      white[i] = w;
+      lcd.fillRect(q + TAG_BIT_X[i] * m, q + TAG_BIT_Y[i] * m, m, m, w ? TFT_WHITE : TFT_BLACK);
+    }
+    lcd.waitDMA();
+    // Метка уже на экране; угол точки — доля секунды этого же момента (0 — вверху, по часовой).
+    const int64_t us = clockUs();
+    const float a = float(us % 1000000) * (2 * PI / 1e6f);
+    if (dotX >= 0) lcd.fillCircle(dotX, dotY, r, TFT_WHITE);
+    dotX = cx + lroundf(R * sinf(a));
+    dotY = cy - lroundf(R * cosf(a));
+    lcd.fillCircle(dotX, dotY, r, TFT_BLACK);
+    lcd.endWrite();
+    lcd.waitDMA();
+
+    const bool synced = ntpState().syncs > 0;
+    shown[n % SHOWN_CAP] = {us, uint32_t(micros() - t0), synced};
+    shownNext.store(n + 1, std::memory_order_release);
+
+    if (shownSync != synced) {  // в центре круга: точка и метка сюда не заходят
+      shownSync = synced;
+      lcd.setFont(&fonts::Font2);
+      lcd.setTextDatum(textdatum_t::middle_center);
+      lcd.setTextColor(synced ? TFT_DARKGREY : TFT_RED, TFT_WHITE);
+      lcd.drawString(synced ? "  NTP ok  " : "NO NTP", cx, cy);
+    }
+    lgfx::touch_point_t tp;
+    if (lcd.getTouch(&tp)) measureTouched = true;
+
+    const TickType_t period = pdMS_TO_TICKS(MEASURE_PERIOD_MS), now = xTaskGetTickCount();
+    if (now - wake >= period) {  // не успели: не догоняем пачкой, а продолжаем от текущего момента
+      wake = now;
+      vTaskDelay(1);
+    } else {
+      vTaskDelayUntil(&wake, period);
+    }
+  }
+  measureRunning = false;
+  vTaskDelete(nullptr);
+}
+
+static void measureStop() {
+  measureStopReq = true;
+  while (measureRunning) delay(1);
+}
+
+static void screenMeasure() {
+  if (!shown) shown = (ShownFrame*)ps_malloc(SHOWN_CAP * sizeof(ShownFrame));
+  bool ok = shown;
+  if (ok) {
+    uiScreen("Measure", "tap to exit", TFT_WHITE, 0);
+    lcd.fillScreen(TFT_WHITE);
+    measureSession = esp_random();
+    shownNext = 0;
+    measureStopReq = measureTouched = false;
+    measureRunning = true;
+    ok = xTaskCreatePinnedToCore(measureTask, "measure", 4096, nullptr, 5, nullptr, 1) == pdPASS;
+    if (!ok) measureRunning = false;
+  }
+  if (!ok) {
+    header("Measure");
+    logStart();
+    logf(TFT_RED, "No memory for the frame log (PSRAM missing?). Tap to exit.");
+    int x, y;
+    while (!tap(x, y)) delay(10);
+    return;
+  }
+  while (!measureTouched && !vtPressed()) {
+    netService();
+    delay(2);
+  }
+  measureStop();
+  Serial.printf("measure: %lu frames\n", (unsigned long)shownNext.load());
+  waitRelease();
+}
+
 // ---------------- меню ----------------
 
 static void menu() {
-  static const char* labels[] = {"Colors", "Paint", "SD card", "Info", "Speed", "Calibrate"};
-  static const uint16_t colors[] = {0xA800, 0x0398, 0x03A0, 0x630C, 0x7A00, 0x780F};
-  const int N = 6;
+  static const char* labels[] = {"Colors", "Paint", "SD card", "Info", "Speed", "Calibrate", "Measure"};
+  static const uint16_t colors[] = {0xA800, 0x0398, 0x03A0, 0x630C, 0x7A00, 0x780F, 0x0451};
+  const int N = 7;
   const int W = lcd.width(), H = lcd.height();
-  const int cols = W > H ? 3 : 2, rows = (N + cols - 1) / cols, m = 10;
+  const int cols = W > H ? 4 : 2, rows = (N + cols - 1) / cols, m = 10;
   const int tw = (W - m * (cols + 1)) / cols, th = (H - HDR_H - m * (rows + 1)) / rows;
 
   Button tiles[N];
@@ -925,6 +1186,7 @@ static void menu() {
         case 3: screenInfo(); break;
         case 4: screenSpeed(); break;
         case 5: calibrate(); break;
+        case 6: screenMeasure(); break;
       }
       return;  // loop() перерисует меню
     }
