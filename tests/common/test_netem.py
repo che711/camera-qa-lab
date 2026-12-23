@@ -1,4 +1,5 @@
 import subprocess
+from dataclasses import replace
 
 import pytest
 
@@ -30,6 +31,15 @@ def test_repo_profiles_match_design_doc(profiles):
     for name, imp in expected.items():
         assert profiles[name].is_static
         assert profiles[name].steps[0].impairment == imp
+
+
+def test_busy_wifi_is_split_into_loss_and_jitter(profiles):
+    """Каждый из двух профилей — busy_wifi без одной причины, иначе их нельзя сравнивать."""
+    busy, loss, jitter = (
+        profiles[name].steps[0].impairment for name in ("busy_wifi", "loss_only", "jitter_only")
+    )
+    assert loss == replace(busy, jitter_ms=0)
+    assert jitter == replace(busy, loss_pct=0)
 
 
 def test_tunnel_drops_for_5_seconds(profiles):
