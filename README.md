@@ -29,7 +29,6 @@ camera-qa-lab-docs.md   вся документация: архитектура,
 Makefile         make help — все команды
 firmware/        testcard/, p4-camera/ (просмотр в браузере); позже fleet/, lamp/, light-sensor/
 hardware/        testcard/: корпус экрана; p4-camera/: корпус камеры на ESP32-P4; stand/: направляющая, лапы, каретки, стойки, адаптеры и держатель фотодиода
-backups/         заводские прошивки плат, чтобы вернуть их в исходное состояние
 stand/common/    общий код: формат результатов, профили netem
 stand/video/     компонент 1 (заготовка); позже ota/, agent/, power/
 scenarios/       сценарии и профили в YAML: network/profiles.yaml
