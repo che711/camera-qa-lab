@@ -30,7 +30,7 @@ Makefile         make help — все команды
 firmware/        testcard/, p4-camera/ (просмотр в браузере); позже fleet/, lamp/, light-sensor/
 hardware/        testcard/: корпус экрана; p4-camera/: корпус камеры на ESP32-P4; stand/: направляющая, лапы, каретки, стойки, адаптеры, держатель фотодиода и закрытый корпус
 stand/common/    общий код: формат результатов, профили netem
-stand/video/     компонент 1: пока чтение меток с камеры; позже ota/, agent/, power/
+stand/video/     компонент 1: чтение меток, прогон через плохую сеть; позже ota/, agent/, power/
 scenarios/       сценарии и профили в YAML: network/profiles.yaml
 results/         результаты настоящих прогонов
 tests/           тесты самого стенда
@@ -64,6 +64,12 @@ make check                               # окружение .venv, стиль,
 
 ```bash
 .venv/bin/python -m stand.video.analyze --seconds 10
+```
+
+Прогнать камеру через плохую сеть (около 7 минут, портится только трафик камеры):
+
+```bash
+sudo -v && .venv/bin/python -m stand.video.run
 ```
 
 `make demo` (стенд без железа) и `make hil` (прогон на железе) появятся вместе с цепочкой видео.

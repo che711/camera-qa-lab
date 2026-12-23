@@ -107,6 +107,29 @@ def test_netem_args():
     assert Impairment().netem_args() == []
 
 
+def test_rate_limit_does_not_stick_to_next_profile():
+    # tc replace сам сбрасывает задержку и потери, но не скорость.
+    assert apply_commands("eth1", Impairment(delay_ms=20))[0][-2:] == ["rate", "0kbit"]
+    assert apply_commands("eth1", Impairment(rate_kbit=500))[0][-2:] == ["rate", "500kbit"]
+
+
+def test_ingress_filter_by_camera_ip():
+    run = FakeRunner()
+    Netem("wlan0", ingress=True, src="192.168.1.129", run=run).setup()
+    cmds = [" ".join(c) for c in run.calls]
+    assert (
+        "tc filter add dev wlan0 parent ffff: protocol ip flower src_ip 192.168.1.129 "
+        "action mirred egress redirect dev ifb0" in cmds
+    )
+    assert not any("matchall" in c for c in cmds)
+    # Склейка пакетов выключена на время прогона, а уборка её возвращает.
+    gro = [c for c in cmds if c.startswith("ethtool")]
+    assert gro == ["ethtool -K wlan0 gro on", "ethtool -K wlan0 gro off"]
+
+    with pytest.raises(ValueError, match="src"):
+        Netem("wlan0", src="192.168.1.129")
+
+
 def test_apply_targets_ifb_for_ingress():
     imp = Impairment(delay_ms=20)
     assert apply_commands("eth1", imp)[0][:5] == ["tc", "qdisc", "replace", "dev", "eth1"]
@@ -136,9 +159,9 @@ def test_controller_ingress_lifecycle(profiles):
     assert all(c.startswith("sudo -n ") for c in cmds)
     assert sleeps == [30, 5, 30]
     assert [c for c in cmds if "replace" in c] == [
-        "sudo -n tc qdisc replace dev ifb0 root netem delay 20ms loss 0.1%",
-        "sudo -n tc qdisc replace dev ifb0 root netem loss 100%",
-        "sudo -n tc qdisc replace dev ifb0 root netem delay 20ms loss 0.1%",
+        "sudo -n tc qdisc replace dev ifb0 root netem delay 20ms loss 0.1% rate 0kbit",
+        "sudo -n tc qdisc replace dev ifb0 root netem loss 100% rate 0kbit",
+        "sudo -n tc qdisc replace dev ifb0 root netem delay 20ms loss 0.1% rate 0kbit",
     ]
     # Уборка и до, и после: прошлый прогон мог оставить правила.
     assert cmds.count("sudo -n ip link del ifb0") == 2
@@ -168,7 +191,7 @@ def test_cli(capsys):
 
     assert main(["show", "tunnel", "--dev", "enx0", "--ingress"]) == 0
     out = capsys.readouterr().out
-    assert "tc qdisc replace dev ifb0 root netem loss 100%" in out
+    assert "tc qdisc replace dev ifb0 root netem loss 100% rate 0kbit" in out
     assert "# шаг 2: потери 100%, 5 с" in out
 
     assert main(["show", "nope", "--dev", "eth0"]) == 2
