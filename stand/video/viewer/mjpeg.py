@@ -9,12 +9,14 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException
+from itertools import pairwise
 from types import TracebackType
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
 TIMEOUT_S = 10  # столько тишины зритель терпит, потом подключается заново
 RETRY_S = 1
+STALE_US_PER_FRAME = 500_000  # камера снимает не реже 30 к/с, то есть 33 мс на кадр
 
 
 @dataclass(frozen=True)
@@ -50,6 +52,21 @@ def parse_mjpeg(stream: BinaryIO, now_us: Callable[[], int] = _now_us) -> Iterat
             jpeg=jpeg,
         )
         headers = {}
+
+
+def drop_stale(frames: list[StreamFrame]) -> list[StreamFrame]:
+    """Убирает старые кадры, которые камера отдаёт при открытии потока.
+
+    Без зрителей камера не кодирует, и первым приходит последний кадр прошлого просмотра. После
+    него время камеры прыгает, а номер кадра почти нет. На медленной сети растут оба: камера
+    продолжает снимать, просто часть кадров не доходит.
+    """
+    stale = {
+        i
+        for i, (frame, after) in enumerate(pairwise(frames))
+        if after.camera_us - frame.camera_us > STALE_US_PER_FRAME * max(after.seq - frame.seq, 1)
+    }
+    return [frame for i, frame in enumerate(frames) if i not in stale]
 
 
 class Recorder:
@@ -119,6 +136,7 @@ class Recorder:
             with contextlib.suppress(OSError):
                 self._socket.shutdown(socket.SHUT_RDWR)  # будит чтение, если кадров нет
         self._thread.join(TIMEOUT_S + RETRY_S)
+        self.frames = drop_stale(self.frames)
 
 
 def record(camera_url: str, seconds: float) -> list[StreamFrame]:

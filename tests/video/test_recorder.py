@@ -5,7 +5,7 @@ import time
 import pytest
 
 from stand.video.viewer import mjpeg
-from stand.video.viewer.mjpeg import Recorder, record
+from stand.video.viewer.mjpeg import Recorder, StreamFrame, drop_stale, record
 
 HEAD = b"HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace;boundary=f\r\n\r\n"
 
@@ -38,6 +38,18 @@ def camera():
 
     yield start
     server.close()
+
+
+def test_drops_old_frame_sent_when_stream_opens():
+    def frames(*seq_and_ms: tuple[int, int]) -> list[StreamFrame]:
+        return [StreamFrame(seq, ms * 1000, 0, b"") for seq, ms in seq_and_ms]
+
+    # Так отвечает камера: кадр 17-секундной давности, а за ним сразу свежие.
+    opened = frames((1747, 0), (1748, 17_229), (1749, 17_258), (1750, 17_287))
+    assert [f.seq for f in drop_stale(opened)] == [1748, 1749, 1750]
+    # Медленная сеть: между кадрами 3 с, но камера за это время сняла ещё сотню.
+    slow = frames((10, 0), (112, 3000), (214, 6000))
+    assert drop_stale(slow) == slow
 
 
 def silent(client: socket.socket) -> None:
