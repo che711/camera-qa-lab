@@ -24,6 +24,17 @@ profiles:
     jitter_ms: 30
     loss_pct: 2
 
+  # busy_wifi по частям: что из двух губит видео
+  loss_only:
+    title: Только потери
+    delay_ms: 50
+    loss_pct: 2
+
+  jitter_only:
+    title: Только разброс — пакеты приходят не по порядку
+    delay_ms: 50
+    jitter_ms: 30
+
   lte_rural:
     title: LTE за городом
     delay_ms: 80

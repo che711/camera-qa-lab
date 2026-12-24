@@ -24,7 +24,7 @@ def run(camera: str, testcard: str, seconds: float) -> int:
     if log.session != before.session:
         raise RuntimeError("экран Measure на TestCard перезапустили во время записи")
     if len(frames) < 2:
-        raise RuntimeError("камера не прислала кадров")
+        raise RuntimeError("камера прислала всего один кадр")
 
     readings = [(f.camera_us, read_jpeg(f.jpeg)) for f in frames]
     good = [(at, reading) for at, reading in readings if reading is not None]

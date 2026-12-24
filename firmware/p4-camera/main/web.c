@@ -4,7 +4,7 @@
  *   GET  /              страница просмотра
  *   GET  /stream        MJPEG (multipart/x-mixed-replace), до STREAM_MAX_CLIENTS зрителей
  *   GET  /capture       один кадр JPEG; ?dl=1 — скачать файлом
- *   GET  /api/status    состояние: поток, сеть, память
+ *   GET  /api/status    состояние: поток, сеть, память, температура чипа
  *   GET  /api/settings  настройки и что можно менять (режимы, диапазоны)
  *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS
  *   POST /api/defaults  настройки по умолчанию
@@ -27,6 +27,7 @@
 #include "web.h"
 
 #include <inttypes.h>
+#include <math.h>
 #include <stdatomic.h>
 #include <string.h>
 #include <dirent.h>
@@ -38,6 +39,7 @@
 #include "audio.h"
 #include "camera.h"
 #include "cJSON.h"
+#include "driver/temperature_sensor.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
@@ -62,6 +64,7 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 static atomic_int s_stream_clients;
 static atomic_int s_replays; /* сколько записей сейчас проигрывается через /play */
+static temperature_sensor_handle_t s_temp; /* NULL — датчик не запустился */
 
 /* ---------- помощники ---------- */
 
@@ -278,6 +281,26 @@ static cJSON *record_json(void)
 
 /* ---------- API ---------- */
 
+/* Датчик внутри ESP32-P4. Не обязателен: без него камера работает, chip_temp_c в /api/status — null. */
+static void temp_start(void)
+{
+    /* Диапазон с самой малой погрешностью; выйдя за 80 °C, драйвер переключит его сам. */
+    temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
+    temperature_sensor_handle_t t = NULL;
+    esp_err_t err = temperature_sensor_install(&cfg, &t);
+    if (err == ESP_OK) {
+        err = temperature_sensor_enable(t);
+        if (err != ESP_OK) {
+            temperature_sensor_uninstall(t);
+        }
+    }
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "датчик температуры чипа: %s", esp_err_to_name(err));
+        return;
+    }
+    s_temp = t;
+}
+
 static esp_err_t status_handler(httpd_req_t *req)
 {
     cam_stats_t st;
@@ -300,6 +323,12 @@ static esp_err_t status_handler(httpd_req_t *req)
     char rev[8];
     snprintf(rev, sizeof(rev), "v%d.%d", chip.revision / 100, chip.revision % 100);
     cJSON_AddStringToObject(root, "chip_rev", rev);
+    float temp;
+    if (s_temp && temperature_sensor_get_celsius(s_temp, &temp) == ESP_OK) {
+        cJSON_AddNumberToObject(root, "chip_temp_c", lroundf(temp * 10) / 10.0);
+    } else {
+        cJSON_AddNullToObject(root, "chip_temp_c");
+    }
 
     cJSON *sensor = cJSON_AddObjectToObject(root, "sensor");
     cJSON_AddStringToObject(sensor, "name", st.sensor_pid == 0x5647 ? "OV5647" : "unknown");
@@ -891,6 +920,8 @@ static esp_err_t play_handler(httpd_req_t *req)
 
 esp_err_t web_start(void)
 {
+    temp_start();
+
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = 24;
     cfg.uri_match_fn = httpd_uri_match_wildcard; /* для скачивания с карты: /sd/<имя> */

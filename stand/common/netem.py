@@ -4,14 +4,14 @@
 команды ``tc``, которые эти профили включают.
 
 netem работает только на исходящем трафике интерфейса. Поток камеры для
-компьютера входящий, поэтому для камеры на отдельном порту (``ingress=True``)
-входящий трафик заворачивается на виртуальный интерфейс IFB, и netem стоит
-на его выходе.
+компьютера входящий, поэтому с ``ingress=True`` входящий трафик заворачивается
+на виртуальный интерфейс IFB, и netem стоит на его выходе. С ``src`` — только
+трафик с этого IP: остальная сеть компьютера работает как обычно.
 
 Посмотреть команды без root::
 
     python -m stand.common.netem list
-    python -m stand.common.netem show tunnel --dev enx0 --ingress
+    python -m stand.common.netem show tunnel --dev enx0 --ingress --src 192.168.1.129
 """
 
 from __future__ import annotations
@@ -189,15 +189,20 @@ def load_profiles(path: Path | str = DEFAULT_PROFILES) -> dict[str, Profile]:
 # --- команды tc --------------------------------------------------------------
 
 
-def setup_commands(dev: str, *, ingress: bool = False, ifb: str = "ifb0") -> list[Command]:
+def setup_commands(
+    dev: str, *, ingress: bool = False, ifb: str = "ifb0", src: str | None = None
+) -> list[Command]:
     """Подготовка интерфейса. Для исходящего трафика ничего не нужно."""
     if not ingress:
         return []
+    match = ["protocol", "ip", "flower", "src_ip", src] if src else ["matchall"]
     return [
+        # GRO склеивает входящие пакеты в один большой, и netem терял бы их пачками.
+        ["ethtool", "-K", dev, "gro", "off"],
         ["ip", "link", "add", ifb, "type", "ifb"],
         ["ip", "link", "set", ifb, "up"],
         ["tc", "qdisc", "add", "dev", dev, "handle", "ffff:", "ingress"],
-        ["tc", "filter", "add", "dev", dev, "parent", "ffff:", "matchall",
+        ["tc", "filter", "add", "dev", dev, "parent", "ffff:", *match,
          "action", "mirred", "egress", "redirect", "dev", ifb],
     ]  # fmt: skip
 
@@ -207,7 +212,11 @@ def apply_commands(
 ) -> list[Command]:
     """Включить правила. ``replace`` меняет их на лету, без обрыва трафика."""
     target = ifb if ingress else dev
-    return [["tc", "qdisc", "replace", "dev", target, "root", "netem", *imp.netem_args()]]
+    args = imp.netem_args()
+    if imp.rate_kbit is None:
+        # Скорость, в отличие от задержки и потерь, без явного нуля осталась бы от прошлых правил.
+        args += ["rate", "0kbit"]
+    return [["tc", "qdisc", "replace", "dev", target, "root", "netem", *args]]
 
 
 def teardown_commands(dev: str, *, ingress: bool = False, ifb: str = "ifb0") -> list[Command]:
@@ -215,6 +224,7 @@ def teardown_commands(dev: str, *, ingress: bool = False, ifb: str = "ifb0") -> 
     if not ingress:
         return [["tc", "qdisc", "del", "dev", dev, "root"]]
     return [
+        ["ethtool", "-K", dev, "gro", "on"],  # как в Linux по умолчанию
         ["tc", "qdisc", "del", "dev", dev, "ingress"],
         ["ip", "link", "del", ifb],
     ]
@@ -239,12 +249,16 @@ class Netem:
         *,
         ingress: bool = False,
         ifb: str = "ifb0",
+        src: str | None = None,
         sudo: bool = False,
         run: Runner = run_command,
     ) -> None:
+        if src and not ingress:
+            raise ValueError("src: отбор по IP есть только для входящего трафика (ingress=True)")
         self.dev = dev
         self.ingress = ingress
         self.ifb = ifb
+        self.src = src
         self._prefix = ["sudo", "-n"] if sudo else []
         self._run = run
 
@@ -255,7 +269,7 @@ class Netem:
     def setup(self) -> None:
         # Прошлый прогон мог упасть и оставить свои правила.
         self.teardown()
-        self._exec(setup_commands(self.dev, ingress=self.ingress, ifb=self.ifb))
+        self._exec(setup_commands(self.dev, ingress=self.ingress, ifb=self.ifb, src=self.src))
 
     def apply(self, imp: Impairment) -> None:
         self._exec(apply_commands(self.dev, imp, ingress=self.ingress, ifb=self.ifb))
@@ -307,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
     show.add_argument("--dev", required=True, help="интерфейс, например enx0 или eth1")
     show.add_argument("--ingress", action="store_true", help="портить входящий трафик (через IFB)")
     show.add_argument("--ifb", default="ifb0")
+    show.add_argument("--src", help="только трафик с этого IP (вместе с --ingress)")
     args = parser.parse_args(argv)
 
     profiles = load_profiles(args.profiles)
@@ -331,7 +346,7 @@ def main(argv: list[str] | None = None) -> int:
             print(" ".join(cmd))
 
     print("# подготовка")
-    show_cmds(setup_commands(args.dev, **opts))
+    show_cmds(setup_commands(args.dev, src=args.src, **opts))
     for i, step in enumerate(profile.steps, start=1):
         length = "до конца теста" if step.duration_s is None else f"{_num(step.duration_s)} с"
         print(f"# шаг {i}: {step.impairment.describe()}, {length}")
