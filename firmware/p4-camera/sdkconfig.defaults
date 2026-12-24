@@ -35,6 +35,9 @@ CONFIG_LWIP_LOCAL_HOSTNAME="p4cam"
 CONFIG_LWIP_MAX_SOCKETS=16
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65535
 CONFIG_LWIP_TCP_WND_DEFAULT=65535
+# Шаг таймеров TCP, мс (по умолчанию 250). Потерянный пакет lwIP повторяет не раньше чем через 2–3
+# двойных шага: при 250 это 1–1.5 с, и видео на это время замирает, при 50 — 0.2–0.3 с.
+CONFIG_LWIP_TCP_TMR_INTERVAL=50
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_HTTPD_WS_SUPPORT=n
 

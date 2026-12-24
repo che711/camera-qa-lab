@@ -55,6 +55,7 @@
 #include "settings.h"
 
 #define STREAM_MAX_CLIENTS 3
+#define STALE_FRAME_US     (200 * 1000) /* кадр старше — остался от прошлого просмотра */
 #define BOUNDARY           "p4camframe"
 
 static const char *TAG = "web";
@@ -195,6 +196,12 @@ static void stream_task(void *arg)
             }
             continue;
         }
+        /* Без зрителей камера не кодирует, и первым лежит последний кадр прошлого просмотра: ждём новый. */
+        if (seq == 0 && esp_timer_get_time() - f.ts_us > STALE_FRAME_US) {
+            seq = f.seq;
+            camera_frame_put(&f);
+            continue;
+        }
         idle_since = esp_timer_get_time();
         int n = snprintf(hdr, sizeof(hdr),
                          "\r\n--" BOUNDARY "\r\nContent-Type: image/jpeg\r\nContent-Length: %u\r\n"
@@ -244,7 +251,7 @@ static esp_err_t capture_handler(httpd_req_t *req)
         return httpd_resp_sendstr(req, "no frame");
     }
     /* Первый кадр после простоя может быть старым: берём следующий за ним. */
-    if (esp_timer_get_time() - f.ts_us > 200 * 1000) {
+    if (esp_timer_get_time() - f.ts_us > STALE_FRAME_US) {
         uint32_t seq = f.seq;
         camera_frame_put(&f);
         if (!camera_frame_get(seq, pdMS_TO_TICKS(3000), &f)) {
