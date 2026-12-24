@@ -46,6 +46,7 @@ playwright-report/
 
 # Прогоны: сырые результаты — локально, примеры для README — в results/
 out/
+results/**/*_incomplete/
 allure-results/
 allure-report/
 

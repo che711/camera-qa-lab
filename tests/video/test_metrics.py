@@ -5,7 +5,7 @@ from stand.common.results import MetricsWriter, read_metrics
 from stand.video.analyze.check import LogCheck
 from stand.video.analyze.metrics import ViewedFrame, measure, recovery_ms
 from stand.video.analyze.tags import TagReading
-from stand.video.run import CLEAN, ProfileRun, report, write_metrics
+from stand.video.run import CLEAN, ProfileRun, main, report, result_dir, write_metrics
 
 MS = 1000
 START = 1_798_000_000_000_000  # часы компьютера, Unix
@@ -100,3 +100,15 @@ def test_report_survives_a_run_without_frames(tmp_path):
     with MetricsWriter(tmp_path / "metrics.jsonl", component="video", version="fake") as writer:
         write_metrics(writer, empty, clean)
     assert read_metrics(tmp_path / "metrics.jsonl")
+
+
+def test_result_folder_says_when_and_what(tmp_path):
+    path = result_dir(tmp_path, "2026-12-23T09:15:38Z", "loss_vs_jitter")
+    assert path == tmp_path / "2026-12-23T09-15-38Z_loss_vs_jitter"
+
+
+@pytest.mark.parametrize("name", ["../other", "Потери", "a b"])
+def test_rejects_bad_folder_name(name, capsys):
+    with pytest.raises(SystemExit):
+        main(["loss_only", "--name", name])
+    assert "--name" in capsys.readouterr().err

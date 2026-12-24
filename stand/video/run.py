@@ -38,6 +38,9 @@ from stand.video.analyze.tags import read_jpeg
 from stand.video.pattern.testcard import read_log
 from stand.video.viewer.mjpeg import Recorder
 
+RESULTS = Path(__file__).resolve().parents[2] / "results" / "video"
+INCOMPLETE = "_incomplete"  # прогон ещё идёт или был прерван
+
 CLEAN = Profile("clean", "Без искажений", (Step(None, Impairment()),))
 CLEAN_AFTER = Profile("clean_after", "Без искажений, в конце", CLEAN.steps)
 
@@ -260,6 +263,11 @@ def _start_worker() -> None:
     signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C обрабатывает главный процесс
 
 
+def result_dir(root: Path, run_id: str, name: str) -> Path:
+    """Папка прогона: ``<время старта>_<о чём прогон>``, без двоеточий в имени."""
+    return root / f"{run_id.replace(':', '-')}_{name}"
+
+
 def run_all(args: argparse.Namespace, profiles: list[Profile]) -> int:
     sudo = os.geteuid() != 0
     if sudo and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
@@ -272,8 +280,10 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> int:
     stream = status["stream"]
 
     run_id = new_run_id()
-    out_dir = args.out / f"{run_id.replace(':', '-')}"
-    out_dir.mkdir(parents=True, exist_ok=True)
+    done_dir = result_dir(args.out, run_id, args.name)
+    # Имя без пометки папка получит только в конце: прерванный прогон не сойдёт за настоящий.
+    out_dir = done_dir.with_name(done_dir.name + INCOMPLETE)
+    out_dir.mkdir(parents=True)
     version = f"p4-camera-{status['fw']['version']}"
     minutes = sum(p.duration_s or args.seconds for p in profiles) / 60
     print(f"камера {ip} через {dev}, {version}, {stream['width']}×{stream['height']} MJPEG")
@@ -301,7 +311,8 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> int:
                     wrong += run.check.wrong
         finally:
             _check_clean(dev)
-    print(f"\nрезультаты: {out_dir}")
+    out_dir.rename(done_dir)
+    print(f"\nрезультаты: {done_dir}")
     return 1 if wrong else 0
 
 
@@ -313,11 +324,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--testcard", default="http://tcard.local", help="адрес TestCard")
     parser.add_argument("--seconds", type=float, default=30, help="длина профиля без шагов")
     parser.add_argument("--dev", help="интерфейс к камере; обычно определяется сам")
-    parser.add_argument("--out", type=Path, default=Path("out/video"), help="куда писать")
+    parser.add_argument("--name", help="о чём прогон, для имени папки: loss_vs_jitter")
+    parser.add_argument("--out", type=Path, default=RESULTS, help="куда писать")
     args = parser.parse_args(argv)
     if unknown := [name for name in args.profiles if name not in available]:
         parser.error(f"нет профиля {', '.join(unknown)}; есть: {', '.join(available)}")
     chosen = [available[name] for name in args.profiles or available]
+    args.name = args.name or "_".join(args.profiles) or "all_profiles"
+    if not re.fullmatch(r"[a-z0-9_]+", args.name):
+        parser.error("--name: только латинские строчные буквы, цифры и _")
 
     # Закрыли терминал или остановили процесс — правила tc всё равно нужно убрать.
     for number in (signal.SIGTERM, signal.SIGHUP):
