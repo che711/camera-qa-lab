@@ -36,7 +36,7 @@ R = S / math.sqrt(3)         # circumradius (vertex distance)
 # case (see the parameters in p4_camera_case.sc)
 IX0, IX1, IY0, IY1 = -0.6, 87.3, -1.6, 57.0   # inner walls
 WALL, COV_T, LIP_H = 2.0, 1.5, 2.5
-ZF = 28.6                                      # top of the frame = underside of the lid
+ZF = 28.6                                      # top of the frame = foot of the lid's rim
 PCBZ = 8.6                                     # top of the P4 board
 
 # bottom cover: magnets along X, as the testcard magnets along Y
@@ -55,6 +55,7 @@ MIN_PIECE = 2.0                     # mm2: smaller clipped pieces are left solid
 
 # lid: same grid as the cover (vertex along X), whole cells only
 LID_T = 1.5
+LID_UP = 5.0                        # underside of the lid plate above ZF (lid_up in the CAD)
 XE, YCAM, CAM_W, CAM_KEEP = 9.0, 27.7, 32.0, 2.4  # camera board x = XE..XE+CAM_W, centred
                                                  # on the lens at YCAM (xe, ycam in the CAD)
 LID_AREA = (LIP_IN[0] + COVER_MARGIN, LIP_IN[1] - COVER_MARGIN,
@@ -284,7 +285,7 @@ def main():
     left = wall_centres((LEFT_U_MIN + LEFT_U_MAX) / 2, LEFT_U_MIN, LEFT_U_MAX, left_keep)
     lid = lid_centres()
     parts = {
-        "HexLid": sketch_cut("HexLid", "XY", ZF + LID_T + 0.1, lid, 0, "lid_t + 0.2",
+        "HexLid": sketch_cut("HexLid", "XY", ZF + LID_UP + LID_T + 0.1, lid, 0, "lid_t + 0.2",
                              "negative", "Lid"),
         "HexCover": sketch_cut("HexCover", "XY", -0.1, [], 0, "cov_t + 0.2", "positive",
                                "Cover", polys=cover),
