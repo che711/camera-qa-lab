@@ -81,6 +81,8 @@
   .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
   .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); left: 0; }
   .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .row input[type=password], .row input[type=file] { flex: 1; min-width: 0; background: var(--bg); color: var(--text);
+                   border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; }
   .buttons { display: flex; gap: 8px; }
   .buttons button { flex: 1; }
   #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel);
@@ -157,6 +159,14 @@
     <section>
       <h2>Состояние</h2>
       <dl id="status"></dl>
+    </section>
+
+    <section>
+      <h2>Обновление прошивки</h2>
+      <div class="row"><label for="otaFile">Файл .bin</label><input type="file" id="otaFile" accept=".bin"></div>
+      <div class="row"><label for="otaPass">Пароль</label><input type="password" id="otaPass" autocomplete="off"></div>
+      <div class="buttons"><button id="btnOta">Прошить</button></div>
+      <p class="hint" id="otaOut">build/p4-camera.bin; пароль — OTA_PASSWORD из secrets.h. Настройки сохраняются.</p>
     </section>
 
     <section>
@@ -338,6 +348,27 @@ $('btnRestart').onclick = async () => {
   setTimeout(() => location.reload(), 6000);
 };
 
+/* ---------- обновление прошивки ---------- */
+$('btnOta').onclick = () => {
+  const file = $('otaFile').files[0], out = $('otaOut'), b = $('btnOta');
+  if (!file) return toast('выберите файл p4-camera.bin', true);
+  const x = new XMLHttpRequest();   /* fetch не показывает, сколько уже отправлено */
+  const done = (text, err) => { out.textContent = text; toast(text, err); b.disabled = !err; };
+  x.open('POST', '/api/ota');
+  try { x.setRequestHeader('X-OTA-Password', $('otaPass').value); } catch (e) { return toast('неверный пароль', true); }
+  x.upload.onprogress = e => { out.textContent = `отправлено ${Math.round(100 * e.loaded / e.total)}%`; };
+  x.onerror = () => done('связь оборвалась, камера осталась на прежней прошивке', true);
+  x.onload = () => {
+    let r = {};
+    try { r = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status !== 200) return done(r.error || `ошибка ${x.status}`, true);
+    done(`записана ${r.version}, перезагрузка…`);
+    setTimeout(() => location.reload(), 12000);
+  };
+  b.disabled = true;
+  x.send(file);
+};
+
 /* ---------- запись на карту ---------- */
 let rec = null;
 function fmtDur(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
@@ -463,7 +494,7 @@ async function poll() {
       ['Звук', s.periph.audio ? 'ES8311 OK' : 'кодек не найден'],
       ['Память', `PSRAM ${fmtBytes(s.mem.psram_free)} · внутр. ${fmtBytes(s.mem.internal_free)}`],
       ['Работает', fmtUptime(s.uptime_s)],
-      ['Прошивка', `${s.fw.version} · ${s.fw.idf}`],
+      ['Прошивка', `${s.fw.version} · ${s.fw.idf} · ${s.fw.slot}${s.fw.trial ? ', на испытании' : ''}`],
       ['Чип', `ESP32-P4 ${s.chip_rev}`],
     ];
     $('status').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
