@@ -13,6 +13,7 @@ dependencies = [
     "PyYAML>=6",
     "numpy>=1.26",
     "opencv-python-headless>=4.8",
+    "playwright>=1.49",
 ]
 
 [project.optional-dependencies]
@@ -22,7 +23,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-include = ["stand*"]
+include = ["stand*", "sim*"]
 
 [tool.pytest.ini_options]
 # Тесты на железе лежат в stand/, их запускает только make hil.
