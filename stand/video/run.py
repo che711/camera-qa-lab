@@ -268,7 +268,11 @@ def result_dir(root: Path, run_id: str, name: str) -> Path:
     return root / f"{run_id.replace(':', '-')}_{name}"
 
 
-def run_all(args: argparse.Namespace, profiles: list[Profile]) -> int:
+def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, int]:
+    """Прогоняет профили по очереди. Возвращает папку прогона и число меток не из лога."""
+    # Закрыли терминал или остановили процесс — правила tc всё равно нужно убрать.
+    for number in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(number, lambda *_: sys.exit(1))
     sudo = os.geteuid() != 0
     if sudo and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
         raise RuntimeError("для tc нужны права: сначала выполните sudo -v в этом же терминале")
@@ -313,11 +317,10 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> int:
             _check_clean(dev)
     out_dir.rename(done_dir)
     print(f"\nрезультаты: {done_dir}")
-    return 1 if wrong else 0
+    return done_dir, wrong
 
 
-def main(argv: list[str] | None = None) -> int:
-    available = load_profiles()
+def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m stand.video.run")
     parser.add_argument("profiles", nargs="*", metavar="профиль", help="по умолчанию — все")
     parser.add_argument("--camera", default="http://p4cam.local", help="адрес камеры")
@@ -326,6 +329,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dev", help="интерфейс к камере; обычно определяется сам")
     parser.add_argument("--name", help="о чём прогон, для имени папки: loss_vs_jitter")
     parser.add_argument("--out", type=Path, default=RESULTS, help="куда писать")
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    available = load_profiles()
+    parser = make_parser()
     args = parser.parse_args(argv)
     if unknown := [name for name in args.profiles if name not in available]:
         parser.error(f"нет профиля {', '.join(unknown)}; есть: {', '.join(available)}")
@@ -334,11 +343,9 @@ def main(argv: list[str] | None = None) -> int:
     if not re.fullmatch(r"[a-z0-9_]+", args.name):
         parser.error("--name: только латинские строчные буквы, цифры и _")
 
-    # Закрыли терминал или остановили процесс — правила tc всё равно нужно убрать.
-    for number in (signal.SIGTERM, signal.SIGHUP):
-        signal.signal(number, lambda *_: sys.exit(1))
     try:
-        return run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
+        _, wrong = run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
+        return 1 if wrong else 0
     except KeyboardInterrupt:
         print("\nостановлено, правила сети убраны", file=sys.stderr)
         return 130

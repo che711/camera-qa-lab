@@ -1,0 +1,20 @@
+# MediaMTX: принимает видео по RTSP и отдаёт его браузеру по WebRTC.
+# Все адреса — 127.0.0.1: видео не выходит за пределы компьютера.
+# Чего здесь нет, то по умолчанию: https://mediamtx.org/docs/references/configuration-file
+
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+
+webrtcAddress: 127.0.0.1:8889          # страница плеера
+webrtcLocalUDPAddress: 127.0.0.1:8189  # само видео
+webrtcIPsFromInterfaces: false
+webrtcAdditionalHosts: [127.0.0.1]
+
+# Остальные протоколы стенду не нужны.
+rtmp: false
+hls: false
+srt: false
+moq: false
+
+paths:
+  camera:
