@@ -5,7 +5,7 @@ VENV   := .venv
 BIN    := $(VENV)/bin
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check firmware clean
+.PHONY: help install lint fmt test check hil firmware clean
 
 help:  ## показать цели
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -31,6 +31,10 @@ test: install  ## тесты стенда, отчёт в out/junit.xml
 
 check: lint test  ## всё, что проверяет CI для Python
 	$(BIN)/python -m stand.common.results check results
+
+hil: install  ## тест прошивки на камере: нужны камера и TestCard, около 3 минут
+	sudo -v
+	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml stand/video/test_loss_only.py
 
 firmware:  ## собрать прошивку testcard (нужен PlatformIO)
 	pio run -d firmware/testcard -e s3

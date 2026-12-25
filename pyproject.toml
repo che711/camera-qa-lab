@@ -25,6 +25,7 @@ dev = [
 include = ["stand*"]
 
 [tool.pytest.ini_options]
+# Тесты на железе лежат в stand/, их запускает только make hil.
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
 
