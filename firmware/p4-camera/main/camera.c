@@ -108,6 +108,7 @@ static int set_user_ctrl(int fd, uint32_t id, int32_t value)
 #define OV5647_REGS_END     0xffff
 #define OV5647_WINDOW_FIRST 0x3800   /* X/Y start, X/Y end, размер кадра, X/Y offset: по два байта */
 #define OV5647_WINDOW_LAST  0x3813
+#define OV5647_AWB          0x5001   /* бит 0: автоматический баланс белого внутри матрицы */
 
 /* В таблицах драйвера окна 800x800 и 800x640 шире кадра, и весь запас с одной стороны. При зеркальном
  * чтении кадр вырезается с другого конца строки, и картинка уезжает вбок на 1/3 кадра. Здесь запас
@@ -149,27 +150,38 @@ static void center_window(ov5647_reginfo_t *regs, int count, uint16_t w, uint16_
 }
 
 /* Заменяет таблицу режима своей копией. Копия нужна всем режимам: по указателю на свою таблицу
- * esp_video находит формат драйвера и берёт порядок цветов оттуда, а не из s_isp_info. */
+ * esp_video находит формат драйвера и берёт порядок цветов оттуда, а не из s_isp_info.
+ *
+ * В конец таблицы добавлено выключение баланса белого внутри матрицы. После сброса он включён, но
+ * путает цвета: зелёные точки считает красными и синими, и усиливает красный с синим вместе, до
+ * трёх раз, смотря что в кадре. Выключать надо здесь, до старта потока: на ходу усиление застывает
+ * на последнем значении. Баланс белого делает ISP, коэффициенты — в ov5647_ipa.json. */
 static void own_format(int i)
 {
     esp_cam_sensor_format_t *f = &s_sensor_fmts[i];
     if (!f->isp_info || !f->regs || f->regs_size <= 0) {
         return;
     }
-    ov5647_reginfo_t *regs = malloc((f->regs_size + 1) * sizeof(*regs));
+    ov5647_reginfo_t *regs = malloc((f->regs_size + 2) * sizeof(*regs));
     esp_cam_sensor_isp_info_t *isp = malloc(sizeof(*isp));
     if (!regs || !isp) {
         free(regs);
         free(isp);
-        ESP_LOGW(TAG, "%s: no memory, driver window kept", s_modes[i].name);
+        ESP_LOGW(TAG, "%s: no memory, driver table kept", s_modes[i].name);
         return;
     }
     memcpy(regs, f->regs, f->regs_size * sizeof(*regs));
-    regs[f->regs_size] = (ov5647_reginfo_t) {.reg = OV5647_REGS_END};
     center_window(regs, f->regs_size, f->width, f->height);
+    int n = f->regs_size;
+    if (regs[n - 1].reg == OV5647_REGS_END) {
+        n--;   /* таблица драйвера уже закрыта: дописываем перед концом */
+    }
+    regs[n++] = (ov5647_reginfo_t) {.reg = OV5647_AWB, .val = 0x00};
+    regs[n++] = (ov5647_reginfo_t) {.reg = OV5647_REGS_END};
     memcpy(isp, f->isp_info, sizeof(*isp));
     s_isp_info[i] = isp;
     f->regs = regs;
+    f->regs_size = n;
     f->isp_info = isp;
 }
 
