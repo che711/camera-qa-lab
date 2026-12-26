@@ -101,10 +101,14 @@ String clockDetails() {
 extern const uint8_t PAGE_START[] asm("_binary_src_www_index_html_start");
 extern const uint8_t PAGE_END[] asm("_binary_src_www_index_html_end");
 
+static std::atomic<uint32_t> wifiDrops{0};  // сколько раз пропадала сеть с запуска
+
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[16] = "null", firmware[9], json[768];
+  char time[16], date[16], picture[16] = "null", temp[8] = "null", json[1280];
   clockText(time, sizeof time, date, sizeof date);
-  esp_ota_get_app_elf_sha256(firmware, sizeof firmware);  // у каждой сборки свой: видно, какая прошивка осталась
+  const float celsius = chipTemp();
+  if (!isnan(celsius)) snprintf(temp, sizeof temp, "%.1f", celsius);
+  const esp_partition_t* slot = esp_ota_get_running_partition();
   const NtpState ns = ntpState();
   const Screen screen = screenNow();
   const SdTest sd = sdTestState();
@@ -112,12 +116,19 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   snprintf(json, sizeof json,
            "{\"screen\":\"%s\",\"picture\":%s,\"brightness\":%d,"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
-           "\"ip\":\"%s\",\"rssi\":%d,\"heap\":%u,\"uptime_s\":%lu,\"firmware\":\"%s\","
+           "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
+           "\"firmware\":\"%s\",\"built\":\"%s\",\"uptime_s\":%lu,\"reset\":\"%s\","
+           "\"cpu\":[%d,%d],\"chip_temp_c\":%s,"
+           "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
+           "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
            "\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
            SCREEN_NAMES[int(screen)], picture, backlight(), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
-           WiFi.RSSI(), (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000), firmware, SD_TEST_NAMES[int(sd)],
-           sd == SdTest::Running ? "" : sdTestReport());
+           WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
+           (unsigned long)(millis() / 1000), resetReason(), cpuLoad(0), cpuLoad(1), temp, (unsigned)ESP.getFreeHeap(),
+           (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getHeapSize(), (unsigned)ESP.getFreePsram(),
+           (unsigned)ESP.getPsramSize(), (unsigned)appSize(), slot->label, (unsigned)slot->size,
+           (unsigned)ESP.getFlashChipSize(), SD_TEST_NAMES[int(sd)], sd == SdTest::Running ? "" : sdTestReport());
   httpd_resp_set_status(req, code);
   httpd_resp_set_type(req, "application/json");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -288,6 +299,7 @@ void netLoop() {
   static bool started = false, online = false;
   static uint32_t lostAt = 0;
   if (WiFi.status() != WL_CONNECTED) {
+    if (online) wifiDrops++;
     if (online || !lostAt) lostAt = millis() | 1;
     online = false;
     if (millis() - lostAt > 20000) {  // ядро Arduino переподключается само, но не после каждой ошибки

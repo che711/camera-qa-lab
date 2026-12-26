@@ -49,6 +49,16 @@ void otaBegin();                           // освободить диспле�
 void otaProgress(int percent);
 void otaEnd(const char* error = nullptr);  // nullptr — успешно
 
+// ---------------- плата: board.cpp ----------------
+
+extern const char FIRMWARE_VERSION[];  // «1.0.0»
+extern const char FIRMWARE_BUILT[];    // «26.12.2026 10:12», время компьютера, на котором собирали
+void boardBegin();
+int cpuLoad(int core);      // проценты за последнюю секунду
+float chipTemp();           // °C кристалла; NAN — датчик не ответил
+const char* resetReason();  // из-за чего плата запустилась
+uint32_t appSize();         // байт во flash
+
 // ---------------- сеть и часы: net.cpp ----------------
 
 void netBegin();

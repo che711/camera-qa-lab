@@ -620,7 +620,8 @@ static bool heldAtStart() {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("\n[TestCard] ESP32-S3 + ILI9488 + XPT2046 + SD");
+  Serial.printf("\n[TestCard] %s, %s, start: %s\n", FIRMWARE_VERSION, FIRMWARE_BUILT, resetReason());
+  boardBegin();
   prefs.begin("tcard", false);
   commands = xQueueCreate(8, sizeof(Command));
   shown = (ShownFrame*)ps_malloc(SHOWN_CAP * sizeof(ShownFrame));
