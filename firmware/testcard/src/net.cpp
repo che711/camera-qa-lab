@@ -1,0 +1,319 @@
+// Сеть: Wi-Fi, часы по NTP, прошивка по воздуху, веб-страница и HTTP API.
+// Без src/secrets.h собирается пустой: экран работает сам по себе.
+#include <sys/time.h>
+
+#include "app.h"
+#include "pins.h"
+#include "tag36h11.h"
+
+#if __has_include("secrets.h")
+#include "secrets.h"
+#endif
+
+int64_t clockUs() {
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  return tv.tv_sec * 1000000LL + tv.tv_usec;
+}
+
+#ifndef WIFI_SSID
+
+void netBegin() {}
+void netLoop() {}
+String netStatus() { return "Wi-Fi off (no secrets.h)"; }
+String netDetails() { return netStatus(); }
+String clockDetails() { return "not set"; }
+bool clockSynced() { return false; }
+
+#else
+
+#include <ArduinoOTA.h>
+#include <WiFi.h>
+#include <esp_http_server.h>
+#include <esp_ota_ops.h>
+#include <esp_sntp.h>
+#include <esp_wifi.h>
+#include <time.h>
+
+// ---------------- часы ----------------
+
+struct NtpState {
+  uint32_t syncs = 0;    // сколько раз сверились; 0 — времени верить нельзя
+  int64_t lastUs = 0;    // когда (esp_timer)
+  int32_t offsetUs = 0;  // насколько часы платы отставали перед последней сверкой (со второй)
+};
+static NtpState ntp;
+static portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;  // пишет задача lwIP, читают остальные
+
+static NtpState ntpState() {
+  portENTER_CRITICAL(&ntpMux);
+  NtpState s = ntp;
+  portEXIT_CRITICAL(&ntpMux);
+  return s;
+}
+
+bool clockSynced() { return ntpState().syncs > 0; }
+
+static long ntpAge(const NtpState& s) {
+  return s.syncs ? long((esp_timer_get_time() - s.lastUs) / 1000000) : -1;
+}
+
+static void onNtpSync(struct timeval* tv) {
+  // В плавном режиме часы к этому моменту ещё не подведены: разница и есть накопленная ошибка.
+  const int64_t diff = tv->tv_sec * 1000000LL + tv->tv_usec - clockUs();
+  portENTER_CRITICAL(&ntpMux);
+  ntp.offsetUs = ntp.syncs ? int32_t(constrain(diff, (int64_t)INT32_MIN, (int64_t)INT32_MAX)) : 0;
+  ntp.syncs++;
+  ntp.lastUs = esp_timer_get_time();
+  portEXIT_CRITICAL(&ntpMux);
+  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // дальше без скачков: точка и лог идут ровно
+}
+
+static void ntpStart() {
+  if (sntp_enabled()) sntp_stop();
+  sntp_set_time_sync_notification_cb(onNtpSync);
+  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);  // первая сверка ставит часы сразу
+  configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
+}
+
+static void clockText(char* time, size_t timeSize, char* date, size_t dateSize) {
+  time_t now = ::time(nullptr);
+  struct tm t;
+  localtime_r(&now, &t);
+  strftime(time, timeSize, "%H:%M:%S", &t);
+  strftime(date, dateSize, "%d.%m.%Y", &t);
+}
+
+String clockDetails() {
+  const NtpState s = ntpState();
+  if (!s.syncs) return "waiting for the time from the network";
+  char time[16], date[16], out[64];
+  clockText(time, sizeof time, date, sizeof date);
+  snprintf(out, sizeof out, "%s  %s, checked %ld s ago", time, date, ntpAge(s));
+  return out;
+}
+
+// ---------------- HTTP ----------------
+// Сервер из ESP-IDF, а не WebServer из Arduino: тот держит одного клиента за раз и ждёт молчащее
+// соединение 5 с, а браузер открывает такие заранее. Этот обслуживает несколько соединений и не
+// закрывает их после ответа, поэтому потерянный пакет не стоит нового подключения (1–3 с).
+
+extern const uint8_t PAGE_START[] asm("_binary_src_www_index_html_start");
+extern const uint8_t PAGE_END[] asm("_binary_src_www_index_html_end");
+
+static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
+  char time[16], date[16], picture[16] = "null", json[768];
+  clockText(time, sizeof time, date, sizeof date);
+  const NtpState ns = ntpState();
+  const Screen screen = screenNow();
+  const SdTest sd = sdTestState();
+  if (screen == Screen::Picture) snprintf(picture, sizeof picture, "\"%s\"", PICTURES[pictureNow()]);
+  snprintf(json, sizeof json,
+           "{\"screen\":\"%s\",\"picture\":%s,\"brightness\":%d,"
+           "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
+           "\"ip\":\"%s\",\"rssi\":%d,\"heap\":%u,\"uptime_s\":%lu,\"built\":\"" __DATE__ " " __TIME__ "\","
+           "\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
+           SCREEN_NAMES[int(screen)], picture, backlight(), time, date, (long long)clockUs(),
+           ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
+           WiFi.RSSI(), (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000), SD_TEST_NAMES[int(sd)],
+           sd == SdTest::Running ? "" : sdTestReport());
+  httpd_resp_set_status(req, code);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(req, json);
+}
+
+static esp_err_t sendError(httpd_req_t* req, const char* text) {
+  httpd_resp_set_status(req, HTTPD_400);
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  return httpd_resp_sendstr(req, text);
+}
+
+// Команда принята, но экран ещё занят: 202 и состояние, какое есть.
+static esp_err_t sendDone(httpd_req_t* req, bool done) { return sendStatus(req, done ? HTTPD_200 : "202 Accepted"); }
+
+static bool query(httpd_req_t* req, const char* key, char* value, size_t size) {
+  char q[128];
+  return httpd_req_get_url_query_str(req, q, sizeof q) == ESP_OK &&
+         httpd_query_key_value(q, key, value, size) == ESP_OK;
+}
+
+static bool queryNumber(httpd_req_t* req, const char* key, long& value) {
+  char v[16], *end;
+  if (!query(req, key, v, sizeof v)) return false;
+  const long n = strtol(v, &end, 10);
+  if (end == v || *end) return false;
+  value = n;
+  return true;
+}
+
+static esp_err_t onPage(httpd_req_t* req) {
+  httpd_resp_set_type(req, "text/html; charset=utf-8");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-cache");
+  return httpd_resp_send(req, (const char*)PAGE_START, PAGE_END - PAGE_START);
+}
+
+static esp_err_t onStatus(httpd_req_t* req) { return sendStatus(req); }
+
+static esp_err_t onScreen(httpd_req_t* req) {
+  char name[16];
+  if (query(req, "name", name, sizeof name)) {
+    for (int i = 0; i < int(sizeof SCREEN_NAMES / sizeof SCREEN_NAMES[0]); i++)
+      if (!strcmp(name, SCREEN_NAMES[i]) && Screen(i) != Screen::Picture)
+        return sendDone(req, showScreen(Screen(i)));
+    for (int i = 0; i < PICTURE_COUNT; i++)
+      if (!strcmp(name, PICTURES[i])) return sendDone(req, showScreen(Screen::Picture, i));
+  }
+  return sendError(req,
+                   "name: menu, measure, service, calibrate "
+                   "или картинка: red, green, blue, white, black, bars, gradients, grid\n");
+}
+
+static esp_err_t onBrightness(httpd_req_t* req) {
+  long percent;
+  if (!queryNumber(req, "percent", percent) || percent < 1 || percent > 100)
+    return sendError(req, "percent: целое число от 1 до 100\n");
+  setBacklight(percent);
+  return sendStatus(req);
+}
+
+static esp_err_t onSdTest(httpd_req_t* req) { return sendDone(req, startSdTest()); }
+
+static esp_err_t onRestart(httpd_req_t* req) {
+  const esp_err_t err = sendStatus(req);
+  requestRestart();
+  return err;
+}
+
+// Лог показа: from — с какого кадра (по умолчанию самый старый), limit — сколько (до 5000).
+// Следующий запрос — с from, равным номеру последнего полученного кадра плюс один.
+static esp_err_t onFrames(httpd_req_t* req) {
+  const uint32_t session = measureSession, next = shownNext.load(std::memory_order_acquire);
+  const uint32_t first = next > SHOWN_KEEP ? next - SHOWN_KEEP : 0;
+  long from = first, limit = 1000;
+  queryNumber(req, "from", from);
+  queryNumber(req, "limit", limit);
+  from = constrain(from, (long)first, (long)next);
+  const uint32_t end = from + min(constrain(limit, 0L, 5000L), long(next - from));
+  const NtpState ns = ntpState();
+
+  static char buf[4096];  // задача сервера одна
+  int len = snprintf(buf, sizeof buf,
+                     "{\"session\":\"%08lx\",\"running\":%s,\"period_ms\":%d,\"tag_family\":\"tag36h11\","
+                     "\"tag_count\":%d,\"first\":%lu,\"next\":%lu,"
+                     "\"ntp\":{\"syncs\":%lu,\"age_s\":%ld,\"offset_us\":%ld},"
+                     "\"columns\":[\"frame\",\"tag\",\"shown_us\",\"draw_us\",\"synced\"],\"frames\":[",
+                     (unsigned long)session, screenNow() == Screen::Measure ? "true" : "false", MEASURE_PERIOD_MS,
+                     TAG_COUNT, (unsigned long)first, (unsigned long)next, (unsigned long)ns.syncs, ntpAge(ns),
+                     (long)ns.offsetUs);
+  httpd_resp_set_type(req, "application/json");
+  for (uint32_t n = from; n < end && measureSession == session; n++) {
+    const ShownFrame& f = shown[n % SHOWN_CAP];
+    len += snprintf(buf + len, sizeof buf - len, "%s[%lu,%lu,%lld,%lu,%d]", n == from ? "" : ",", (unsigned long)n,
+                    (unsigned long)(n % TAG_COUNT), (long long)f.us, (unsigned long)f.drawUs, f.synced);
+    if (len > int(sizeof buf) - 100) {
+      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // клиент ушёл
+      len = 0;
+    }
+  }
+  len += snprintf(buf + len, sizeof buf - len, "]}");
+  if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;
+  return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+static void httpBegin() {
+  httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+  cfg.core_id = 0;  // экран Measure рисуется на ядре 1
+  cfg.stack_size = 8192;
+  cfg.max_open_sockets = 8;
+  cfg.lru_purge_enable = true;  // места нет — закрыть самое давнее соединение, а не отказать новому
+  cfg.recv_wait_timeout = 2;
+  cfg.send_wait_timeout = 3;
+  httpd_handle_t server = nullptr;
+  if (httpd_start(&server, &cfg) != ESP_OK) {
+    Serial.println("HTTP: start failed");
+    return;
+  }
+  static const httpd_uri_t routes[] = {
+      {"/", HTTP_GET, onPage, nullptr},
+      {"/api/status", HTTP_GET, onStatus, nullptr},
+      {"/api/frames", HTTP_GET, onFrames, nullptr},
+      {"/api/screen", HTTP_POST, onScreen, nullptr},
+      {"/api/brightness", HTTP_POST, onBrightness, nullptr},
+      {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
+      {"/api/restart", HTTP_POST, onRestart, nullptr},
+  };
+  for (const auto& r : routes) httpd_register_uri_handler(server, &r);
+}
+
+// ---------------- Wi-Fi и прошивка по воздуху ----------------
+
+// Новая прошивка остаётся, только если вышла в сеть (см. netLoop). Иначе после перезагрузки
+// загрузчик вернёт прежнюю: плата в закрытом корпусе, до USB не добраться.
+extern "C" bool verifyRollbackLater() { return true; }
+
+void netBegin() {
+  WiFi.setHostname(OTA_HOSTNAME);
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);  // со сном ответы приходят с задержкой до сотен мс, и часы уходят на столько же
+  // Без 802.11n: с ним эта плата теряла 15–45 % пакетов (сигнал −43 дБм, у камеры рядом потерь нет), с 11g — ни
+  // одного. 54 Мбит/с здесь с запасом.
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  Serial.printf("Wi-Fi: connecting to \"%s\"\n", WIFI_SSID);
+  httpBegin();
+
+  ArduinoOTA.setHostname(OTA_HOSTNAME);
+  if (strlen(OTA_PASSWORD)) ArduinoOTA.setPassword(OTA_PASSWORD);
+  ArduinoOTA.setTimeout(5000);  // пауза в передаче до 20 с (четыре ожидания): с 1 с потери Wi-Fi её обрывали
+  ArduinoOTA.onStart([]() {
+    Serial.println("OTA: start");
+    otaBegin();
+  });
+  ArduinoOTA.onProgress([](unsigned done, unsigned total) { otaProgress(total ? done * 100ULL / total : 0); });
+  ArduinoOTA.onEnd([]() {
+    Serial.println("OTA: done, rebooting");
+    otaEnd();
+  });
+  ArduinoOTA.onError([](ota_error_t err) {
+    static const char* names[] = {"auth failed", "begin failed", "connect failed", "receive failed", "end failed"};
+    const char* why = err <= OTA_END_ERROR ? names[err] : "unknown";
+    Serial.printf("OTA: error %u (%s)\n", err, why);
+    otaEnd(why);
+  });
+}
+
+void netLoop() {
+  static bool started = false, online = false;
+  static uint32_t lostAt = 0;
+  if (WiFi.status() != WL_CONNECTED) {
+    if (online || !lostAt) lostAt = millis() | 1;
+    online = false;
+    if (millis() - lostAt > 20000) {  // ядро Arduino переподключается само, но не после каждой ошибки
+      Serial.println("Wi-Fi: retry");
+      WiFi.reconnect();
+      lostAt = millis() | 1;
+    }
+    return;
+  }
+  if (!online) {
+    online = true;
+    Serial.printf("Wi-Fi: %s, http://%s.local/\n", WiFi.localIP().toString().c_str(), OTA_HOSTNAME);
+    if (!clockSynced()) ntpStart();
+  }
+  if (!started) {
+    started = true;
+    ArduinoOTA.begin();
+    esp_ota_mark_app_valid_cancel_rollback();
+  }
+  ArduinoOTA.handle();
+}
+
+String netStatus() { return WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString() : "Wi-Fi: connecting..."; }
+
+String netDetails() {
+  if (WiFi.status() != WL_CONNECTED) return String("connecting to ") + WIFI_SSID;
+  return String(WIFI_SSID) + ", " + WiFi.localIP().toString() + ", " + WiFi.RSSI() + " dBm";
+}
+
+#endif

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TestCard</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #111418; --panel: #1a1e24; --line: #2a3038; --text: #e6e9ee; --muted: #8a93a0;
+    --accent: #4da3ff; --ok: #3fbf74; --bad: #e5534b;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  #link { color: var(--muted); }
+  #clock { margin-left: auto; font-variant-numeric: tabular-nums; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); }
+  .dot.on { background: var(--ok); }
+  main { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  h2 { font-size: 13px; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+
+  button { background: transparent; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+           padding: 10px 14px; min-height: 44px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+  button.wait { opacity: .55; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row > button { flex: 1; }
+  .main { padding: 16px; font-weight: 600; }
+
+  .pictures { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .pictures button { padding: 6px 6px 8px; font-size: 13px; }
+  .pictures i { display: block; aspect-ratio: 3 / 2; border-radius: 4px; margin-bottom: 6px; border: 1px solid var(--line); }
+
+  .level { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .level input { flex: 1; min-width: 0; height: 44px; accent-color: var(--accent); }
+  .level output { width: 4ch; text-align: right; font-size: 20px; font-variant-numeric: tabular-nums; }
+
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin: 0 0 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .bad { color: var(--bad); }
+  @media (max-width: 480px) {
+    .pictures { gap: 6px; }
+    .pictures button { padding: 4px 2px 6px; font-size: 12px; }
+    #presets { gap: 6px; }
+    #presets button { padding: 10px 0; }
+  }
+</style>
+</head>
+<body>
+<header><span class="dot" id="dot"></span><h1>TestCard</h1><span id="link">подключаюсь…</span><span id="clock"></span></header>
+<main>
+  <section>
+    <h2>На экране</h2>
+    <div class="row">
+      <button class="main" data-screen="measure">Измерение</button>
+      <button class="main" data-screen="menu">Меню</button>
+    </div>
+    <div class="pictures" id="pictures"></div>
+  </section>
+
+  <section>
+    <h2>Яркость</h2>
+    <div class="level">
+      <input type="range" id="level" min="1" max="100" value="80" aria-label="Яркость, проценты">
+      <output id="levelText">—</output>
+    </div>
+    <div class="row" id="presets"></div>
+  </section>
+
+  <section>
+    <h2>Плата</h2>
+    <dl>
+      <dt>Wi-Fi</dt><dd id="wifi">—</dd>
+      <dt>Время из сети</dt><dd id="ntp">—</dd>
+      <dt>Работает</dt><dd id="uptime">—</dd>
+      <dt>Свободная память</dt><dd id="heap">—</dd>
+      <dt>Прошивка собрана</dt><dd id="built">—</dd>
+      <dt>Карта SD</dt><dd id="sd">—</dd>
+    </dl>
+    <div class="row">
+      <button id="sdTest">Проверить SD</button>
+      <button data-screen="calibrate" data-confirm="Нужно будет коснуться четырёх углов на самом экране. Начать калибровку?">Калибровка</button>
+      <button id="restart">Перезагрузить</button>
+    </div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const PICTURES = [
+  ['red', 'Красный', '#f00'], ['green', 'Зелёный', '#0f0'], ['blue', 'Синий', '#00f'], ['white', 'Белый', '#fff'],
+  ['black', 'Чёрный', '#000'],
+  ['bars', 'Полосы', 'linear-gradient(90deg,#fff 12.5%,#ff0 0 25%,#0ff 0 37.5%,#0f0 0 50%,#f0f 0 62.5%,#f00 0 75%,#00f 0 87.5%,#000 0)'],
+  ['gradients', 'Градиенты', ['#f00', '#0f0', '#00f', '#fff'].map((c, i) =>
+    `linear-gradient(90deg,#000,${c}) 0 ${i * 100 / 3}%/100% 25% no-repeat`).join()],
+  ['grid', 'Сетка', 'repeating-linear-gradient(0deg,#888 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#888 0 1px,#000 1px 10px)'],
+];
+for (const [name, label, background] of PICTURES) {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.dataset.screen = name;
+  i.style.background = background;
+  b.append(i, label);
+  $('pictures').append(b);
+}
+for (const p of [10, 25, 50, 75, 100]) {
+  const b = document.createElement('button');
+  b.dataset.level = p;
+  b.textContent = p + '%';
+  $('presets').append(b);
+}
+
+// Плата держит соединение открытым. Ответ на любую команду — новое состояние, отдельно его не спрашиваем.
+async function request(path, method = 'GET') {
+  const r = await fetch('/api/' + path, {method, signal: AbortSignal.timeout(5000)});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// Команды одного вида не копятся: пока идёт запрос, запоминается только последняя.
+const waiting = new Map(), active = new Set();
+let commands = 0, dragging = false;
+async function send(kind, path) {
+  waiting.set(kind, path);
+  commands++;
+  if (active.has(kind)) return;
+  active.add(kind);
+  while (waiting.has(kind)) {
+    const next = waiting.get(kind);
+    waiting.delete(kind);
+    const attempts = kind === 'restart' ? 1 : 3;  // повтор перезагрузил бы плату дважды
+    for (let attempt = 1; attempt <= attempts && !waiting.has(kind); attempt++) {
+      try { const s = await request(next, 'POST'); if (!waiting.has(kind)) show(s); break; }
+      catch (e) { if (attempt === attempts) offline(); }
+    }
+  }
+  active.delete(kind);
+  document.querySelectorAll('.wait').forEach(b => b.classList.remove('wait'));
+}
+
+function show(s) {
+  $('dot').className = 'dot on';
+  $('link').textContent = '';
+  $('clock').textContent = s.synced ? s.time : '';
+  const now = s.picture || s.screen;
+  document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === now));
+  if (!dragging && !active.has('brightness')) level(s.brightness);
+  $('wifi').textContent = `${s.ip}, ${s.rssi} дБм`;
+  $('ntp').textContent = s.synced ? `${s.date}, сверено ${ago(s.ntp_age_s)} назад` : 'ещё не получено';
+  $('uptime').textContent = ago(s.uptime_s);
+  $('heap').textContent = Math.round(s.heap / 1024) + ' КБ';
+  $('built').textContent = s.built;
+  const sd = s.sd_test;
+  $('sd').textContent = {none: 'не проверялась', running: 'проверяю…'}[sd.state] || SD_TEXT.reduce((t, [en, ru]) => t.replace(en, ru), sd.report);
+  $('sd').className = sd.state === 'failed' ? 'bad' : '';
+  $('sdTest').disabled = sd.state === 'running';
+}
+// На дисплее нет кириллицы, поэтому отчёт плата пишет по-английски.
+const SD_TEXT = [['no card, wrong wiring or not FAT32', 'нет карты, ошибка в проводах или не FAT32'], ['MB', 'МБ'],
+  ['write', 'запись'], ['read', 'чтение'], ['KB/s', 'КБ/с'], ['KB/s', 'КБ/с'], ['data OK', 'данные целы'],
+  ['WRITE FAILED', 'ОШИБКА ЗАПИСИ'], ['DATA CORRUPTED', 'ДАННЫЕ ИСПОРЧЕНЫ']];
+function offline() {
+  $('dot').className = 'dot';
+  $('link').textContent = 'нет ответа';
+}
+function ago(s) { return s < 60 ? s + ' с' : s < 3600 ? Math.floor(s / 60) + ' мин' : Math.floor(s / 3600) + ' ч ' + Math.floor(s % 3600 / 60) + ' мин'; }
+function level(p) {
+  $('level').value = p;
+  $('levelText').textContent = p + '%';
+  document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === +p));
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  if (b.dataset.screen) { b.classList.add('wait'); send('screen', 'screen?name=' + b.dataset.screen); }
+  if (b.dataset.level) { level(b.dataset.level); send('brightness', 'brightness?percent=' + b.dataset.level); }
+  if (b.id === 'sdTest') send('sd', 'sd_test');
+  if (b.id === 'restart' && confirm('Перезагрузить плату?')) send('restart', 'restart');
+});
+$('level').addEventListener('input', ev => { dragging = true; level(ev.target.value); send('brightness', 'brightness?percent=' + ev.target.value); });
+$('level').addEventListener('change', () => { dragging = false; });
+
+// Скрытая вкладка плату не опрашивает: во время замеров это лишний трафик.
+async function poll() {
+  if (!document.hidden) {
+    const before = commands;
+    try { const s = await request('status'); if (commands === before && !active.size) show(s); }
+    catch (e) { offline(); }
+  }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>

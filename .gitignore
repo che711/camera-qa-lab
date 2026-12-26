@@ -62,3 +62,4 @@ ml/runs/
 *.onnx
 *.tflite
 *.pdf
+camera-qa-lab-docs.md
