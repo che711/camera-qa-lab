@@ -102,8 +102,9 @@ extern const uint8_t PAGE_START[] asm("_binary_src_www_index_html_start");
 extern const uint8_t PAGE_END[] asm("_binary_src_www_index_html_end");
 
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[16] = "null", json[768];
+  char time[16], date[16], picture[16] = "null", firmware[9], json[768];
   clockText(time, sizeof time, date, sizeof date);
+  esp_ota_get_app_elf_sha256(firmware, sizeof firmware);  // у каждой сборки свой: видно, какая прошивка осталась
   const NtpState ns = ntpState();
   const Screen screen = screenNow();
   const SdTest sd = sdTestState();
@@ -111,11 +112,11 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   snprintf(json, sizeof json,
            "{\"screen\":\"%s\",\"picture\":%s,\"brightness\":%d,"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
-           "\"ip\":\"%s\",\"rssi\":%d,\"heap\":%u,\"uptime_s\":%lu,\"built\":\"" __DATE__ " " __TIME__ "\","
+           "\"ip\":\"%s\",\"rssi\":%d,\"heap\":%u,\"uptime_s\":%lu,\"firmware\":\"%s\","
            "\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
            SCREEN_NAMES[int(screen)], picture, backlight(), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
-           WiFi.RSSI(), (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000), SD_TEST_NAMES[int(sd)],
+           WiFi.RSSI(), (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000), firmware, SD_TEST_NAMES[int(sd)],
            sd == SdTest::Running ? "" : sdTestReport());
   httpd_resp_set_status(req, code);
   httpd_resp_set_type(req, "application/json");

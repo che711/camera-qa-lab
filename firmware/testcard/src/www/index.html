@@ -81,7 +81,6 @@
       <dt>Время из сети</dt><dd id="ntp">—</dd>
       <dt>Работает</dt><dd id="uptime">—</dd>
       <dt>Свободная память</dt><dd id="heap">—</dd>
-      <dt>Прошивка собрана</dt><dd id="built">—</dd>
       <dt>Карта SD</dt><dd id="sd">—</dd>
     </dl>
     <div class="row">
@@ -154,7 +153,6 @@ function show(s) {
   $('ntp').textContent = s.synced ? `${s.date}, сверено ${ago(s.ntp_age_s)} назад` : 'ещё не получено';
   $('uptime').textContent = ago(s.uptime_s);
   $('heap').textContent = Math.round(s.heap / 1024) + ' КБ';
-  $('built').textContent = s.built;
   const sd = s.sd_test;
   $('sd').textContent = {none: 'не проверялась', running: 'проверяю…'}[sd.state] || SD_TEXT.reduce((t, [en, ru]) => t.replace(en, ru), sd.report);
   $('sd').className = sd.state === 'failed' ? 'bad' : '';
