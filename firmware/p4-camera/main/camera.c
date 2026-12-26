@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -28,6 +29,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "linux/videodev2.h"
+#include "ov5647_types.h"
 
 #define CAM_I2C_FREQ      100000
 #define CAP_BUFFERS       3
@@ -63,6 +65,7 @@ static uint32_t s_cap_len[CAP_BUFFERS];
 static cam_mode_t s_modes[CAM_MAX_MODES];
 static int s_mode_count;
 static esp_cam_sensor_format_t s_sensor_fmts[CAM_MAX_MODES];
+static esp_cam_sensor_isp_info_t *s_isp_info[CAM_MAX_MODES];  /* свои копии: порядок цветов зависит от переворота */
 
 static cam_ctrl_info_t s_ctrls[CAM_CTRL_COUNT] = {
     [CAM_CTRL_BRIGHTNESS] = {.key = "brightness"},
@@ -99,7 +102,88 @@ static int set_user_ctrl(int fd, uint32_t id, int32_t value)
     return ioctl(fd, VIDIOC_S_EXT_CTRLS, &cs);
 }
 
-static void enum_modes(void)
+/* ---------- окно матрицы и порядок цветов OV5647 ---------- */
+
+#define OV5647_PID          0x5647
+#define OV5647_REGS_END     0xffff
+#define OV5647_WINDOW_FIRST 0x3800   /* X/Y start, X/Y end, размер кадра, X/Y offset: по два байта */
+#define OV5647_WINDOW_LAST  0x3813
+
+/* В таблицах драйвера окна 800x800 и 800x640 шире кадра, и весь запас с одной стороны. При зеркальном
+ * чтении кадр вырезается с другого конца строки, и картинка уезжает вбок на 1/3 кадра. Здесь запас
+ * одинаковый со всех сторон: 8 столбцов и 4 строки после биннинга 2x2. Начала окон кратны 4, чтобы
+ * не сбить порядок цветов. Середина матрицы: x 1311.5, y 977.5. */
+typedef struct {
+    uint16_t w, h;
+    uint16_t x0, y0, x1, y1;
+    uint16_t x_off, y_off;
+} window_t;
+
+static const window_t s_windows[] = {
+    {.w = 800, .h = 800, .x0 = 496, .y0 = 172, .x1 = 2127, .y1 = 1787, .x_off = 8, .y_off = 4},
+    {.w = 800, .h = 640, .x0 = 496, .y0 = 332, .x1 = 2127, .y1 = 1627, .x_off = 8, .y_off = 4},
+};
+
+static void center_window(ov5647_reginfo_t *regs, int count, uint16_t w, uint16_t h)
+{
+    for (size_t k = 0; k < sizeof(s_windows) / sizeof(s_windows[0]); k++) {
+        const window_t *n = &s_windows[k];
+        if (n->w != w || n->h != h) {
+            continue;
+        }
+        const uint16_t want[] = {n->x0, n->y0, n->x1, n->y1, n->w, n->h};
+        for (int i = 0; i < count; i++) {
+            uint16_t reg = regs[i].reg;
+            uint16_t v;
+            if (reg >= OV5647_WINDOW_FIRST && reg < OV5647_WINDOW_FIRST + 2 * 6) {
+                v = want[(reg - OV5647_WINDOW_FIRST) / 2];
+            } else if (reg >= 0x3810 && reg <= OV5647_WINDOW_LAST) {
+                v = reg < 0x3812 ? n->x_off : n->y_off;
+            } else {
+                continue;
+            }
+            regs[i].val = (reg & 1) ? (v & 0xff) : (v >> 8);
+        }
+        ESP_LOGI(TAG, "%ux%u: window %u..%u x %u..%u", w, h, n->x0, n->x1, n->y0, n->y1);
+    }
+}
+
+/* Заменяет таблицу режима своей копией. Копия нужна всем режимам: по указателю на свою таблицу
+ * esp_video находит формат драйвера и берёт порядок цветов оттуда, а не из s_isp_info. */
+static void own_format(int i)
+{
+    esp_cam_sensor_format_t *f = &s_sensor_fmts[i];
+    if (!f->isp_info || !f->regs || f->regs_size <= 0) {
+        return;
+    }
+    ov5647_reginfo_t *regs = malloc((f->regs_size + 1) * sizeof(*regs));
+    esp_cam_sensor_isp_info_t *isp = malloc(sizeof(*isp));
+    if (!regs || !isp) {
+        free(regs);
+        free(isp);
+        ESP_LOGW(TAG, "%s: no memory, driver window kept", s_modes[i].name);
+        return;
+    }
+    memcpy(regs, f->regs, f->regs_size * sizeof(*regs));
+    regs[f->regs_size] = (ov5647_reginfo_t) {.reg = OV5647_REGS_END};
+    center_window(regs, f->regs_size, f->width, f->height);
+    memcpy(isp, f->isp_info, sizeof(*isp));
+    s_isp_info[i] = isp;
+    f->regs = regs;
+    f->isp_info = isp;
+}
+
+/* Драйвер всегда сообщает GBRG. Это верно, пока обе галочки выключены. Отражение меняет местами
+ * столбцы, переворот — строки, и цвета начинаются с другой точки. */
+static esp_cam_sensor_bayer_pattern_t bayer_order(bool vflip, bool hmirror)
+{
+    if (vflip) {
+        return hmirror ? ESP_CAM_SENSOR_BAYER_GRBG : ESP_CAM_SENSOR_BAYER_RGGB;
+    }
+    return hmirror ? ESP_CAM_SENSOR_BAYER_BGGR : ESP_CAM_SENSOR_BAYER_GBRG;
+}
+
+static void enum_modes(uint16_t sensor_pid)
 {
     s_mode_count = 0;
     for (uint32_t i = 0; s_mode_count < CAM_MAX_MODES; i++) {
@@ -113,6 +197,9 @@ static void enum_modes(void)
         m->fps = e.format.fps;
         snprintf(m->name, sizeof(m->name), "%ux%u @%u", m->width, m->height, m->fps);
         s_sensor_fmts[s_mode_count] = e.format;
+        if (sensor_pid == OV5647_PID) {
+            own_format(s_mode_count);
+        }
         ESP_LOGI(TAG, "mode %d: %s (%s)", s_mode_count, m->name, e.format.name ? e.format.name : "");
         s_mode_count++;
     }
@@ -170,10 +257,13 @@ static esp_err_t stream_stop(void)
 }
 
 /* Ставит режим сенсора, формат RGB565 и запускает поток. */
-static esp_err_t stream_start(int mode)
+static esp_err_t stream_start(int mode, bool vflip, bool hmirror)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 
+    if (s_isp_info[mode]) {
+        s_isp_info[mode]->isp_v1_info.bayer_type = bayer_order(vflip, hmirror);
+    }
     if (ioctl(s_fd, VIDIOC_S_SENSOR_FMT, &s_sensor_fmts[mode]) != 0) {
         ESP_LOGE(TAG, "S_SENSOR_FMT %s failed, errno %d", s_modes[mode].name, errno);
         return ESP_FAIL;
@@ -214,6 +304,17 @@ static esp_err_t stream_start(int mode)
     return ESP_OK;
 }
 
+/* Переворот делает сам сенсор. Таблица режима его сбрасывает, поэтому ставим после каждого старта потока. */
+static void set_flips(bool vflip, bool hmirror)
+{
+    if (set_user_ctrl(s_fd, V4L2_CID_VFLIP, vflip) != 0) {
+        ESP_LOGW(TAG, "vflip not applied");
+    }
+    if (set_user_ctrl(s_fd, V4L2_CID_HFLIP, hmirror != SENSOR_HFLIP_INVERTED) != 0) {
+        ESP_LOGW(TAG, "hmirror not applied");
+    }
+}
+
 /* Применяет настройки. Вызывается только из задачи захвата. */
 static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
 {
@@ -228,30 +329,24 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
         return ESP_ERR_INVALID_ARG;
     }
 
-    bool mode_changed = force_restart || s.width != s_cur.width || s.height != s_cur.height || s.fps != s_cur.fps;
-    if (mode_changed) {
+    /* Переворот и отражение тоже требуют перезапуска: порядок цветов ISP берёт только на старте потока. */
+    bool restart = force_restart || s.width != s_cur.width || s.height != s_cur.height || s.fps != s_cur.fps ||
+                   s.vflip != s_cur.vflip || s.hmirror != s_cur.hmirror;
+    if (restart) {
         stream_stop();
-        if (stream_start(mode) != ESP_OK) {
+        if (stream_start(mode, s.vflip, s.hmirror) != ESP_OK) {
             /* вернуть прежний режим, чтобы камера не осталась без потока */
             int old = find_mode(s_cur.width, s_cur.height, s_cur.fps);
             stream_stop();
-            if (old >= 0) {
-                stream_start(old);
+            if (old >= 0 && stream_start(old, s_cur.vflip, s_cur.hmirror) == ESP_OK) {
+                set_flips(s_cur.vflip, s_cur.hmirror);
             }
             return ESP_FAIL;
         }
     }
 
-    /* Переворот делает сам сенсор. После перезапуска потока ставим заново. */
-    if (mode_changed || s.vflip != s_cur.vflip) {
-        if (set_user_ctrl(s_fd, V4L2_CID_VFLIP, s.vflip) != 0) {
-            ESP_LOGW(TAG, "vflip not applied");
-        }
-    }
-    if (mode_changed || s.hmirror != s_cur.hmirror) {
-        if (set_user_ctrl(s_fd, V4L2_CID_HFLIP, s.hmirror != SENSOR_HFLIP_INVERTED) != 0) {
-            ESP_LOGW(TAG, "hmirror not applied");
-        }
+    if (restart) {
+        set_flips(s.vflip, s.hmirror);
     }
 
     for (int i = 0; i < CAM_CTRL_COUNT; i++) {
@@ -261,7 +356,7 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
             *v = CAM_CTRL_UNSET;
             continue;
         }
-        if (*v == old && !mode_changed) {
+        if (*v == old && !restart) {
             continue;
         }
         if (*v == CAM_CTRL_UNSET) {
@@ -283,8 +378,8 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
     s_stats.width = s.width;
     s_stats.height = s.height;
     s_stats.fps = s.fps;
-    if (mode_changed) {
-        s_latest = -1;  /* старые кадры другого размера больше не отдаём */
+    if (restart) {
+        s_latest = -1;  /* старые кадры, другого размера или до переворота, больше не отдаём */
         s_skip_frames = SKIP_AFTER_MODE_CHANGE;
     }
     xSemaphoreGive(s_lock);
@@ -416,7 +511,7 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
     if (s_fd < 0) {
         return ESP_FAIL;
     }
-    enum_modes();
+    enum_modes(sensor_pid);
     if (s_mode_count == 0) {
         return ESP_FAIL;
     }

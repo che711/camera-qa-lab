@@ -19,6 +19,7 @@
 #include "freertos/task.h"
 #include "net.h"
 #include "nvs_flash.h"
+#include "ota.h"
 #include "sdcard.h"
 #include "settings.h"
 #include "web.h"
@@ -113,6 +114,7 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(10000));
         net_status_t ns;
         net_get_status(&ns);
+        ota_check_trial(ns.eth_ip[0] || ns.wifi_ip[0]);
         if (cam_ok) {
             cam_stats_t st;
             camera_get_stats(&st);

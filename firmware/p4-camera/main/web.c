@@ -9,6 +9,7 @@
  *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS
  *   POST /api/defaults  настройки по умолчанию
  *   POST /api/restart   перезагрузка
+ *   POST /api/ota       обновление прошивки: тело — p4-camera.bin, заголовок X-OTA-Password
  *
  * Проверка периферии в корпусе:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} или свип {"freq":200,"freq_to":8000,"ms":4000}
@@ -50,6 +51,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "net.h"
+#include "ota.h"
 #include "recorder.h"
 #include "sdcard.h"
 #include "settings.h"
@@ -327,6 +329,9 @@ static esp_err_t status_handler(httpd_req_t *req)
     char built[40];
     snprintf(built, sizeof(built), "%s %s", app->date, app->time);
     cJSON_AddStringToObject(fw, "built", built);
+    cJSON_AddStringToObject(fw, "slot", ota_slot());
+    cJSON_AddBoolToObject(fw, "trial", ota_on_trial());
+    cJSON_AddBoolToObject(fw, "ota", ota_enabled());
     char rev[8];
     snprintf(rev, sizeof(rev), "v%d.%d", chip.revision / 100, chip.revision % 100);
     cJSON_AddStringToObject(root, "chip_rev", rev);
@@ -484,16 +489,22 @@ static void restart_cb(void *arg)
     esp_restart();
 }
 
-static esp_err_t restart_handler(httpd_req_t *req)
+/* Через полсекунды: ответ успевает уйти. */
+static void restart_soon(void)
 {
-    httpd_resp_set_type(req, "application/json");
-    httpd_resp_sendstr(req, "{\"restarting\":true}");
     static esp_timer_handle_t t;
     esp_timer_create_args_t a = {.callback = restart_cb, .name = "restart"};
     if (!t) {
         esp_timer_create(&a, &t);
     }
     esp_timer_start_once(t, 500 * 1000);
+}
+
+static esp_err_t restart_handler(httpd_req_t *req)
+{
+    httpd_resp_set_type(req, "application/json");
+    httpd_resp_sendstr(req, "{\"restarting\":true}");
+    restart_soon();
     return ESP_OK;
 }
 
@@ -925,6 +936,62 @@ static esp_err_t play_handler(httpd_req_t *req)
     return run_slow(req, play_job);
 }
 
+/* ---------- обновление прошивки ---------- */
+
+/* Сначала дочитываем файл до конца: иначе соединение оборвётся, и причина отказа до клиента не дойдёт. */
+static esp_err_t ota_refuse(httpd_req_t *req, const char *status, const char *msg)
+{
+    char skip[512];
+    while (httpd_req_recv(req, skip, sizeof(skip)) > 0) {
+    }
+    char buf[192];
+    snprintf(buf, sizeof(buf), "{\"error\":\"%s\"}", msg);
+    httpd_resp_set_status(req, status);
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, buf);
+}
+
+static esp_err_t ota_job(httpd_req_t *req, cJSON *body)
+{
+    static atomic_bool busy;
+    if (!ota_enabled()) {
+        return ota_refuse(req, "403 Forbidden", "обновление по сети выключено: нет OTA_PASSWORD в secrets.h");
+    }
+    if (atomic_exchange(&busy, true)) {
+        return ota_refuse(req, "409 Conflict", "обновление уже идёт");
+    }
+    char password[65] = "", version[33] = "";
+    const char *msg = NULL, *status = NULL;
+    httpd_req_get_hdr_value_str(req, "X-OTA-Password", password, sizeof(password));
+    if (!ota_password_ok(password)) {
+        vTaskDelay(pdMS_TO_TICKS(1000));  /* не больше одной попытки в секунду: busy ещё занят */
+        status = "403 Forbidden";
+        msg = "неверный пароль";
+    } else if (recorder_active()) {
+        status = "409 Conflict";
+        msg = "идёт запись на карту, сначала остановите её";
+    } else {
+        esp_err_t err = ota_receive(req, version, sizeof(version), &msg);
+        status = err == ESP_OK ? NULL : err == ESP_ERR_INVALID_ARG ? "400 Bad Request" : "500 Internal Server Error";
+    }
+    if (status) {
+        esp_err_t err = ota_refuse(req, status, msg);
+        atomic_store(&busy, false);
+        return err;
+    }
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddStringToObject(root, "version", version);
+    cJSON_AddBoolToObject(root, "restarting", true);
+    esp_err_t err = send_json(req, root);
+    restart_soon();
+    return err;
+}
+
+static esp_err_t ota_handler(httpd_req_t *req)
+{
+    return run_slow(req, ota_job);
+}
+
 esp_err_t web_start(void)
 {
     temp_start();
@@ -952,6 +1019,7 @@ esp_err_t web_start(void)
         {.uri = "/api/settings", .method = HTTP_POST, .handler = settings_post_handler},
         {.uri = "/api/defaults", .method = HTTP_POST, .handler = defaults_handler},
         {.uri = "/api/restart", .method = HTTP_POST, .handler = restart_handler},
+        {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/sd", .method = HTTP_POST, .handler = sd_handler},
