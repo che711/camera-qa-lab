@@ -7,7 +7,7 @@ name = "camera-qa-lab"
 version = "0.1.0.dev0"
 description = "Стенд тестирования IP-камеры на ESP32-P4 при плохой сети"
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
 requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6",

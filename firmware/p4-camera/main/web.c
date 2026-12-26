@@ -6,7 +6,8 @@
  *   GET  /capture       один кадр JPEG; ?dl=1 — скачать файлом
  *   GET  /api/status    состояние: поток, сеть, память, загрузка ядер, температура чипа
  *   GET  /api/settings  настройки и что можно менять (режимы, диапазоны)
- *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS
+ *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS;
+ *                       {"fixed_color":false} — выключить режим замеров (постоянные выдержка и цвета, см. camera.c)
  *   POST /api/defaults  настройки по умолчанию
  *   POST /api/restart   перезагрузка
  *   POST /api/ota       обновление прошивки: тело — p4-camera.bin, заголовок X-OTA-Password
@@ -131,6 +132,7 @@ static cJSON *settings_json(void)
     cJSON_AddNumberToObject(root, "quality", s.quality);
     cJSON_AddBoolToObject(root, "vflip", s.vflip);
     cJSON_AddBoolToObject(root, "hmirror", s.hmirror);
+    cJSON_AddBoolToObject(root, "fixed_color", s.fixed_color);
 
     cJSON *ctrls = cJSON_AddObjectToObject(root, "controls");
     for (int i = 0; i < CAM_CTRL_COUNT; i++) {
@@ -446,6 +448,9 @@ static esp_err_t settings_post_handler(httpd_req_t *req)
     }
     if (cJSON_IsBool(it = cJSON_GetObjectItem(j, "hmirror"))) {
         s.hmirror = cJSON_IsTrue(it);
+    }
+    if (cJSON_IsBool(it = cJSON_GetObjectItem(j, "fixed_color"))) {
+        s.fixed_color = cJSON_IsTrue(it);
     }
     cJSON *ctrls = cJSON_GetObjectItem(j, "controls");
     for (int i = 0; i < CAM_CTRL_COUNT; i++) {

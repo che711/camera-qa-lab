@@ -1,5 +1,6 @@
 #include "settings.h"
 
+#include <stddef.h>
 #include <string.h>
 
 #include "esp_log.h"
@@ -7,7 +8,7 @@
 
 #define NVS_NS       "p4cam"
 #define NVS_KEY      "cam"
-#define SETTINGS_VER 2
+#define SETTINGS_VER 3
 
 static const char *TAG = "settings";
 
@@ -15,6 +16,9 @@ typedef struct {
     uint32_t version;
     cam_settings_t s;
 } stored_t;
+
+/* Версия 2 (прошивки до 1.1.0) отличается только тем, что в конце нет fixed_color. */
+#define V2_BYTES offsetof(stored_t, s.fixed_color)
 
 void settings_defaults(cam_settings_t *s)
 {
@@ -29,6 +33,7 @@ void settings_defaults(cam_settings_t *s)
         .contrast = CAM_CTRL_UNSET,
         .saturation = CAM_CTRL_UNSET,
         .hue = CAM_CTRL_UNSET,
+        .fixed_color = true,   /* стенд стоит в закрытом корпусе, в темноте */
     };
 }
 
@@ -41,10 +46,11 @@ esp_err_t settings_load(cam_settings_t *s)
         return err;
     }
     stored_t st;
+    settings_defaults(&st.s);   /* в записи версии 2 нет fixed_color: останется значение по умолчанию */
     size_t len = sizeof(st);
     err = nvs_get_blob(h, NVS_KEY, &st, &len);
     nvs_close(h);
-    if (err == ESP_OK && len == sizeof(st) && st.version == SETTINGS_VER) {
+    if (err == ESP_OK && ((len == sizeof(st) && st.version == SETTINGS_VER) || (len == V2_BYTES && st.version == 2))) {
         *s = st.s;
         ESP_LOGI(TAG, "loaded: %ux%u@%u q%u", s->width, s->height, s->fps, s->quality);
         return ESP_OK;

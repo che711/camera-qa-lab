@@ -11,7 +11,7 @@ MEDIAMTX_SHA256  := 654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c3
 MEDIAMTX         := .tools/mediamtx-$(MEDIAMTX_VERSION)/mediamtx
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil coco firmware clean
 
 help:  ## показать цели
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -53,6 +53,9 @@ demo: install  ## видео до браузера без железа, окол
 hil: install  ## тест прошивки на камере: нужны камера и TestCard, около 3 минут
 	sudo -v
 	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml stand/video/test_loss_only.py
+
+coco: install  ## загрузить картинки COCO на TestCard, для вкладки COCO
+	$(BIN)/python -m stand.detection.coco
 
 firmware:  ## собрать прошивку testcard (нужен PlatformIO)
 	pio run -d firmware/testcard -e s3
