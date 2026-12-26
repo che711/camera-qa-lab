@@ -4,7 +4,7 @@
  *   GET  /              страница просмотра
  *   GET  /stream        MJPEG (multipart/x-mixed-replace), до STREAM_MAX_CLIENTS зрителей
  *   GET  /capture       один кадр JPEG; ?dl=1 — скачать файлом
- *   GET  /api/status    состояние: поток, сеть, память, температура чипа
+ *   GET  /api/status    состояние: поток, сеть, память, загрузка ядер, температура чипа
  *   GET  /api/settings  настройки и что можно менять (режимы, диапазоны)
  *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS
  *   POST /api/defaults  настройки по умолчанию
@@ -38,9 +38,9 @@
 #include <unistd.h>
 
 #include "audio.h"
+#include "board.h"
 #include "camera.h"
 #include "cJSON.h"
-#include "driver/temperature_sensor.h"
 #include "esp_app_desc.h"
 #include "esp_chip_info.h"
 #include "esp_heap_caps.h"
@@ -67,7 +67,6 @@ extern const char index_html_end[] asm("_binary_index_html_end");
 
 static atomic_int s_stream_clients;
 static atomic_int s_replays; /* сколько записей сейчас проигрывается через /play */
-static temperature_sensor_handle_t s_temp; /* NULL — датчик не запустился */
 
 /* ---------- помощники ---------- */
 
@@ -290,26 +289,6 @@ static cJSON *record_json(void)
 
 /* ---------- API ---------- */
 
-/* Датчик внутри ESP32-P4. Не обязателен: без него камера работает, chip_temp_c в /api/status — null. */
-static void temp_start(void)
-{
-    /* Диапазон с самой малой погрешностью; выйдя за 80 °C, драйвер переключит его сам. */
-    temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
-    temperature_sensor_handle_t t = NULL;
-    esp_err_t err = temperature_sensor_install(&cfg, &t);
-    if (err == ESP_OK) {
-        err = temperature_sensor_enable(t);
-        if (err != ESP_OK) {
-            temperature_sensor_uninstall(t);
-        }
-    }
-    if (err != ESP_OK) {
-        ESP_LOGW(TAG, "датчик температуры чипа: %s", esp_err_to_name(err));
-        return;
-    }
-    s_temp = t;
-}
-
 static esp_err_t status_handler(httpd_req_t *req)
 {
     cam_stats_t st;
@@ -326,17 +305,21 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON *fw = cJSON_AddObjectToObject(root, "fw");
     cJSON_AddStringToObject(fw, "version", app->version);
     cJSON_AddStringToObject(fw, "idf", app->idf_ver);
-    char built[40];
-    snprintf(built, sizeof(built), "%s %s", app->date, app->time);
-    cJSON_AddStringToObject(fw, "built", built);
+    cJSON_AddStringToObject(fw, "built", board_built());
     cJSON_AddStringToObject(fw, "slot", ota_slot());
     cJSON_AddBoolToObject(fw, "trial", ota_on_trial());
     cJSON_AddBoolToObject(fw, "ota", ota_enabled());
     char rev[8];
     snprintf(rev, sizeof(rev), "v%d.%d", chip.revision / 100, chip.revision % 100);
     cJSON_AddStringToObject(root, "chip_rev", rev);
+    cJSON_AddStringToObject(root, "reset", board_reset_reason());
+    cJSON *cpu = cJSON_AddArrayToObject(root, "cpu");
+    for (int core = 0; core < BOARD_CORES; core++) {
+        int load = board_cpu_load(core);
+        cJSON_AddItemToArray(cpu, load < 0 ? cJSON_CreateNull() : cJSON_CreateNumber(load));
+    }
     float temp;
-    if (s_temp && temperature_sensor_get_celsius(s_temp, &temp) == ESP_OK) {
+    if (board_temp(&temp)) {
         cJSON_AddNumberToObject(root, "chip_temp_c", lroundf(temp * 10) / 10.0);
     } else {
         cJSON_AddNullToObject(root, "chip_temp_c");
@@ -372,6 +355,8 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON_AddBoolToObject(wifi, "connected", ns.wifi_connected);
     cJSON_AddStringToObject(wifi, "ssid", ns.wifi_ssid);
     cJSON_AddNumberToObject(wifi, "rssi", ns.wifi_rssi);
+    cJSON_AddNumberToObject(wifi, "channel", ns.wifi_channel);
+    cJSON_AddNumberToObject(wifi, "drops", ns.wifi_drops);
     cJSON_AddStringToObject(wifi, "ip", ns.wifi_ip);
 
     cJSON *per = cJSON_AddObjectToObject(root, "periph");
@@ -392,9 +377,12 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON_AddItemToObject(root, "record", record_json());
 
     cJSON *mem = cJSON_AddObjectToObject(root, "mem");
+    cJSON_AddNumberToObject(mem, "internal_total", heap_caps_get_total_size(MALLOC_CAP_INTERNAL));
     cJSON_AddNumberToObject(mem, "internal_free", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     cJSON_AddNumberToObject(mem, "internal_min_free", heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+    cJSON_AddNumberToObject(mem, "psram_total", heap_caps_get_total_size(MALLOC_CAP_SPIRAM));
     cJSON_AddNumberToObject(mem, "psram_free", heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
+    cJSON_AddNumberToObject(mem, "psram_min_free", heap_caps_get_minimum_free_size(MALLOC_CAP_SPIRAM));
     return send_json(req, root);
 }
 
@@ -994,8 +982,6 @@ static esp_err_t ota_handler(httpd_req_t *req)
 
 esp_err_t web_start(void)
 {
-    temp_start();
-
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = 24;
     cfg.uri_match_fn = httpd_uri_match_wildcard; /* для скачивания с карты: /sd/<имя> */

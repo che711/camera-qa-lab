@@ -15,6 +15,8 @@ typedef struct {
     bool wifi_connected;
     char wifi_ssid[33];
     int wifi_rssi;
+    int wifi_channel;
+    int wifi_drops;       /* сколько раз с запуска пропадала сеть Wi-Fi */
     char wifi_ip[16];
 } net_status_t;
 

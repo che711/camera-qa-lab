@@ -42,13 +42,15 @@ bool ota_password_ok(const char *password)
     return ota_enabled() && diff == 0;
 }
 
-/* Ровно len байт или ошибка. */
+/* Ровно len байт или ошибка. Повторяем при любом коде ошибки, не только HTTPD_SOCK_ERR_TIMEOUT: сервер
+ * сначала пишет об ошибке в лог, консоль USB без кабеля ставит errno = EIO, и таймаут приходит сюда
+ * как HTTPD_SOCK_ERR_FAIL. Если соединение оборвалось, recv отвечает сразу, и попытки кончаются мгновенно. */
 static esp_err_t recv_exact(httpd_req_t *req, uint8_t *buf, size_t len)
 {
     int retries = 0;
     for (size_t got = 0; got < len;) {
         int r = httpd_req_recv(req, (char *)buf + got, len - got);
-        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++retries < RECV_RETRIES) {
+        if (r < 0 && ++retries < RECV_RETRIES) {
             continue;
         }
         if (r <= 0) {
