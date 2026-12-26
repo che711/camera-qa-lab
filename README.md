@@ -100,9 +100,10 @@ make mediamtx                            # один раз: скачать ви�
 make demo
 ```
 
-Камера и TestCard включены, на TestCard открыт экран Measure — проверить, что камера читает метки:
+Камера и TestCard включены — открыть на TestCard экран Measure и проверить, что камера читает метки:
 
 ```bash
+curl -X POST "http://tcard.local/api/screen?name=measure"
 .venv/bin/python -m stand.video.analyze --seconds 10
 ```
 

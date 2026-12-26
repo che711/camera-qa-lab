@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TestCard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%232f7bf6' d='M0 0h2v8H0z'/%3E%3Cpath fill='%2300c46a' d='M2 0h2v8H2z'/%3E%3Cpath fill='%23ffd000' d='M4 0h2v8H4z'/%3E%3Cpath fill='%23f0442e' d='M6 0h2v8H6z'/%3E%3C/svg%3E">
+<script>
+  // До отрисовки, чтобы страница не мигнула другой темой. Без сохранённого выбора тема — как в системе.
+  document.documentElement.dataset.theme = localStorage.getItem('theme') || '';
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#eef1f6, #272d38); --panel: light-dark(#fff, #323947); --soft: light-dark(#f1f4f9, #3d4556);
+    --hover: light-dark(#e3e9f2, #4b5569); --line: light-dark(#dde3ec, #465063);
+    --text: light-dark(#18202e, #f1f4f8); --muted: light-dark(#58647a, #b9c3d3);
+    --accent: light-dark(#2563eb, #7ab6ff); --tint: light-dark(#e2ebff, #38527d);
+    --ok: light-dark(#17a35b, #4fd18b); --bad: light-dark(#c7362b, #ff8a80);
+    --shadow: 0 1px 2px light-dark(#1b27400f, #0003), 0 6px 20px light-dark(#1b27400f, #0002);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4;
+  }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); }
+
+  header { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 8px 16px;
+           max-width: 1100px; margin: 0 auto; padding: 22px 16px 6px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { position: relative; flex: none; width: 40px; height: 40px; border-radius: 11px; box-shadow: var(--shadow);
+          background: linear-gradient(90deg, #2f7bf6 25%, #00c46a 0 50%, #ffd000 0 75%, #f0442e 0); }
+  .dot { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%;
+         border: 3px solid var(--bg); background: var(--bad); }
+  .dot.on { background: var(--ok); }
+  h1 { font-size: 19px; line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.01em; }
+  #version { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .time { text-align: center; }
+  #clock { display: block; font-size: 52px; line-height: 1; font-weight: 650; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  #date { font-size: 13px; }
+  #date:not(.bad) { color: var(--muted); }
+  .stale { opacity: .35; }
+  #theme { justify-self: end; width: 44px; padding: 0; background: var(--panel); box-shadow: var(--shadow); }
+  #theme svg { display: block; margin: auto; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+               stroke-linecap: round; stroke-linejoin: round; }
+  #theme:not(.dark) .sun, #theme.dark .moon { display: none; }
+
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; align-items: start; }
+  .column { display: grid; gap: 16px; min-width: 0; }
+  section, details { background: var(--panel); border-radius: 18px; padding: 18px; min-width: 0; box-shadow: var(--shadow); }
+  h2 { font-size: 16px; margin: 0 0 14px; font-weight: 650; letter-spacing: -.01em; }
+  summary { display: flex; align-items: center; justify-content: space-between; margin: -18px; padding: 18px;
+            border-radius: 18px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary h2 { margin: 0; }
+  summary::after { content: ""; width: 8px; height: 8px; margin: -5px 5px 0; border: solid var(--muted); border-width: 0 2px 2px 0;
+                   transform: rotate(45deg); }
+  details[open] > summary { margin-bottom: -4px; }
+  details[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
+  summary:hover::after { border-color: var(--accent); }
+
+  button, select, input[type=number] { background: var(--soft); color: var(--text); border: 0; border-radius: 11px; font: inherit; }
+  button { padding: 10px 14px; min-height: 44px; font-weight: 550; cursor: pointer; transition: background-color .15s, box-shadow .15s; }
+  button:hover { background: var(--hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.on { background: var(--tint); box-shadow: inset 0 0 0 2px var(--accent); }
+  button.wait { opacity: .55; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row > button { flex: 1; }
+  .main { min-height: 56px; font-size: 16px; }
+
+  .pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+  .pictures button { padding: 5px 5px 8px; font-size: 13px; }
+  .pictures i { display: block; aspect-ratio: 3 / 2; border-radius: 7px; margin-bottom: 6px; box-shadow: inset 0 0 0 1px #8884; }
+
+  .level { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
+  .level input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
+  .level input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent) var(--level, 0%), var(--hover) 0); }
+  .level input::-moz-range-track { height: 12px; border-radius: 6px;
+    background: linear-gradient(90deg, var(--accent) var(--level, 0%), var(--hover) 0); }
+  .level input::-webkit-slider-thumb { appearance: none; width: 26px; height: 26px; margin-top: -7px; border-radius: 50%;
+    background: #fff; border: 0; box-shadow: 0 1px 5px #0006; }
+  .level input::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 5px #0006; }
+  .level output { min-width: 3.1em; text-align: right; font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+  dl { margin: 0; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .tiles div { background: var(--soft); border-radius: 12px; padding: 10px 12px; }
+  .tiles dt { font-size: 13px; color: var(--muted); }
+  .tiles b { display: block; font-size: 22px; line-height: 1.25; font-weight: 650; letter-spacing: -.01em; white-space: nowrap; }
+  .tiles i { display: block; height: 5px; margin: 5px 0 7px; border-radius: 3px;  /* полоска: сколько занято */
+             background: linear-gradient(90deg, var(--accent) var(--used, 0%), var(--hover) 0); }
+  .tiles .plain i { visibility: hidden; }
+  .tiles small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--muted); }
+  .facts { margin: 12px 0 16px; }
+  .facts div { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .facts div:last-child { border: 0; }
+  .facts dt { color: var(--muted); flex: none; }
+  .facts dd { text-align: right; overflow-wrap: anywhere; }
+  .bad { color: var(--bad); }
+
+  .hint { margin: 0 0 12px; color: var(--muted); }
+  .terminal { position: sticky; top: 8px; z-index: 1; padding: 12px 16px 14px; border-radius: 12px; background: #171c25; color: #f1f4f8;
+              box-shadow: 0 0 0 4px var(--panel); }
+  .terminal span { font-size: 12.5px; color: #9aa7bb; }
+  .terminal code { display: block; margin-top: 4px; font: 14px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+                   color: #9aa7bb; overflow-wrap: anywhere; user-select: all; }
+  .terminal em { font-style: normal; color: #f1f4f8; }
+  .terminal mark { background: none; color: #ffd84d; }
+  h3 { margin: 18px 0 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .commands { display: grid; gap: 8px; }
+  .command { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 12px; border-radius: 12px; cursor: pointer;
+             background: var(--soft); transition: box-shadow .15s; }
+  .command.now { box-shadow: inset 0 0 0 2px var(--accent); }
+  .command label { flex: 1 1 11em; font-weight: 600; cursor: inherit; }
+  .command small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .command select, .command input { min-height: 44px; padding: 8px 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .command input { width: 5em; }
+  .command button { flex: none; width: 8.6em; padding: 10px 0; background: var(--tint); }
+  .command button:hover { background: var(--hover); }
+
+  @media (min-width: 900px) {
+    main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #http { grid-column: 1 / -1; }
+    .commands { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    header { grid-template-columns: minmax(0, 1fr) auto; padding-top: 14px; }
+    .time { grid-row: 2; grid-column: 1 / -1; padding: 6px 0 2px; }
+    #clock { font-size: 64px; }
+    .pictures { gap: 6px; }
+    .pictures button { padding: 4px 4px 7px; font-size: 12px; }
+    #presets { gap: 6px; }
+    #presets button { padding: 10px 0; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .command select { flex: 1; min-width: 0; }
+    .command label { flex-basis: 8em; }
+    .command:has(select, input) label { flex-basis: 100%; }
+    .command button { margin-left: auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo"><span class="dot" id="dot"></span></div>
+    <div>
+      <h1>TestCard</h1>
+      <div id="version"></div>
+    </div>
+  </div>
+  <div class="time">
+    <span id="clock">--:--:--</span>
+    <span id="date">подключаюсь…</span>
+  </div>
+  <button id="theme">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg>
+  </button>
+</header>
+<main>
+  <div class="column">
+    <section>
+      <h2>На экране</h2>
+      <div class="row">
+        <button class="main" data-screen="measure">Измерение</button>
+        <button class="main" data-screen="menu">Меню</button>
+      </div>
+      <div class="pictures" id="pictures"></div>
+    </section>
+
+    <section>
+      <h2>Яркость</h2>
+      <div class="level">
+        <input type="range" id="level" min="1" max="100" value="80" aria-label="Яркость, проценты">
+        <output id="levelText">—</output>
+      </div>
+      <div class="row" id="presets"></div>
+    </section>
+  </div>
+
+  <details id="board" open>
+    <summary><h2>Плата</h2></summary>
+    <dl class="tiles">
+      <div><dt>Ядро 0</dt><dd><b id="cpu0">—</b><i></i><small>Wi-Fi и страница</small></dd></div>
+      <div><dt>Ядро 1</dt><dd><b id="cpu1">—</b><i></i><small>экран и тачскрин</small></dd></div>
+      <div class="plain"><dt>Температура</dt><dd><b id="temp">—</b><i></i><small>внутри чипа</small></dd></div>
+      <div><dt>RAM</dt><dd><b id="ram">—</b><i></i><small id="ramText"></small><small id="ramMin"></small></dd></div>
+      <div><dt>PSRAM</dt><dd><b id="psram">—</b><i></i><small id="psramText"></small></dd></div>
+      <div><dt>Flash</dt><dd><b id="flash">—</b><i></i><small id="flashText"></small></dd></div>
+    </dl>
+    <dl class="facts">
+      <div><dt>Wi-Fi</dt><dd id="wifi">—</dd></div>
+      <div><dt>Адрес</dt><dd id="ip">—</dd></div>
+      <div><dt>Время из сети</dt><dd id="ntp">—</dd></div>
+      <div><dt>Работает</dt><dd id="uptime">—</dd></div>
+      <div><dt>Последняя перезагрузка</dt><dd id="reset">—</dd></div>
+      <div><dt>Карта SD</dt><dd id="sd">—</dd></div>
+    </dl>
+    <div class="row">
+      <button id="sdTest">Проверить SD</button>
+      <button data-screen="calibrate" data-confirm="Нужно будет коснуться четырёх углов на самом экране. Начать калибровку?">Калибровка</button>
+      <button id="restart">Перезагрузить</button>
+    </div>
+  </details>
+
+  <details id="http">
+    <summary><h2>Команды для терминала</h2></summary>
+    <p class="hint">Скопируйте команду, вставьте её в терминал и нажмите Enter. Карточки только копируют: на плату отсюда ничего не уходит.</p>
+    <div class="terminal"><span id="codeTitle"></span><code id="code"></code></div>
+    <h3>Управлять платой</h3>
+    <div class="commands" id="control"></div>
+    <h3>Получить данные</h3>
+    <div class="commands" id="data"></div>
+  </details>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const PICTURES = [
+  ['red', 'Красный', '#f00'], ['green', 'Зелёный', '#0f0'], ['blue', 'Синий', '#00f'], ['white', 'Белый', '#fff'],
+  ['black', 'Чёрный', '#000'],
+  ['bars', 'Полосы', 'linear-gradient(90deg,#fff 12.5%,#ff0 0 25%,#0ff 0 37.5%,#0f0 0 50%,#f0f 0 62.5%,#f00 0 75%,#00f 0 87.5%,#000 0)'],
+  ['gradients', 'Градиенты', ['#f00', '#0f0', '#00f', '#fff'].map((c, i) =>
+    `linear-gradient(90deg,#000,${c}) 0 ${i * 100 / 3}%/100% 25% no-repeat`).join()],
+  ['grid', 'Сетка', 'repeating-linear-gradient(0deg,#888 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#888 0 1px,#000 1px 10px)'],
+];
+for (const [name, label, background] of PICTURES) {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.dataset.screen = name;
+  i.style.background = background;
+  b.append(i, label);
+  $('pictures').append(b);
+}
+for (const p of [10, 25, 50, 75, 100]) {
+  const b = document.createElement('button');
+  b.dataset.level = p;
+  b.textContent = p + '%';
+  $('presets').append(b);
+}
+
+// Тема: пока не нажали кнопку, как в системе.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function isDark() { return (document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light')) === 'dark'; }
+function showTheme() {
+  $('theme').classList.toggle('dark', isDark());
+  $('theme').title = $('theme').ariaLabel = isDark() ? 'Включить светлую тему' : 'Включить тёмную тему';
+}
+$('theme').addEventListener('click', () => {
+  document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
+  localStorage.setItem('theme', document.documentElement.dataset.theme);
+  showTheme();
+});
+systemDark.addEventListener('change', showTheme);
+showTheme();
+
+// Готовые строки для терминала. Поле в карточке меняет только строку: на плату ничего не уходит.
+const COMMANDS = [
+  ['control', 'Открыть экран', 'Экран или картинка', 'POST', 'screen?name=', {
+    'Экраны': [['measure', 'Измерение'], ['menu', 'Меню'], ['service', 'Service'], ['calibrate', 'Калибровка']],
+    'Картинки': PICTURES}],
+  ['control', 'Поменять яркость', 'От 1 до 100 %', 'POST', 'brightness?percent=', 50],
+  ['control', 'Проверить карту SD', 'Итог появится в состоянии платы', 'POST', 'sd_test'],
+  ['control', 'Перезагрузить', 'Плата вернётся через несколько секунд', 'POST', 'restart'],
+  ['data', 'Состояние платы', 'Экран, яркость, время, ресурсы', 'GET', 'status'],
+  ['data', 'Лог кадров', 'Когда показан каждый кадр измерения', 'GET', 'frames?from=0&limit=1000'],
+];
+COMMANDS.forEach(([group, title, about, method, path, values], n) => {
+  const card = document.createElement('div'), label = document.createElement('label'), small = document.createElement('small'),
+        button = document.createElement('button');
+  let field, value = () => '';
+  card.className = 'command';
+  small.textContent = about;
+  label.append(title, small);
+  card.append(label);
+  if (typeof values === 'object') {
+    field = document.createElement('select');
+    for (const [name, options] of Object.entries(values)) {
+      const g = document.createElement('optgroup');
+      g.label = name;
+      g.append(...options.map(([id, text]) => new Option(text, id)));
+      field.append(g);
+    }
+    value = () => field.value;
+  } else if (values) {
+    field = Object.assign(document.createElement('input'), {type: 'number', min: 1, max: 100, value: values});
+    value = () => Math.min(100, Math.max(1, Math.round(field.value) || 1));
+    field.addEventListener('change', () => { field.value = value(); });  // в поле — то же, что в строке
+  }
+  if (field) {
+    field.id = 'command' + n;
+    label.htmlFor = field.id;
+    card.append(field);
+  }
+  // Показать строку этой карточки: бледное одинаково во всех командах, ярким — отличия, жёлтым — выбранное значение.
+  const select = () => {
+    document.querySelectorAll('.command').forEach(c => c.classList.toggle('now', c === card));
+    const name = document.createElement('em'), chosen = document.createElement('mark');
+    name.textContent = path;
+    chosen.textContent = value();
+    $('codeTitle').textContent = title;
+    $('code').replaceChildren(`curl ${method === 'POST' ? '-X POST ' : ''}"${location.origin}/api/`, name, chosen, '"');
+  };
+  for (const event of ['click', 'focusin', 'input']) card.addEventListener(event, select);
+  button.textContent = 'Копировать';
+  button.addEventListener('click', async () => {
+    select();
+    button.textContent = await copy($('code').textContent) ? 'Скопировано' : 'Не удалось';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => { button.textContent = 'Копировать'; }, 1500);
+  });
+  card.append(button);
+  $(group).append(card);
+  if (!n) select();
+});
+
+// navigator.clipboard есть только на https и localhost, а страница открыта по http. Запасной способ —
+// выделить текст в невидимом поле и скопировать его командой браузера.
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* ниже */ }
+  const focused = document.activeElement, field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true;  // без клавиатуры на телефоне
+  field.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.append(field);
+  field.select();
+  const ok = document.execCommand('copy');
+  field.remove();
+  if (focused) focused.focus({preventScroll: true});
+  return ok;
+}
+
+// Свёрнутые блоки остаются свёрнутыми и после обновления страницы.
+for (const d of document.querySelectorAll('details')) {
+  const saved = localStorage.getItem('open-' + d.id);
+  if (saved) d.open = saved === 'true';
+  d.addEventListener('toggle', () => localStorage.setItem('open-' + d.id, d.open));
+}
+
+// Плата держит соединение открытым. Ответ на любую команду — новое состояние, отдельно его не спрашиваем.
+async function request(path, method = 'GET') {
+  const r = await fetch('/api/' + path, {method, signal: AbortSignal.timeout(5000)});
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// Команды одного вида не копятся: пока идёт запрос, запоминается только последняя.
+const waiting = new Map(), active = new Set();
+let commands = 0, dragging = false;
+async function send(kind, path) {
+  waiting.set(kind, path);
+  commands++;
+  if (active.has(kind)) return;
+  active.add(kind);
+  while (waiting.has(kind)) {
+    const next = waiting.get(kind);
+    waiting.delete(kind);
+    const attempts = kind === 'restart' ? 1 : 3;  // повтор перезагрузил бы плату дважды
+    for (let attempt = 1; attempt <= attempts && !waiting.has(kind); attempt++) {
+      try { const s = await request(next, 'POST'); if (!waiting.has(kind)) show(s); break; }
+      catch (e) { if (attempt === attempts) offline(); }
+    }
+  }
+  active.delete(kind);
+  document.querySelectorAll('.wait').forEach(b => b.classList.remove('wait'));
+}
+
+// Часы идут сами, а опрос их только поправляет: иначе цифры иногда перескакивали бы через секунду.
+let clockShift = null;  // местное время платы минус performance.now(), мс
+function setClock(s) {
+  $('clock').className = $('date').className = '';
+  if (!s.synced) { $('date').textContent = 'время ещё не получено'; return; }
+  const [h, m, sec] = s.time.split(':').map(Number);
+  const zone = Math.round((h * 3600 + m * 60 + sec - s.time_us / 1e6 % 86400) / 900) * 900;
+  clockShift = s.time_us / 1000 + zone * 1000 - performance.now();
+}
+function tick() {
+  const now = clockShift + performance.now();
+  if (clockShift !== null) {
+    const t = new Date(now);
+    $('clock').textContent = t.toISOString().slice(11, 19);
+    $('date').textContent = t.toLocaleDateString('ru', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long'});
+  }
+  setTimeout(tick, clockShift === null ? 200 : 1000 - now % 1000);
+}
+tick();
+
+function show(s) {
+  $('dot').className = 'dot on';
+  setClock(s);
+  const now = s.picture || s.screen;
+  document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === now));
+  if (!dragging && !active.has('brightness')) level(s.brightness);
+  $('version').textContent = `${s.firmware} от ${s.built}`;
+  s.cpu.forEach((percent, core) => usage('cpu' + core, percent));
+  usage('ram', 100 - 100 * s.heap / s.heap_total);
+  usage('psram', 100 - 100 * s.psram / s.psram_total);
+  usage('flash', 100 * s.app_size / s.app_slot_size);
+  $('ramText').textContent = 'свободно ' + kb(s.heap);
+  $('ramMin').textContent = 'минимум ' + kb(s.heap_min);
+  $('psramText').textContent = 'свободно ' + mb(s.psram);
+  $('flashText').textContent = `прошивка ${mb(s.app_size)}`;
+  $('temp').textContent = s.chip_temp_c === null ? 'нет данных' : s.chip_temp_c.toFixed(1).replace('.', ',') + ' °C';
+  $('wifi').textContent = `${s.rssi} дБм, ${s.rssi >= -60 ? 'сильный' : s.rssi >= -72 ? 'средний' : 'слабый'}, канал ${s.wifi_channel}, обрывов\u00a0${s.wifi_drops}`;
+  $('ip').textContent = s.ip;
+  $('reset').textContent = RESET_TEXT[s.reset] || 'причина неизвестна';
+  $('reset').className = ['crash', 'watchdog', 'brownout'].includes(s.reset) ? 'bad' : '';
+  $('ntp').textContent = s.synced ? `сверено ${ago(s.ntp_age_s)} назад` : 'ещё не получено';
+  $('uptime').textContent = ago(s.uptime_s);
+  const sd = s.sd_test;
+  $('sd').textContent = {none: 'не проверялась', running: 'проверяю…'}[sd.state] || SD_TEXT.reduce((t, [en, ru]) => t.replace(en, ru), sd.report);
+  $('sd').className = sd.state === 'failed' ? 'bad' : '';
+  $('sdTest').disabled = sd.state === 'running';
+}
+const RESET_TEXT = {power_on: 'включили питание или нажали RST', restart: 'команда или обновление',
+  crash: 'сбой прошивки', watchdog: 'зависание, сработал сторожевой таймер', brownout: 'просело питание'};
+function usage(id, percent) {
+  $(id).textContent = Math.round(percent) + ' %';
+  $(id).parentNode.style.setProperty('--used', percent + '%');
+}
+function kb(bytes) { return Math.round(bytes / 1024) + '\u00a0КБ'; }
+function mb(bytes) { return (bytes / 1048576).toFixed(2).replace('.', ',') + '\u00a0МБ'; }
+// На дисплее нет кириллицы, поэтому отчёт плата пишет по-английски.
+const SD_TEXT = [['no card, wrong wiring or not FAT32', 'нет карты, ошибка в проводах или не FAT32'], ['MB', 'МБ'],
+  ['write', 'запись'], ['read', 'чтение'], ['KB/s', 'КБ/с'], ['KB/s', 'КБ/с'], ['data OK', 'данные целы'],
+  ['WRITE FAILED', 'ОШИБКА ЗАПИСИ'], ['DATA CORRUPTED', 'ДАННЫЕ ИСПОРЧЕНЫ']];
+function offline() {
+  $('dot').className = 'dot';
+  clockShift = null;
+  $('clock').className = 'stale';
+  $('date').className = 'bad';
+  $('date').textContent = 'плата не отвечает';
+}
+function ago(s) { return s < 60 ? s + ' с' : s < 3600 ? Math.floor(s / 60) + ' мин' : Math.floor(s / 3600) + ' ч ' + Math.floor(s % 3600 / 60) + ' мин'; }
+function level(p) {
+  $('level').value = p;
+  $('level').style.setProperty('--level', (p - 1) / .99 + '%');
+  $('levelText').textContent = p + '%';
+  document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === +p));
+}
+
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
+  if (b.dataset.screen) { b.classList.add('wait'); send('screen', 'screen?name=' + b.dataset.screen); }
+  if (b.dataset.level) { level(b.dataset.level); send('brightness', 'brightness?percent=' + b.dataset.level); }
+  if (b.id === 'sdTest') send('sd', 'sd_test');
+  if (b.id === 'restart' && confirm('Перезагрузить плату?')) send('restart', 'restart');
+});
+$('level').addEventListener('input', ev => { dragging = true; level(ev.target.value); send('brightness', 'brightness?percent=' + ev.target.value); });
+$('level').addEventListener('change', () => { dragging = false; });
+
+// Скрытая вкладка плату не опрашивает: во время замеров это лишний трафик.
+async function poll() {
+  if (!document.hidden) {
+    const before = commands;
+    try { const s = await request('status'); if (commands === before && !active.size) show(s); }
+    catch (e) { offline(); }
+  }
+  setTimeout(poll, 1000);
+}
+poll();
+</script>
+</body>
+</html>
