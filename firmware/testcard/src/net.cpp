@@ -117,7 +117,7 @@ static int imagesStored() {
 }
 
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", temp[8] = "null", json[1280];
+  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[1280];
   clockText(time, sizeof time, date, sizeof date);
   const float celsius = chipTemp();
   if (!isnan(celsius)) snprintf(temp, sizeof temp, "%.1f", celsius);
@@ -127,8 +127,10 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   const SdTest sd = sdTestState();
   if (screen == Screen::Picture || screen == Screen::Coco)
     snprintf(picture, sizeof picture, "\"%s\"", pictureName(pictureNow()));
+  if (screen == Screen::Picture && pictureNow() == SENT_PICTURE)
+    snprintf(sent, sizeof sent, "%lu", (unsigned long)sentId());
   snprintf(json, sizeof json,
-           "{\"screen\":\"%s\",\"picture\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
+           "{\"screen\":\"%s\",\"picture\":%s,\"sent\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
            "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
            "\"firmware\":\"%s\",\"built\":\"%s\",\"uptime_s\":%lu,\"reset\":\"%s\","
@@ -136,7 +138,7 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
            "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
            "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
            "\"images\":%d,\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
-           SCREEN_NAMES[int(screen)], picture, cocoInterval(), backlight(), time, date, (long long)clockUs(),
+           SCREEN_NAMES[int(screen)], picture, sent, cocoInterval(), backlight(), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
            WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
            (unsigned long)(millis() / 1000), resetReason(), cpuLoad(0), cpuLoad(1), temp, (unsigned)ESP.getFreeHeap(),
@@ -290,14 +292,18 @@ static bool imageNameOk(const char* name) {
   return *name;
 }
 
-static esp_err_t onImageSave(httpd_req_t* req) {
-  char name[IMAGE_NAME_SIZE];
+// Имя и JPEG из запроса. nullptr — не подошли, ответ уже отправлен, его результат в answer.
+static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp_err_t& answer) {
+  auto refuse = [&](const char* text) -> uint8_t* {
+    answer = sendError(req, text);
+    return nullptr;
+  };
   if (!query(req, "name", name, sizeof name) || !imageNameOk(name))
-    return sendError(req, "name: до 31 латинской буквы, цифры или дефиса; имена экранов заняты\n");
+    return refuse("name: до 31 латинской буквы, цифры или дефиса; имена экранов заняты\n");
   const size_t size = req->content_len;
-  if (!size || size > 256 * 1024) return sendError(req, "тело запроса: JPEG до 256 КБ\n");
+  if (!size || size > 256 * 1024) return refuse("тело запроса: JPEG до 256 КБ\n");
   uint8_t* jpg = (uint8_t*)ps_malloc(size);
-  if (!jpg) return sendError(req, "не хватает памяти\n");
+  if (!jpg) return refuse("не хватает памяти\n");
   size_t got = 0;
   for (int quiet = 0; got < size && quiet < 5;) {  // тишина до 10 с: потери Wi-Fi
     const int n = httpd_req_recv(req, (char*)jpg + got, size - got);
@@ -311,17 +317,44 @@ static esp_err_t onImageSave(httpd_req_t* req) {
     }
   }
   int w = 0, h = 0;
-  const char* error = nullptr;
-  if (got < size) {
-    free(jpg);
-    return ESP_FAIL;  // соединение закроется
-  }
-  if (!imageSize(jpg, size, w, h) || w > 320 || h > 480)
-    error = "нужен обычный (не прогрессивный) JPEG, ширина до 320, высота до 480\n";
-  else if (!saveImage(name, jpg, size))
-    error = "не записалось: скорее всего, кончилось место, см. free в /api/images\n";
+  if (got == size && imageSize(jpg, size, w, h) && w <= 320 && h <= 480) return jpg;
   free(jpg);
-  return error ? sendError(req, error) : sendStatus(req);
+  if (got == size) return refuse("нужен обычный (не прогрессивный) JPEG, ширина до 320, высота до 480\n");
+  answer = ESP_FAIL;  // соединение закроется
+  return nullptr;
+}
+
+static esp_err_t onImageSave(httpd_req_t* req) {
+  char name[IMAGE_NAME_SIZE];
+  esp_err_t answer;
+  uint8_t* jpg = receiveJpeg(req, name, answer);
+  if (!jpg) return answer;
+  const bool saved = saveImage(name, jpg, req->content_len);
+  free(jpg);
+  return saved ? sendStatus(req) : sendError(req, "не записалось: скорее всего, кончилось место, см. free в /api/images\n");
+}
+
+// Показать присланную картинку и не сохранять: так набор может быть любого размера, а flash не изнашивается.
+static esp_err_t onShow(httpd_req_t* req) {
+  char name[IMAGE_NAME_SIZE];
+  esp_err_t answer;
+  uint8_t* jpg = receiveJpeg(req, name, answer);
+  if (!jpg) return answer;
+  keepSent(name, jpg, req->content_len);
+  if (!showScreen(Screen::Picture, SENT_PICTURE)) return sendDone(req, false);
+  return pictureOk() ? sendStatus(req) : sendError(req, "этот JPEG не прочитался: файл испорчен\n");
+}
+
+// Последняя присланная картинка: для живого вида на странице.
+static esp_err_t onSent(httpd_req_t* req) {
+  size_t size;
+  uint8_t* jpg = loadSent(size);
+  if (!jpg) return sendError(req, "картинок ещё не присылали\n");
+  httpd_resp_set_type(req, "image/jpeg");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  const esp_err_t err = httpd_resp_send(req, (const char*)jpg, size);
+  free(jpg);
+  return err;
 }
 
 static esp_err_t onImageRemove(httpd_req_t* req) {
@@ -389,6 +422,8 @@ static void httpBegin() {
       {"/api/image", HTTP_GET, onImage, nullptr},
       {"/api/image", HTTP_POST, onImageSave, nullptr},
       {"/api/image", HTTP_DELETE, onImageRemove, nullptr},
+      {"/api/show", HTTP_POST, onShow, nullptr},
+      {"/api/show", HTTP_GET, onSent, nullptr},
       {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
       {"/api/restart", HTTP_POST, onRestart, nullptr},
   };

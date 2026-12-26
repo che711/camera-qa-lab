@@ -78,7 +78,9 @@ def original(name: str, sha256: str, cache: Path = CACHE) -> bytes:
 
 def for_screen(jpeg: bytes) -> bytes:
     """Та же картинка целиком, вписанная в видимую часть экрана."""
-    image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR) if jpeg else None
+    if image is None:
+        raise RuntimeError("это не картинка")
     h, w = image.shape[:2]
     scale = min(VIEW[0] / w, VIEW[1] / h)
     image = cv2.resize(image, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
@@ -110,6 +112,19 @@ def sync(testcard_url: str, pictures: dict[str, bytes]) -> tuple[int, int]:
     if new:
         print()
     return len(new), len(old)
+
+
+def show(testcard_url: str, name: str, jpeg: bytes) -> dict[str, Any]:
+    """Показывает картинку, не сохраняя её на плате.
+
+    Возвращается, когда картинка нарисована целиком. В ответе — состояние платы, ``time_us`` — её
+    часы в этот момент.
+    """
+    url = f"{testcard_url}/api/show?name={name}"
+    answer: dict[str, Any] = json.loads(_request(url, "POST", jpeg))
+    if not answer["sent"] or answer["picture"] != name:
+        raise RuntimeError(f"{name}: плата занята, картинка ещё не на экране")
+    return answer
 
 
 def main() -> int:

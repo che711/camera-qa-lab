@@ -26,9 +26,14 @@ static const uint16_t BTN_PURPLE = 0x7213;
 
 static std::atomic<Screen> screen{Screen::Menu};
 static std::atomic<int> picture{0};
+static std::atomic<bool> jpegOk{true};
 Screen screenNow() { return screen; }
 int pictureNow() { return picture; }
-const char* pictureName(int i) { return i < PICTURE_COUNT ? PICTURES[i] : imageName(i - PICTURE_COUNT); }
+bool pictureOk() { return jpegOk; }
+const char* pictureName(int i) {
+  if (i == SENT_PICTURE) return sentName();
+  return i < PICTURE_COUNT ? PICTURES[i] : imageName(i - PICTURE_COUNT);
+}
 
 static void openScreen(Screen next, int pic = 0, bool label = false);
 
@@ -37,7 +42,7 @@ static void openScreen(Screen next, int pic = 0, bool label = false);
 struct Command {
   enum Type : uint8_t { Show, TestSd, Restart } type;
   Screen screen;
-  uint8_t picture;
+  int picture;
   uint32_t id;
 };
 static QueueHandle_t commands;
@@ -51,7 +56,7 @@ static uint32_t sendCommand(Command c) {
 }
 
 bool showScreen(Screen next, int pic) {
-  const uint32_t id = sendCommand({Command::Show, next, uint8_t(pic), 0});
+  const uint32_t id = sendCommand({Command::Show, next, pic, 0});
   if (!id) return false;
   for (const uint32_t t0 = millis(); int32_t(commandDone - id) < 0; delay(5))
     if (millis() - t0 > 2000) return false;
@@ -227,26 +232,16 @@ static void tickMenu(const Touch& t, bool opened) {
 // Часть экрана, которую видит камера стенда; по высоте видно всё.
 static const int VIEW_X = 28, VIEW_W = 368;
 
-// Картинка из памяти платы, в середине видимой части, цвета — какими их увидит камера. На стенде экран стоит
-// вертикально, его левый край сверху, поэтому и верх картинки — слева: в кадре камеры она стоит ровно.
-static void drawImage(int i) {
-  size_t size = 0;
+// JPEG в середине видимой части, цвета — какими их увидит камера. На стенде экран стоит вертикально, его
+// левый край сверху, поэтому и верх картинки — слева: в кадре камеры она стоит ровно. false — не прочитался.
+static bool drawJpeg(const uint8_t* jpg, size_t size) {
   int w = 0, h = 0;
-  uint8_t* jpg = loadImage(i, size);
   LGFX_Sprite image;
   image.setPsram(true);
   image.setColorDepth(24);
   const bool ok = jpg && imageSize(jpg, size, w, h) && image.createSprite(w, h) && image.drawJpg(jpg, size);
-  free(jpg);
   lcd.fillScreen(TFT_BLACK);
-  if (!ok) {
-    lcd.setFont(&fonts::FreeSans9pt7b);
-    lcd.setTextDatum(textdatum_t::middle_center);
-    lcd.setTextColor(TFT_WHITE);
-    lcd.drawString(imageCount() ? "Cannot read this picture" : "No pictures yet", lcd.width() / 2, lcd.height() / 2 - 12);
-    lcd.drawString("On the computer: make coco", lcd.width() / 2, lcd.height() / 2 + 12);
-    return;
-  }
+  if (!ok) return false;
   const int left = h <= VIEW_W ? VIEW_X + (VIEW_W - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
   static lgfx::bgr888_t line[480];
   lcd.startWrite();
@@ -259,10 +254,26 @@ static void drawImage(int i) {
     lcd.pushImage(left, top + y, h, 1, line);
   }
   lcd.endWrite();
+  return true;
+}
+
+// Картинка COCO из памяти платы или присланная по сети.
+static void drawImage(int i) {
+  size_t size = 0;
+  uint8_t* jpg = i == SENT_PICTURE ? loadSent(size) : loadImage(i - PICTURE_COUNT, size);
+  jpegOk = drawJpeg(jpg, size);
+  free(jpg);
+  if (jpegOk) return;
+  const bool sent = i == SENT_PICTURE;
+  lcd.setFont(&fonts::FreeSans9pt7b);
+  lcd.setTextDatum(textdatum_t::middle_center);
+  lcd.setTextColor(TFT_WHITE);
+  lcd.drawString(sent || imageCount() ? "Cannot read this picture" : "No pictures yet", lcd.width() / 2, lcd.height() / 2 - 12);
+  if (!sent) lcd.drawString("On the computer: make coco", lcd.width() / 2, lcd.height() / 2 + 12);
 }
 
 static void drawPicture(int i, bool label) {
-  if (i >= PICTURE_COUNT) drawImage(i - PICTURE_COUNT);
+  if (i == SENT_PICTURE || i >= PICTURE_COUNT) drawImage(i);
   const int W = lcd.width(), H = lcd.height();
   switch (i) {
     case 0: lcd.fillScreen(TFT_RED); break;
@@ -311,9 +322,10 @@ static void drawPicture(int i, bool label) {
   lcd.drawString(text, W - 30, H - 30);
 }
 
-// Касание справа — следующая, слева — предыдущая, за крайними — меню.
+// Касание справа — следующая, слева — предыдущая, за крайними — меню. Присланная одна, листать нечего.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
+  if (picture == SENT_PICTURE) return openScreen(Screen::Menu);
   const int step = t.x < lcd.width() / 2 ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
   const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
   int next = picture + step;
@@ -630,8 +642,9 @@ static bool screenOpened;  // первый проход цикла на ново
 // label — подписать картинку: её листают пальцем.
 static void openScreen(Screen next, int pic, bool label) {
   static bool labelled = false;
-  // Картинку COCO рисуем заново и по повторной команде: её файл могли заменить.
-  if (next == screen && (next != Screen::Picture || (pic == picture && pic < PICTURE_COUNT && label == labelled))) return;
+  // Картинку COCO и присланную рисуем заново и по повторной команде: файл мог стать другим.
+  const bool fixed = pic >= 0 && pic < PICTURE_COUNT;
+  if (next == screen && (next != Screen::Picture || (pic == picture && fixed && label == labelled))) return;
   measureStop();
   lcd.setRotation(LCD_ROTATION);
   if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // причина — на экране Service

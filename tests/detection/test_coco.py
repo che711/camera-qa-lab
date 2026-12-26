@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 import pytest
 
-from stand.detection import coco
+from stand.detection import coco, show
 
 
 def jpeg(w: int, h: int) -> bytes:
@@ -57,6 +57,7 @@ def test_download_goes_to_cache(tmp_path, monkeypatch):
 def board():
     """TestCard: хранит картинки в словаре и отвечает как net.cpp."""
     files: dict[str, bytes] = {}
+    screen: list[tuple[str, bytes]] = []
 
     class Handler(BaseHTTPRequestHandler):
         def reply(self, answer):
@@ -73,8 +74,14 @@ def board():
             self.reply({"images": [{"name": n, "bytes": len(b)} for n, b in files.items()]})
 
         def do_POST(self):
-            files[self.name()] = self.rfile.read(int(self.headers["Content-Length"]))
-            self.reply({})
+            body = self.rfile.read(int(self.headers["Content-Length"]))
+            if self.path.startswith("/api/show"):  # только показать, не сохранять
+                screen.append((self.name(), body))
+                busy = self.name() == "busy"
+                self.reply({"picture": None if busy else self.name(), "sent": len(screen)})
+            else:
+                files[self.name()] = body
+                self.reply({})
 
         def do_DELETE(self):
             del files[self.name()]
@@ -85,14 +92,36 @@ def board():
 
     server = HTTPServer(("127.0.0.1", 0), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
-    yield f"http://127.0.0.1:{server.server_port}", files
+    yield f"http://127.0.0.1:{server.server_port}", files, screen
     server.shutdown()
 
 
 def test_sync_sends_only_what_changed(board):
-    url, files = board
+    url, files, _ = board
     files.update({"cat-1": b"same", "dog-2": b"old", "car-person-3": b"gone", "my-photo": b"mine"})
     pictures = {"cat-1": b"same", "dog-2": b"longer", "person-4": b"new"}
     assert coco.sync(url, pictures) == (2, 1)
     assert files == {**pictures, "my-photo": b"mine"}
     assert coco.sync(url, pictures) == (0, 0)
+
+
+def test_folder_is_shown_without_saving(board, tmp_path):
+    url, files, screen = board
+    (tmp_path / "b photo_1.JPG").write_bytes(jpeg(640, 480))
+    (tmp_path / "a.png").write_bytes(cv2.imencode(".png", np.zeros((480, 640, 3), np.uint8))[1])
+    (tmp_path / "notes.txt").write_text("не картинка")
+    assert show.main([str(tmp_path), "--interval", "0", "--testcard", url]) == 0
+    assert [name for name, _ in screen] == ["a", "b-photo-1"]
+    assert all(b"\xff\xc0" in data for _, data in screen)  # плате уходит обычный JPEG
+    assert not files
+
+
+def test_show_fails_loudly(board, tmp_path, capsys):
+    url, _, screen = board
+    with pytest.raises(RuntimeError, match="занята"):
+        coco.show(url, "busy", b"jpeg")
+    screen.clear()
+    (tmp_path / "bad.jpg").write_bytes(b"not a jpeg")
+    assert show.main([str(tmp_path), "--testcard", url]) == 1
+    assert "bad.jpg: это не картинка" in capsys.readouterr().err
+    assert not screen

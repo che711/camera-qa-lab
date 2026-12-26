@@ -16,6 +16,7 @@ static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco",
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid"};
 static const int PICTURE_COUNT = sizeof PICTURES / sizeof PICTURES[0];
+static const int SENT_PICTURE = -1;  // номер картинки, присланной по сети (keepSent)
 
 enum class SdTest : uint8_t { None, Running, Ok, Failed };
 static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
@@ -23,6 +24,7 @@ static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
 Screen screenNow();
 int pictureNow();                  // номер картинки, пока открыт Screen::Picture или Screen::Coco
 const char* pictureName(int i);    // до PICTURE_COUNT — из PICTURES, дальше — картинки COCO
+bool pictureOk();                  // последний JPEG удалось прочитать и нарисовать
 SdTest sdTestState();
 const char* sdTestReport();  // читать, только когда проверка не идёт
 
@@ -69,6 +71,12 @@ bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h);  // false — �
 uint8_t* loadImage(int i, size_t& size);                          // nullptr — не вышло; память вернуть через free()
 bool saveImage(const char* name, const uint8_t* data, size_t size);
 bool removeImage(int i);
+
+// Картинка, присланная для показа: лежит в PSRAM, во flash не пишется. Хранится только последняя.
+void keepSent(const char* name, uint8_t* jpg, size_t size);  // память jpg забирает себе
+uint8_t* loadSent(size_t& size);                             // копия, как у loadImage()
+const char* sentName();
+uint32_t sentId();  // какая по счёту с запуска, 0 — ещё не присылали
 
 // ---------------- плата: board.cpp ----------------
 

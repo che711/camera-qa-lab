@@ -519,6 +519,7 @@ for (const [name, label] of PICTURES) ABOUT[name] = ['Картинка «' + lab
 const THINGS = {cat: 'кошка', dog: 'собака', car: 'машина', person: 'человек'};
 const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];  // на плитке
 let photos = new Map(), photosShown = -1;  // имя -> картинка для живого вида
+let sent = {};  // присланная с компьютера: на плате только последняя, номер у каждой свой
 function photoTitle(name) {
   const things = name.split('-').map(part => THINGS[part]).filter(Boolean).join(', ');
   return things ? things[0].toUpperCase() + things.slice(1) : name;
@@ -542,13 +543,13 @@ async function loadPhotos(count) {
 }
 // Как drawImage() прошивки: середина той части экрана, которую видит камера, верх картинки слева — на стенде
 // экран стоит вертикально. Поправку цвета под камеру страница не показывает.
-function showPhoto(name) {
+function showPhoto(s) {
   box('#000');
-  let img = photos.get(name);
+  let img = s.sent ? sent.id === s.sent && sent.img : photos.get(s.picture);
   if (!img) {
-    img = photo(name);
-    img.onload = () => { if (last && last.picture === name) showPhoto(name); };
-    photos.set(name, img);
+    img = s.sent ? Object.assign(new Image(), {src: '/api/show?id=' + s.sent}) : photo(s.picture);
+    img.onload = () => { if (last && last.picture === s.picture && last.sent === s.sent) showPhoto(s); };
+    if (s.sent) sent = {id: s.sent, img}; else photos.set(s.picture, img);
   }
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w) return;  // ещё загружается
@@ -633,17 +634,19 @@ function showView(s) {
   const measuring = s.screen === 'measure', name = s.picture || s.screen;
   // Измерение и калибровка от нажатия здесь не закрываются: случайный щелчок оборвал бы замер.
   areas = [];
-  if (s.screen === 'coco') area(0, 0, 480, 320, () => openScreen('menu'));
-  if (s.screen === 'picture') { area(0, 0, 240, 320, () => turn(name, -1)); area(240, 0, 240, 320, () => turn(name, 1)); }
+  if (!s.sent) sent = {};  // после перезагрузки платы номера идут сначала
+  if (s.screen === 'coco' || s.sent) area(0, 0, 480, 320, () => openScreen('menu'));
+  else if (s.screen === 'picture') { area(0, 0, 240, 320, () => turn(name, -1)); area(240, 0, 240, 320, () => turn(name, 1)); }
   if (!measuring) {
     setPause(false);
     $('decode').hidden = true;
     // Чистые цвета называются так же, как в CSS.
-    if (DRAW[name]) DRAW[name](s); else if (name === 'picture') box('#000'); else if (ABOUT[name]) box(name); else showPhoto(name);
+    if (DRAW[name]) DRAW[name](s); else if (name === 'picture') box('#000'); else if (ABOUT[name]) box(name); else showPhoto(s);
   }
   $('pause').hidden = !measuring;
   [$('liveName').textContent, $('liveAbout').textContent] =
-    ABOUT[name] || [photoTitle(name), `Фото COCO № ${name.match(/\d*$/)[0]}. На боку, потому что на стенде экран стоит вертикально`];
+    ABOUT[name] || [photoTitle(name), (s.sent ? 'Прислана с компьютера, на плате не сохранена' : `Фото COCO № ${name.match(/\d*$/)[0]}`) +
+      '. На боку, потому что на стенде экран стоит вертикально'];
 }
 // Метка меняется 20 раз в секунду, страница показывает около пяти кадров из них, каждый настоящий.
 // Свёрнутый блок и скрытая вкладка плату не спрашивают.

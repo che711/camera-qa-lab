@@ -1,6 +1,7 @@
 // Картинки COCO для проверки модели: JPEG во flash платы. Раздел «spiffs» на 3,4 МБ прошивка раньше не
 // занимала, поэтому карта памяти не нужна, а обновление прошивки по сети картинки не трогает.
 // Загружает их с компьютера `make coco`, показывает main.cpp.
+// Картинки, которых на плате нет, компьютер присылает по одной прямо на показ: см. keepSent().
 #include <LittleFS.h>
 
 #include "app.h"
@@ -16,6 +17,15 @@ static struct {
 } images[MAX_IMAGES];
 static std::atomic<int> count{0};
 static bool ready = false;
+
+// Пишет задача сервера HTTP, читает и цикл экрана: если он был занят, картинку могли уже сменить.
+static SemaphoreHandle_t sentLock;
+static struct {
+  char name[IMAGE_NAME_SIZE];
+  uint8_t* jpg;
+  size_t size;
+  uint32_t id;
+} sent;
 
 int imageCount() { return count; }
 const char* imageName(int i) { return i >= 0 && i < count ? images[i].name : ""; }
@@ -42,6 +52,7 @@ static bool addImage(const char* name, uint32_t bytes) {
 }
 
 void imagesBegin() {
+  sentLock = xSemaphoreCreateMutex();
   ready = LittleFS.begin(true);  // в первый раз разметит раздел
   if (!ready) {
     Serial.println("images: no storage");
@@ -101,4 +112,26 @@ bool removeImage(int i) {
   if (!*imageName(i) || !LittleFS.remove(pathOf(images[i].name))) return false;
   images[i].name[0] = 0;
   return true;
+}
+
+const char* sentName() { return sent.name; }
+uint32_t sentId() { return sent.id; }
+
+void keepSent(const char* name, uint8_t* jpg, size_t size) {
+  xSemaphoreTake(sentLock, portMAX_DELAY);
+  free(sent.jpg);
+  strlcpy(sent.name, name, sizeof sent.name);
+  sent.jpg = jpg;
+  sent.size = size;
+  sent.id++;
+  xSemaphoreGive(sentLock);
+}
+
+uint8_t* loadSent(size_t& size) {
+  xSemaphoreTake(sentLock, portMAX_DELAY);
+  size = sent.size;
+  uint8_t* data = size ? (uint8_t*)ps_malloc(size) : nullptr;
+  if (data) memcpy(data, sent.jpg, size);
+  xSemaphoreGive(sentLock);
+  return data;
 }
