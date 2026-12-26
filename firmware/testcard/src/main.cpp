@@ -206,7 +206,7 @@ static void tickMenu(const Touch& t, bool opened) {
   if (t.pressed) {
     if (menu.measure.hit(t)) return openScreen(Screen::Measure);
     if (menu.pictures.hit(t)) return openScreen(Screen::Picture, 0, true);
-    if (menu.coco.hit(t)) return openScreen(Screen::Picture, PICTURE_COUNT, true);
+    if (menu.coco.hit(t)) return openScreen(Screen::Coco);
     if (menu.service.hit(t)) return openScreen(Screen::Service);
     dragging = t.y >= menu.barY && t.x >= menu.barX && t.x < menu.barX + menu.barW;
   }
