@@ -5,7 +5,7 @@
 #include "app.h"
 
 // Поднимайте номер, когда меняете прошивку. Дату сборки подставляет platformio.ini.
-const char FIRMWARE_VERSION[] = "1.1.0";
+const char FIRMWARE_VERSION[] = "1.2.0";
 
 #ifndef BUILD_DATE
 #define BUILD_DATE __DATE__

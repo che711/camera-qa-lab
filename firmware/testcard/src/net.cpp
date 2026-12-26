@@ -103,6 +103,13 @@ extern const uint8_t PAGE_END[] asm("_binary_src_www_index_html_end");
 
 static std::atomic<uint32_t> wifiDrops{0};  // сколько раз пропадала сеть с запуска
 
+static esp_err_t sendJson(httpd_req_t* req, const char* json, const char* code = HTTPD_200) {
+  httpd_resp_set_status(req, code);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  return httpd_resp_sendstr(req, json);
+}
+
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   char time[16], date[16], picture[16] = "null", temp[8] = "null", json[1280];
   clockText(time, sizeof time, date, sizeof date);
@@ -129,10 +136,26 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
            (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getHeapSize(), (unsigned)ESP.getFreePsram(),
            (unsigned)ESP.getPsramSize(), (unsigned)appSize(), slot->label, (unsigned)slot->size,
            (unsigned)ESP.getFlashChipSize(), SD_TEST_NAMES[int(sd)], sd == SdTest::Running ? "" : sdTestReport());
-  httpd_resp_set_status(req, code);
-  httpd_resp_set_type(req, "application/json");
-  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-  return httpd_resp_sendstr(req, json);
+  return sendJson(req, json, code);
+}
+
+// Последний кадр измерения, который уже на дисплее. Отдельно от /api/status: страница спрашивает его
+// несколько раз в секунду, и ответ должен стоить плате как можно меньше.
+static esp_err_t onLive(httpd_req_t* req) {
+  char frame[176] = "null", json[288];
+  const Screen screen = screenNow();
+  const uint32_t next = shownNext.load(std::memory_order_acquire);
+  if (screen == Screen::Measure && next) {
+    const uint32_t n = next - 1, tag = n % TAG_COUNT;
+    const ShownFrame f = shown[n % SHOWN_CAP];
+    snprintf(frame, sizeof frame,
+             "{\"frame\":%lu,\"tag\":%lu,\"code\":\"%09llx\",\"shown_us\":%lld,\"draw_us\":%lu,\"synced\":%s}",
+             (unsigned long)n, (unsigned long)tag, (unsigned long long)TAG_CODES[tag], (long long)f.us,
+             (unsigned long)f.drawUs, f.synced ? "true" : "false");
+  }
+  snprintf(json, sizeof json, "{\"screen\":\"%s\",\"time_us\":%lld,\"measure\":%s}", SCREEN_NAMES[int(screen)],
+           (long long)clockUs(), frame);
+  return sendJson(req, json);
 }
 
 static esp_err_t sendError(httpd_req_t* req, const char* text) {
@@ -249,6 +272,7 @@ static void httpBegin() {
   static const httpd_uri_t routes[] = {
       {"/", HTTP_GET, onPage, nullptr},
       {"/api/status", HTTP_GET, onStatus, nullptr},
+      {"/api/live", HTTP_GET, onLive, nullptr},
       {"/api/frames", HTTP_GET, onFrames, nullptr},
       {"/api/screen", HTTP_POST, onScreen, nullptr},
       {"/api/brightness", HTTP_POST, onBrightness, nullptr},
