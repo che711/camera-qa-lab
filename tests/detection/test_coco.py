@@ -39,7 +39,7 @@ def test_picture_fits_visible_part(size, expected):
 
 
 def test_wrong_download_is_rejected(tmp_path, monkeypatch):
-    monkeypatch.setattr(coco, "_request", lambda url: b"other")
+    monkeypatch.setattr(coco, "request", lambda url: b"other")
     with pytest.raises(RuntimeError, match="сумма"):
         coco.original("cat-7", hashlib.sha256(b"right").hexdigest(), tmp_path)
     assert not list(tmp_path.iterdir())
@@ -47,7 +47,7 @@ def test_wrong_download_is_rejected(tmp_path, monkeypatch):
 
 def test_download_goes_to_cache(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(coco, "_request", lambda url: calls.append(url) or b"right")
+    monkeypatch.setattr(coco, "request", lambda url: calls.append(url) or b"right")
     for _ in range(2):
         assert coco.original("cat-7", hashlib.sha256(b"right").hexdigest(), tmp_path) == b"right"
     assert calls == ["http://images.cocodataset.org/val2017/000000000007.jpg"]
