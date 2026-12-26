@@ -4,537 +4,972 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>P4 camera</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%236a5fd0'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%231c1e3a'/%3E%3Ccircle cx='13.5' cy='13.5' r='2' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+  // До отрисовки, чтобы страница не мигнула другой темой. Без сохранённого выбора тема — как в системе.
+  document.documentElement.dataset.theme = localStorage.getItem('theme') || '';
+</script>
 <style>
   :root {
-    --bg: #111418; --panel: #1a1e24; --line: #2a3038; --text: #e6e9ee; --muted: #8a93a0;
-    --accent: #4da3ff; --ok: #3fbf74; --warn: #e0a83a; --bad: #e5534b;
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px;
+    color-scheme: light dark;
+    --bg1: light-dark(#667eea, #262c5c); --bg2: light-dark(#764ba2, #45275c);
+    --panel: light-dark(#f4f1fc, #30365c); --soft: light-dark(#e9e5f7, #3d4470); --hover: light-dark(#dad4f0, #4b5387);
+    --line: light-dark(#d5cfec, #505990); --text: light-dark(#1f2140, #f3f4ff); --muted: light-dark(#5b5f7d, #bcc2e2);
+    --accent: light-dark(#5548c8, #a9b8ff); --tint: light-dark(#d9d4fb, #4c57a6);
+    --ok: light-dark(#137a45, #8ff0bd); --ok-bg: light-dark(#d3f2e0, #28504f); --bad: light-dark(#b92c3a, #ff9da5);
+    --rec: #c62f43;
+    --cpu: linear-gradient(140deg, #5b6fe0, #7a4fb5); --memory: linear-gradient(140deg, #1f74d4, #0f8499);
+    --frames: linear-gradient(140deg, #cf3578, #d8486a); --warm: linear-gradient(140deg, #f79a4e, #f8cd4c);
+    --shadow: 0 8px 26px #1a103a38;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 15px; line-height: 1.4;
   }
+  :root[data-theme=light] { color-scheme: light; }
+  :root[data-theme=dark] { color-scheme: dark; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
-  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
-  header .addr { color: var(--muted); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--bad); display: inline-block; }
-  .dot.on { background: var(--ok); }
-  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px; }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  body { margin: 0; background: var(--bg2); color: var(--text); }
+  body::before { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(135deg, var(--bg1), var(--bg2)); }
+  main { max-width: 1140px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; align-items: start; }
+  header, section, details { background: var(--panel); border-radius: 20px; padding: 18px; min-width: 0; box-shadow: var(--shadow); }
+  .column { display: contents; }
 
-  .stage { position: relative; background: #000; border-radius: 8px; overflow: hidden; display: flex;
-           align-items: center; justify-content: center; min-height: 240px; aspect-ratio: 4 / 3; }
-  .stage img { max-width: 100%; max-height: 100%; display: block; }
-  /* картинка — примерно на половину высоты экрана, во весь экран — кнопкой F */
-  .stage { width: min(100%, calc(50vh * 4 / 3)); margin: 0 auto; }
-  .stage.full { position: fixed; inset: 0; z-index: 10; border-radius: 0; aspect-ratio: auto; width: auto; margin: 0; }
-  .stage:fullscreen { width: 100%; aspect-ratio: auto; border-radius: 0; }
-  .toolbar.center { justify-content: center; }
-  button.rec { border-color: var(--bad); color: var(--bad); }
-  .rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); margin-right: 6px; }
-  button.rec .rec-dot { animation: blink 1s steps(1) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  .badge.rec { background: rgba(229,83,75,.85); }
-  .files { width: min(100%, calc(50vh * 4 / 3)); margin: 16px auto 0; }
-  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-  td { padding: 5px 4px; border-top: 1px solid var(--line); }
-  td.num { text-align: right; color: var(--muted); }
-  td.act { text-align: right; white-space: nowrap; }
-  td.act a, td.act button { padding: 2px 8px; font-size: 12px; }
-  a.btn { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 6px; display: inline-block; }
-  a.btn:hover { border-color: var(--accent); }
-  .grid { position: absolute; pointer-events: none; display: none;
-          background:
-            linear-gradient(to right, transparent calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% + .5px), transparent calc(66.66% + .5px)),
-            linear-gradient(to bottom, transparent calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% - .5px), rgba(255,255,255,.35) calc(33.33% + .5px), transparent calc(33.33% + .5px), transparent calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% - .5px), rgba(255,255,255,.35) calc(66.66% + .5px), transparent calc(66.66% + .5px)); }
-  .grid::after { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; transform: translate(-50%, -50%);
-          background: linear-gradient(rgba(255,80,80,.9), rgba(255,80,80,.9)) center / 1px 100% no-repeat,
-                      linear-gradient(rgba(255,80,80,.9), rgba(255,80,80,.9)) center / 100% 1px no-repeat; }
-  .stage.with-grid .grid { display: block; }
-  .osd { position: absolute; left: 8px; top: 8px; padding: 3px 7px; border-radius: 4px; font: 12px ui-monospace, monospace;
-         background: rgba(0,0,0,.55); color: #fff; pointer-events: none; }
-  .badge { position: absolute; right: 8px; top: 8px; padding: 3px 7px; border-radius: 4px; font-size: 12px;
-           background: rgba(0,0,0,.55); }
-  .msg { position: absolute; color: var(--muted); }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 10px; padding: 14px 18px;
+           background: linear-gradient(120deg, light-dark(#f3ecff, #3b3a72), light-dark(#eaf3ff, #2f4470) 60%, light-dark(#fff, #2c3a63)); }
+  .logo { flex: none; width: 40px; height: 40px; border-radius: 11px;
+          background: radial-gradient(circle at 42% 42%, #fff 7%, transparent 9%),
+                      radial-gradient(circle, #1c1e3a 30%, #fff 33% 44%, transparent 47%), linear-gradient(140deg, #5b6fe0, #cf3578); }
+  h1 { flex: 1; font-size: 26px; line-height: 1.2; margin: 0; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  h1 span { color: transparent; background: linear-gradient(90deg, light-dark(#4f63d8, #a9b8ff), light-dark(#8a3fa8, #f0a8e0)); background-clip: text; }
+  .pill { display: flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: var(--soft); font-size: 14px;
+          font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .pill.on { background: var(--ok-bg); color: var(--ok); }
+  .pill.replay { background: var(--tint); }
+  .pill.rec { background: var(--rec); color: #fff; }
+  .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  header .dot { background: var(--bad); }
+  .pill.on .dot, .pill.replay .dot, .pill.rec .dot { background: currentColor; }
+  .rec .dot { animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: .15; } }
+  #theme { width: 44px; padding: 0; }
+  #theme svg { display: block; margin: auto; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8;
+               stroke-linecap: round; stroke-linejoin: round; }
+  #theme:not(.dark) .sun, #theme.dark .moon { display: none; }
 
-  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  button, select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
-                   padding: 7px 12px; font: inherit; cursor: pointer; }
-  button:hover { border-color: var(--accent); }
-  button:disabled { opacity: .4; cursor: default; border-color: var(--line); }
-  button.on { border-color: var(--accent); color: var(--accent); }
-  button.danger:hover { border-color: var(--bad); color: var(--bad); }
-  select { width: 100%; }
+  h2 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+  summary { display: flex; align-items: center; justify-content: space-between; margin: -18px; padding: 18px;
+            border-radius: 20px; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ""; width: 8px; height: 8px; margin: -5px 5px 0; border: solid var(--muted); border-width: 0 2px 2px 0;
+                   transform: rotate(45deg); }
+  details[open] > summary { margin-bottom: -4px; }
+  details[open] > summary::after { margin-top: 5px; transform: rotate(-135deg); }
+  summary:hover::after { border-color: var(--accent); }
 
-  aside { display: flex; flex-direction: column; gap: 12px; }
-  section { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
-  .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
-  .row label { flex: 0 0 110px; color: var(--muted); }
-  .row input[type=range] { flex: 1; accent-color: var(--accent); }
-  .row output { flex: 0 0 34px; text-align: right; font-variant-numeric: tabular-nums; }
-  .row .reset { padding: 2px 6px; font-size: 12px; }
-  .check { display: flex; align-items: center; gap: 8px; margin: 8px 0; cursor: pointer; }
-  .check input { accent-color: var(--accent); width: 16px; height: 16px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; }
-  dt { color: var(--muted); }
-  dd { margin: 0; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
-  .bar { height: 8px; background: #0b0d10; border-radius: 4px; overflow: hidden; position: relative; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-  .bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--warn); left: 0; }
-  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
-  .row input[type=password], .row input[type=file] { flex: 1; min-width: 0; background: var(--bg); color: var(--text);
-                   border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 12px; }
-  .buttons { display: flex; gap: 8px; }
-  .buttons button { flex: 1; }
-  #toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--panel);
-           border: 1px solid var(--line); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; }
+  button, .button, select, input[type=number], input[type=password], input[type=file] {
+    background: var(--soft); color: var(--text); border: 0; border-radius: 12px; font: inherit; min-height: 44px; }
+  select, input { min-width: 0; }
+  button, .button { padding: 10px 14px; font-weight: 550; text-align: center; text-decoration: none; cursor: pointer;
+                    transition: background-color .15s, box-shadow .15s; }
+  button:hover, .button:hover { background: var(--hover); }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.on { background: var(--tint); box-shadow: inset 0 0 0 2px var(--accent); }
+  select, input[type=number], input[type=password], input[type=file] { padding: 8px 12px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .row > button { flex: 1; }
+  .row + .row { margin-top: 8px; }
+  dl { margin: 0; }
+  dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .bad { color: var(--bad); }
+  .hint { margin: 12px 0 0; color: var(--muted); font-size: 14px; }
+
+  /* Видео. Рамка подстраивается под форму кадра, но выше 56 % окна не растёт: кнопки остаются на виду. */
+  .title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .title h2 { flex: 1; white-space: nowrap; }
+  .screen { padding: 8px; border-radius: 16px; background: #15172b; }
+  .screen.rec { box-shadow: 0 0 0 3px var(--rec); }
+  .stage { position: relative; container-type: size; aspect-ratio: var(--ratio, 4 / 3); width: 100%; max-height: 56vh;
+           display: grid; place-items: center; overflow: hidden; border-radius: 8px; }
+  .picture { position: relative; aspect-ratio: var(--ratio, 4 / 3); width: min(100cqw, 100cqh * (var(--ratio, 4 / 3))); }
+  .picture img { display: block; width: 100%; height: 100%; }
+  .picture img:not([src]) { visibility: hidden; }
+  #grid { position: absolute; inset: 0; pointer-events: none; display: none; --l: #ffffff8c;
+          background: linear-gradient(var(--l) 0 0) 33.33% 0 / 1px 100% no-repeat, linear-gradient(var(--l) 0 0) 66.67% 0 / 1px 100% no-repeat,
+                      linear-gradient(var(--l) 0 0) 0 33.33% / 100% 1px no-repeat, linear-gradient(var(--l) 0 0) 0 66.67% / 100% 1px no-repeat,
+                      linear-gradient(#ff5050 0 0) 50% 50% / 1px 26px no-repeat, linear-gradient(#ff5050 0 0) 50% 50% / 26px 1px no-repeat; }
+  .with-grid #grid { display: block; }
+  #message { position: absolute; padding: 8px 14px; border-radius: 12px; background: #000000a6; color: #fff; text-align: center; }
+  #message:empty { display: none; }
+  #osd { display: none; position: absolute; left: 12px; top: 12px; padding: 6px 12px; border-radius: 10px; background: #000000a6; color: #fff;
+         font-weight: 550; font-variant-numeric: tabular-nums; }
+  .stage:fullscreen, .stage.full { max-height: none; width: 100%; aspect-ratio: auto; border-radius: 0; background: #000; }
+  .stage.full { position: fixed; inset: 0; z-index: 10; height: 100%; }
+  .stage:fullscreen #osd, .stage.full #osd { display: block; }
+  .stage.rec #osd { background: var(--rec); }
+  .about { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin: 12px 0; color: var(--muted);
+           font-variant-numeric: tabular-nums; }
+  .about b { color: var(--text); font-weight: 600; }
+  .main button { display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 56px; font-size: 16px; }
+  .more button { padding: 10px 6px; }
+  .main svg { width: 14px; height: 14px; fill: currentColor; }
+  #btnRec .dot { width: 12px; height: 12px; background: light-dark(#d63148, #ff7b88); }
+  #btnRec.rec { background: var(--rec); color: #fff; }
+  #btnRec.rec .dot { background: #fff; border-radius: 2px; }
+  kbd { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: 2px 6px; border-radius: 6px; background: var(--soft); color: var(--text); }
+  @media (hover: none) { .keys { display: none; } }
+
+  .field { display: grid; gap: 6px; font-weight: 550; }
+  .slider { display: grid; grid-template-columns: 8em minmax(0, 1fr) 2.6em 44px; align-items: center; gap: 4px 10px; min-height: 48px; }
+  .slider label { font-weight: 550; }
+  .slider output { text-align: right; font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .slider button { padding: 0; min-height: 36px; background: none; color: var(--muted); font-size: 18px; }
+  .slider button:hover { background: var(--hover); }
+  .slider button:disabled { opacity: .25; background: none; }
+  input[type=range] { width: 100%; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer;
+                      --track: linear-gradient(90deg, #5b6fe0, #a05fd0 var(--level, 0%), var(--hover) 0); }
+  input[type=range]::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: var(--track); }
+  input[type=range]::-moz-range-track { height: 10px; border-radius: 5px; background: var(--track); }
+  input[type=range]::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -7px; border-radius: 50%; background: #fff;
+                                            border: 0; box-shadow: 0 1px 5px #0006; }
+  input[type=range]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 5px #0006; }
+  #picture .row { margin: 8px 0 0; }
+  #controls { margin: 8px 0; }
+
+  .sharp { display: flex; align-items: center; gap: 16px; }
+  .sharp div { flex: 1; }
+  .sharp b { display: block; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .sharp small { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .meter { position: relative; height: 14px; margin-top: 12px; border-radius: 7px; background: var(--hover); overflow: hidden; }
+  .meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #1f74d4, #12a07f); transition: width .2s; }
+  .meter b { position: absolute; top: 0; bottom: 0; left: 0; width: 4px; background: #f7a944; }
+
+  .list { display: grid; }
+  .list > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 0;
+                border-top: 1px solid var(--line); }
+  .list > div:first-child { border-top: 0; }
+  .list dt { color: var(--muted); }
+  .list dd { flex: 1; text-align: right; font-weight: 550; overflow-wrap: anywhere; }
+  #files b { display: block; font-weight: 600; }
+  #files small { color: var(--muted); font-size: 13.5px; }
+  #files .row { flex-wrap: nowrap; margin: 0; }
+  #files .button, #files button { padding: 8px 12px; font-size: 14px; min-height: 40px; flex: none; display: grid; place-items: center; }
+  #volume { grid-template-columns: 8em minmax(0, 1fr) 2.6em; }
+  #case .row > button { flex: 1 1 auto; padding: 10px 8px; white-space: nowrap; }
+  #testOut { margin-top: 10px; }
+  #testOut:empty { display: none; }
+
+  .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tiles div { border-radius: 16px; padding: 12px 14px; color: #fff; background: var(--cpu); --bar: #fff; }
+  .tiles .memory { background: var(--memory); }
+  .tiles .frames { background: var(--frames); }
+  .tiles .warm { background: var(--warm); color: #43240a; }
+  .tiles .frames i, .tiles .warm i { visibility: hidden; }
+  .tiles dt { font-size: 13.5px; font-weight: 550; }
+  .tiles b { display: block; font-size: 27px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+  .tiles i { display: block; height: 5px; margin: 5px 0 7px; border-radius: 3px;  /* полоска: сколько занято */
+             background: linear-gradient(90deg, var(--bar) var(--used, 0%), #ffffff47 0); }
+  .tiles small { display: block; font-size: 13px; line-height: 1.35; }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
+  .facts div { padding: 10px 14px; border-radius: 14px; background: var(--soft); }
+  .facts dt { font-size: 13px; color: var(--muted); }
+  .facts dd { font-weight: 600; overflow-wrap: anywhere; }
+
+  #ota { display: grid; gap: 12px; }
+  #ota input { width: 100%; }
+  #ota input::file-selector-button { margin-right: 12px; padding: 4px 12px; border: 0; border-radius: 8px; font: inherit; font-weight: 550;
+                                     background: var(--tint); color: var(--text); cursor: pointer; }
+  #ota .meter:not(.busy) { display: none; }
+  #ota .meter, #ota .hint { margin: 0; }
+
+  #http .hint { margin: 0; font-size: 15px; }
+  h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .commands { display: grid; gap: 8px; }
+  .command { display: grid; grid-template: "title copy" "field field" "code code" / minmax(0, 1fr) auto; align-items: center; gap: 10px;
+             padding: 12px; border-radius: 14px; background: var(--soft); }
+  .command:not(:has(select, input)) { grid-template-areas: "title copy" "code code"; }
+  .command label { grid-area: title; font-weight: 600; }
+  .command small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .command .fields { grid-area: field; display: grid; gap: 8px; }
+  .command select, .command input { width: 100%; padding: 8px 10px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); }
+  .command button { grid-area: copy; width: 8.4em; padding: 10px 0; color: #fff; background: var(--cpu); }
+  .command button:hover { filter: brightness(1.12); }
+  .command code { grid-area: code; padding: 11px 12px; border-radius: 10px; background: #1c1e3a; color: #a9b0d6; overflow-wrap: anywhere;
+                  font: 13px/1.5 ui-monospace, "SF Mono", Menlo, Consolas, monospace; user-select: all; }
+  .command em { font-style: normal; color: #fff; }
+  .command mark { background: none; color: #ffd84d; }
+
+  #toast { position: fixed; left: 50%; bottom: 20px; z-index: 20; max-width: calc(100% - 32px); transform: translateX(-50%); padding: 11px 18px;
+           border-radius: 14px; background: #1c1e3a; color: #fff; box-shadow: var(--shadow); opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: 1; }
-  #toast.err { border-color: var(--bad); }
+  #toast.err { background: var(--rec); }
+
+  @media (min-width: 620px) {
+    .tiles, .facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .command { grid-template: "title field copy" "code code code" / minmax(0, 1fr) 13em auto; }
+    .command:not(:has(select, input)) { grid-template-areas: "title title copy" "code code code"; }
+  }
+  @media (min-width: 900px) {
+    main { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+    .column { display: grid; gap: 16px; min-width: 0; }
+    header, #board, #http { grid-column: 1 / -1; }
+    .tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .command, .command:not(:has(select, input)) { grid-template: "title field code copy" / 15em 12em minmax(0, 1fr) auto; }
+  }
+  @media (max-width: 899px) {  /* одна колонка: сначала то, что нужно рядом с видео */
+    #picture { order: 1; } #focus { order: 2; } #records { order: 3; } #case { order: 4; } #board { order: 5; } #http { order: 6; } #update { order: 7; }
+  }
+  @media (max-width: 619px) {
+    header h1 { flex-basis: calc(100% - 130px); }
+    #theme { order: -1; margin-left: auto; }
+    .logo, h1 { order: -2; }
+    .title h2 { flex-basis: 100%; }
+    .main button { padding: 10px 6px; }
+    .more { display: grid; grid-template-columns: 1fr 1fr; }
+    .slider { grid-template-columns: 7.5em minmax(0, 1fr) 2.3em 36px; gap: 4px 8px; }
+    #volume { grid-template-columns: 7.5em minmax(0, 1fr) 2.3em; }
+    #files .row { width: 100%; }
+    #files .button, #files button { flex: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <span class="dot" id="online" title="связь с камерой"></span>
-  <h1>P4 camera</h1>
-  <span class="addr" id="addr"></span>
-</header>
-
 <main>
-  <div>
-    <div class="stage" id="stage">
-      <img id="view" alt="">
-      <div class="grid" id="grid"></div>
-      <div class="osd" id="osd">—</div>
-      <div class="badge" id="badge">—</div>
-      <div class="msg" id="msg">подключение…</div>
-    </div>
-    <div class="toolbar center">
-      <button id="btnPlay" title="Пробел: показывать живую картинку. На карту ничего не пишется">▶ Старт</button>
-      <button id="btnStop" title="Пробел: остановить живую картинку. Запись на карту при этом не прерывается">■ Стоп</button>
-      <button id="btnRec" title="R: запись видео на microSD, от просмотра не зависит"><span class="rec-dot"></span>Запись</button>
-      <button id="btnSnap" title="S">Снимок</button>
-      <button id="btnFull" title="F">Во весь экран</button>
-      <button id="btnRotate" title="Перевернуть и отразить: камера стоит вверх ногами">Повернуть 180°</button>
-      <button id="btnGrid" title="G">Сетка</button>
-    </div>
-    <section class="files">
-      <h2>Записи на microSD <span id="sdFree" style="text-transform:none;letter-spacing:0"></span></h2>
-      <table id="files"></table>
-      <p class="hint">«Смотреть» — запись играет в окне камеры, потом сама возвращается живая картинка; «Старт» — вернуться раньше. Скачанные файлы AVI (MJPEG) открываются в VLC, mpv, ffmpeg.</p>
+  <header>
+    <div class="logo"></div>
+    <h1><span>P4 camera</span></h1>
+    <div class="pill" id="state"><span class="dot"></span><span id="link">подключаюсь…</span></div>
+    <div class="pill" id="version">версия —</div>
+    <button id="theme">
+      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
+      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg>
+    </button>
+  </header>
+
+  <div class="column">
+    <section>
+      <div class="title">
+        <h2>Видео с камеры</h2>
+        <div class="pill" id="show"><span class="dot"></span><span id="showText">подключаюсь…</span></div>
+        <div class="pill" id="rec"><span class="dot"></span><span id="recText">Запись не идёт</span></div>
+      </div>
+      <div class="screen" id="screen">
+        <div class="stage" id="stage">
+          <div class="picture"><img id="view" alt="Видео с камеры"><div id="grid"></div></div>
+          <div id="osd"></div>
+          <div id="message">подключаюсь…</div>
+        </div>
+      </div>
+      <div class="about"><span id="about">—</span><span id="recAbout"></span></div>
+      <div class="row main">
+        <button id="btnPlay" title="Пробел: показывать живую картинку. На карту ничего не пишется"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 .5v13L13 7z"/></svg>Старт</button>
+        <button id="btnStop" title="Пробел: остановить показ. Запись на карту при этом не прерывается"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1h12v12H1z"/></svg>Стоп</button>
+        <button id="btnRec" title="R: запись видео на microSD, от показа не зависит"><span class="dot"></span><span id="btnRecText">Запись</span></button>
+      </div>
+      <div class="row more">
+        <button id="btnSnap" title="S: сохранить кадр в файл">Снимок</button>
+        <button id="btnFull" title="F">Во весь экран</button>
+        <button id="btnRotate" title="Перевернуть и отразить: камера стоит вверх ногами">Повернуть 180°</button>
+        <button id="btnGrid" title="G">Сетка</button>
+      </div>
+      <p class="hint keys">Клавиши: <kbd>пробел</kbd> старт и стоп, <kbd>R</kbd> запись, <kbd>S</kbd> снимок, <kbd>F</kbd> во весь экран, <kbd>G</kbd> сетка</p>
     </section>
+
+    <details id="records" open>
+      <summary><h2>Записи на microSD</h2></summary>
+      <div class="about" style="margin-top:0"><span id="sdFree">—</span></div>
+      <div class="list" id="files"></div>
+      <p class="hint">«Смотреть» — запись играет в окне камеры, потом сама возвращается живая картинка; «Старт» — вернуться раньше. Скачанные файлы AVI открываются в VLC, mpv, ffmpeg.</p>
+    </details>
   </div>
 
-  <aside>
-    <section>
-      <h2>Изображение</h2>
-      <div class="row"><label for="mode">Режим</label><select id="mode"></select></div>
-      <div class="row"><label for="quality">Качество JPEG</label>
-        <input type="range" id="quality" min="10" max="95" step="5"><output id="qualityOut"></output></div>
-      <label class="check"><input type="checkbox" id="vflip"> Перевернуть по вертикали</label>
-      <label class="check"><input type="checkbox" id="hmirror"> Отразить по горизонтали</label>
-      <div id="ctrls"></div>
-    </section>
+  <div class="column">
+    <details id="picture" open>
+      <summary><h2>Изображение</h2></summary>
+      <label class="field">Режим<select id="mode"></select></label>
+      <div id="controls"></div>
+      <div class="row">
+        <button id="vflip">Перевернуть по вертикали</button>
+        <button id="hmirror">Отразить по горизонтали</button>
+      </div>
+      <div class="row"><button id="btnDefaults">Настройки по умолчанию</button></div>
+    </details>
 
-    <section>
-      <h2>Фокус</h2>
-      <div class="bar"><i id="focusBar"></i><b id="focusPeak"></b></div>
-      <div class="row"><label>Резкость</label><output id="focusVal" style="flex:1;text-align:left">—</output>
-        <button class="reset" id="focusReset">сбросить пик</button></div>
+    <details id="focus" open>
+      <summary><h2>Фокус</h2></summary>
+      <div class="sharp">
+        <div><b id="focusPercent">—</b><small id="focusVal">от лучшей резкости</small></div>
+        <button id="focusReset">Сбросить пик</button>
+      </div>
+      <div class="meter"><i id="focusBar"></i><b id="focusPeak"></b></div>
       <p class="hint">Вращайте объектив, пока полоса не дойдёт до жёлтой метки — максимума резкости. Считается по центру кадра.</p>
-    </section>
+    </details>
 
-    <section>
-      <h2>Проверка корпуса</h2>
-      <div class="row"><label for="vol">Громкость</label>
-        <input type="range" id="vol" min="0" max="100" step="5" value="60"><output id="volOut">60</output></div>
-      <div class="toolbar" style="margin-top:0">
+    <details id="case" open>
+      <summary><h2>Проверка корпуса</h2></summary>
+      <div class="slider" id="volume"><label for="vol">Громкость</label><input type="range" id="vol" min="0" max="100" step="5" value="60"><output>60</output></div>
+      <div class="row">
         <button id="tTone" title="1 кГц, 1 с">Тон 1 кГц</button>
         <button id="tSweep" title="200 Гц → 8 кГц за 5 с: ищите дребезг корпуса">Свип</button>
         <button id="tMic" title="3 с записи, потом проигрывание">Микрофон</button>
         <button id="tSd" title="8 МБ: запись, чтение, сверка">microSD</button>
-        <button id="tWifi" title="RSSI своей точки и скан эфира, 4–6 с">Wi-Fi</button>
+        <button id="tWifi" title="Сигнал своей точки и скан эфира, 4–6 с">Wi-Fi</button>
       </div>
-      <dl id="testOut" style="margin-top:10px"></dl>
-    </section>
+      <dl class="list" id="testOut"></dl>
+    </details>
 
-    <section>
-      <h2>Состояние</h2>
-      <dl id="status"></dl>
-    </section>
+    <details id="update">
+      <summary><h2>Обновление прошивки</h2></summary>
+      <form id="ota">
+        <label class="field">Файл build/p4-camera.bin<input type="file" id="otaFile" accept=".bin"></label>
+        <label class="field">Пароль<input type="password" id="otaPass" autocomplete="off" placeholder="OTA_PASSWORD из secrets.h"></label>
+        <button id="btnOta">Прошить</button>
+        <div class="meter" id="otaMeter"><i id="otaBar"></i></div>
+        <p class="hint" id="otaOut">Настройки сохраняются. Если новая прошивка не выйдет в сеть, камера вернётся на прежнюю.</p>
+      </form>
+    </details>
+  </div>
 
-    <section>
-      <h2>Обновление прошивки</h2>
-      <div class="row"><label for="otaFile">Файл .bin</label><input type="file" id="otaFile" accept=".bin"></div>
-      <div class="row"><label for="otaPass">Пароль</label><input type="password" id="otaPass" autocomplete="off"></div>
-      <div class="buttons"><button id="btnOta">Прошить</button></div>
-      <p class="hint" id="otaOut">build/p4-camera.bin; пароль — OTA_PASSWORD из secrets.h. Настройки сохраняются.</p>
-    </section>
+  <details id="board" open>
+    <summary><h2>Плата</h2></summary>
+    <dl class="tiles">
+      <div><dt>Ядро 0</dt><dd><b id="cpu0">—</b><i></i><small>сеть, страница, запись</small></dd></div>
+      <div><dt>Ядро 1</dt><dd><b id="cpu1">—</b><i></i><small>захват видео</small></dd></div>
+      <div class="memory"><dt>RAM</dt><dd><b id="ram">—</b><i></i><small id="ramText"></small><small id="ramMin"></small></dd></div>
+      <div class="memory"><dt>PSRAM</dt><dd><b id="psram">—</b><i></i><small id="psramText"></small><small id="psramMin"></small></dd></div>
+      <div class="frames"><dt>Кадры в секунду</dt><dd><b id="fps">—</b><i></i><small id="fpsText"></small><small id="fpsJpeg"></small></dd></div>
+      <div class="warm"><dt>Температура</dt><dd><b id="temp">—</b><i></i><small>внутри чипа</small></dd></div>
+    </dl>
+    <dl class="facts">
+      <div><dt>Wi-Fi</dt><dd id="wifi">—</dd></div>
+      <div><dt>Ethernet</dt><dd id="eth">—</dd></div>
+      <div><dt>Адрес</dt><dd id="addr">—</dd></div>
+      <div><dt>Обрывов Wi-Fi</dt><dd id="drops">—</dd></div>
+      <div><dt>Карта microSD</dt><dd id="sd">—</dd></div>
+      <div><dt>Последняя перезагрузка</dt><dd id="reset">—</dd></div>
+      <div><dt>Работает</dt><dd id="uptime">—</dd></div>
+      <div><dt>Зрители</dt><dd id="clients">—</dd></div>
+      <div><dt>Кодирование JPEG</dt><dd id="jpeg">—</dd></div>
+      <div><dt>Кадров с запуска</dt><dd id="frames">—</dd></div>
+      <div><dt>Сенсор</dt><dd id="sensor">—</dd></div>
+      <div><dt>Звук</dt><dd id="audio">—</dd></div>
+      <div><dt>Чип</dt><dd id="chip">—</dd></div>
+      <div><dt>Раздел прошивки</dt><dd id="slot">—</dd></div>
+      <div><dt>ESP-IDF</dt><dd id="idf">—</dd></div>
+    </dl>
+    <div class="row"><button id="btnRestart">Перезагрузить</button></div>
+  </details>
 
-    <section>
-      <div class="buttons">
-        <button id="btnDefaults">По умолчанию</button>
-        <button id="btnRestart" class="danger">Перезагрузить</button>
-      </div>
-    </section>
-  </aside>
+  <details id="http">
+    <summary><h2>Команды для терминала</h2></summary>
+    <p class="hint">Скопируйте команду, вставьте её в терминал и нажмите Enter. Кнопки здесь только копируют: на камеру ничего не уходит.</p>
+    <h3>Управлять камерой</h3>
+    <div class="commands" id="control"></div>
+    <h3>Проверить корпус</h3>
+    <div class="commands" id="test"></div>
+    <h3>Получить данные</h3>
+    <div class="commands" id="data"></div>
+  </details>
 </main>
-<div id="toast"></div>
-
+<div id="toast" role="status"></div>
 <script>
 const $ = id => document.getElementById(id);
-const CTRL_NAMES = { brightness: 'Яркость', contrast: 'Контраст', saturation: 'Насыщенность', hue: 'Оттенок' };
-let settings = null, statusFails = 0;
+const CONTROLS = {brightness: 'Яркость', contrast: 'Контраст', saturation: 'Насыщенность', hue: 'Оттенок'};
+let settings = null, last = null;  // последние ответы /api/settings и /api/status
 
 function toast(text, err) {
   const t = $('toast');
-  t.textContent = text; t.className = 'show' + (err ? ' err' : '');
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => t.className = '', 2500);
+  t.textContent = text;
+  t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => { t.className = ''; }, err ? 5000 : 2500);
 }
 
-async function api(path, body, method) {
-  const opt = body === undefined ? { method: method || 'GET' } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-  const r = await fetch(path, opt);
-  const data = await r.json().catch(() => ({}));
+// Тема: пока не нажали кнопку, как в системе.
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+function isDark() { return (document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light')) === 'dark'; }
+function showTheme() {
+  $('theme').classList.toggle('dark', isDark());
+  $('theme').title = $('theme').ariaLabel = isDark() ? 'Включить светлую тему' : 'Включить тёмную тему';
+}
+$('theme').onclick = () => {
+  document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
+  localStorage.setItem('theme', document.documentElement.dataset.theme);
+  showTheme();
+};
+systemDark.addEventListener('change', showTheme);
+showTheme();
+
+// Свёрнутые блоки остаются свёрнутыми и после обновления страницы.
+for (const d of document.querySelectorAll('details')) {
+  const saved = localStorage.getItem('open-' + d.id);
+  if (saved) d.open = saved === 'true';
+  d.addEventListener('toggle', () => localStorage.setItem('open-' + d.id, d.open));
+}
+
+async function api(path, body, method, timeout) {
+  const opt = body === undefined ? {method: method || 'GET'}
+    : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)};
+  if (timeout) opt.signal = AbortSignal.timeout(timeout);
+  const r = await fetch('/api/' + path, opt), data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.error || r.status + ' ' + r.statusText);
   return data;
 }
 
-/* ---------- поток ---------- */
-/* Что в окне: 'live' — живой поток, 'stop' — остановлен, 'replay' — запись с карты.
- * Запись на карту идёт отдельно и от этого не зависит. */
-const view = $('view');
-let mode = 'live', replay = null, viewSince = 0, lostPolls = 0, lastUptime = 0;
-
-function showMode() {
-  $('btnPlay').disabled = mode === 'live';
-  $('btnStop').disabled = mode === 'stop';
-  const recording = rec && rec.recording && mode !== 'replay';
-  $('badge').textContent = recording ? '● запись ' + fmtDur(rec.seconds)
-    : mode === 'live' ? 'прямой эфир' : mode === 'replay' ? '▶ ' + replay : 'остановлено';
-  $('badge').classList.toggle('rec', !!recording);
+// ---------------- числа и слова ----------------
+function dec(n) { return (Math.round(n * 10) / 10).toLocaleString('ru', {minimumFractionDigits: 1}); }
+function size(n) { return n >= 1048576 ? dec(n / 1048576) + '\u00a0МБ' : Math.round(n / 1024) + '\u00a0КБ'; }
+function gb(mb) { return dec(mb / 1024) + '\u00a0ГБ'; }
+function clock(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
+function ago(s) {
+  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return s < 60 ? s + ' с' : (d ? d + ' д ' : '') + (h ? h + ' ч ' : '') + m + ' мин';
 }
+function rows(box, list) {  // [название, значение, плохо ли]
+  box.replaceChildren(...list.map(([name, value, bad]) => {
+    const div = document.createElement('div');
+    div.append(Object.assign(document.createElement('dt'), {textContent: name}),
+      Object.assign(document.createElement('dd'), {textContent: value, className: bad ? 'bad' : ''}));
+    return div;
+  }));
+}
+
+// ---------------- видео ----------------
+// В окне живой поток (live), стоп-кадр (stop) или запись с карты (replay). Запись на карту от этого не зависит.
+// Поток /stream на странице один: второй зритель забрал бы часть канала и мешал прогонам стенда.
+const view = $('view');
+let mode = 'live', replay = '', since = 0, lostPolls = 0, uptime = 0, asleep = false, broken = false;
+
 function show(newMode, src) {
-  mode = newMode; viewSince = Date.now(); lostPolls = 0;
-  if (mode !== 'replay') replay = null;
-  view.src = src + (src.includes('?') ? '&' : '?') + 't=' + Date.now();
-  showMode();
+  mode = newMode;
+  since = Date.now();
+  lostPolls = 0;
+  asleep = broken = false;
+  view.src = src + '?t=' + since;
+  showState();
 }
 function startLive() { show('live', '/stream'); }
-function stopLive() { show('stop', '/capture'); }   /* последний кадр вместо потока: соединение закрывается */
-/* Запись с карты в том же окне: камера отдаёт кадры AVI как MJPEG с записанной скоростью. */
+function stopLive() { show('stop', '/capture'); }  // последний кадр вместо потока: соединение закрывается
 function playFile(name) {
   replay = name;
   show('replay', '/play/' + encodeURIComponent(name));
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  scrollTo({top: 0, behavior: 'smooth'});
 }
-view.onload = () => { $('msg').style.display = 'none'; };
+function showState() {
+  const r = last && last.record, recording = !!r && r.recording;
+  const [kind, text] = !last ? ['', uptime ? 'Нет связи' : 'подключаюсь…'] : broken ? ['', 'Нет картинки'] : lostPolls ? ['', 'Подключаюсь снова…']
+    : {live: ['on', 'Прямой эфир'], stop: ['', 'Показ остановлен'], replay: ['replay', replay]}[mode];
+  $('show').className = 'pill ' + kind;
+  $('showText').textContent = text;
+  $('rec').className = 'pill' + (recording ? ' rec' : '');
+  $('recText').textContent = recording ? 'Идёт запись ' + clock(r.seconds) : r ? 'Запись не идёт' : 'Запись: нет данных';
+  $('osd').textContent = text + (recording ? ', идёт запись ' + clock(r.seconds) : '');
+  for (const id of ['screen', 'stage', 'btnRec']) $(id).classList.toggle('rec', recording);
+  $('btnRecText').textContent = recording ? 'Остановить' : 'Запись';
+  $('recAbout').textContent = recording ? `${r.file}: ${size(r.bytes)}, ${dec(r.fps)} к/с` : '';
+  $('btnPlay').classList.toggle('on', mode === 'live');
+  $('btnStop').classList.toggle('on', mode === 'stop');
+}
+function fit() {  // рамка — по форме того кадра, который сейчас в окне
+  if (view.naturalWidth) $('stage').style.setProperty('--ratio', view.naturalWidth / view.naturalHeight);
+}
+view.onload = () => { broken = false; $('message').textContent = ''; fit(); showState(); };
 view.onerror = () => {
-  $('msg').style.display = '';
-  $('msg').textContent = mode === 'stop' ? 'нет картинки' : 'нет картинки, переподключение…';
-  const since = viewSince;
-  if (mode !== 'stop') setTimeout(() => { if (viewSince === since) startLive(); }, 2000);
+  if (!view.hasAttribute('src')) return;
+  broken = true;
+  $('message').textContent = mode === 'stop' ? 'нет картинки'
+    : last && last.stream.clients >= 3 ? 'камеру уже смотрят трое, жду места…' : 'нет картинки, подключаюсь снова…';
+  showState();
+  const failed = since;
+  if (mode !== 'stop') setTimeout(() => { if (since === failed && !asleep) startLive(); }, 2000);
 };
-/* Когда MJPEG обрывается или запись доиграла, браузер молчит, а картинка просто замирает.
- * Поэтому раз в секунду сверяемся с камерой: раздаёт ли она ещё то, что мы смотрим. */
+// Когда поток обрывается или запись доиграла, браузер молчит, а картинка просто замирает. Поэтому раз в
+// секунду сверяемся с камерой: раздаёт ли она ещё то, что мы смотрим.
 function checkView(s) {
-  const rebooted = s.uptime_s < lastUptime;
-  lastUptime = s.uptime_s;
-  if (mode === 'stop' || Date.now() - viewSince < 3000) return;
-  const active = mode === 'live' ? s.stream.clients : s.stream.replays;
-  lostPolls = active ? 0 : lostPolls + 1;
+  const rebooted = s.uptime_s < uptime;
+  uptime = s.uptime_s;
+  if (mode === 'stop' || asleep || Date.now() - since < 3000) return;
+  lostPolls = (mode === 'live' ? s.stream.clients : s.stream.replays) ? 0 : lostPolls + 1;
   if (rebooted || lostPolls >= 2) startLive();
 }
+// Скрытая вкладка через 5 секунд отпускает поток: на неё никто не смотрит, а канал она занимает.
+document.addEventListener('visibilitychange', () => {
+  clearTimeout(checkView.sleep);
+  if (document.hidden) {
+    checkView.sleep = setTimeout(() => { if (mode === 'live') { asleep = true; view.removeAttribute('src'); } }, 5000);
+  } else if (asleep) startLive();
+});
+
 $('btnPlay').onclick = startLive;
 $('btnStop').onclick = stopLive;
-
 $('btnSnap').onclick = async () => {
   try {
     const r = await fetch('/capture?t=' + Date.now());
     if (!r.ok) throw new Error(r.status);
-    const blob = await r.blob();
-    const ts = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `p4cam-${ts}.jpg`; a.click();
+    const blob = await r.blob(), a = document.createElement('a'), now = new Date();
+    const stamp = new Date(now - now.getTimezoneOffset() * 60000).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    a.href = URL.createObjectURL(blob);
+    a.download = `p4cam-${stamp}.jpg`;
+    a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    toast(`снимок ${(blob.size / 1024).toFixed(0)} КБ`);
+    toast(`снимок ${size(blob.size)}`);
   } catch (e) { toast('снимок не получился: ' + e.message, true); }
 };
 
-$('btnFull').onclick = () => {
-  const st = $('stage');
+const stage = $('stage');
+function toggleFull() {
   if (document.fullscreenElement) document.exitFullscreen();
-  else if (st.requestFullscreen) st.requestFullscreen().catch(() => st.classList.toggle('full'));
-  else st.classList.toggle('full');
-};
-$('btnGrid').onclick = () => {
-  $('stage').classList.toggle('with-grid');
-  $('btnGrid').classList.toggle('on', $('stage').classList.contains('with-grid'));
-};
+  else if (stage.classList.contains('full') || !stage.requestFullscreen) stage.classList.toggle('full');  // iPhone
+  else stage.requestFullscreen().catch(() => stage.classList.add('full'));
+}
+$('btnFull').onclick = toggleFull;
+stage.onclick = () => { if (document.fullscreenElement || stage.classList.contains('full')) toggleFull(); };
+$('btnGrid').onclick = () => $('btnGrid').classList.toggle('on', stage.classList.toggle('with-grid'));
 $('btnRotate').onclick = () => {
   if (!settings) return;
   const on = !(settings.vflip && settings.hmirror);
-  save({ vflip: on, hmirror: on });
+  save({vflip: on, hmirror: on});
 };
 
+const KEYS = {s: 'btnSnap', ы: 'btnSnap', f: 'btnFull', а: 'btnFull', g: 'btnGrid', п: 'btnGrid', r: 'btnRec', к: 'btnRec'};
+let tabbing = false;  // по странице ходят клавишей Tab: тогда пробел нажимает выбранную кнопку, как обычно
+document.addEventListener('pointerdown', () => { tabbing = false; });
 document.addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
-  if (e.ctrlKey || e.metaKey || e.altKey) return; /* Ctrl+R — перезагрузка страницы, а не запись */
-  if (e.key === ' ') { e.preventDefault(); (mode === 'stop' ? startLive : stopLive)(); }
-  else if (e.key === 's' || e.key === 'ы') $('btnSnap').click();
-  else if (e.key === 'f' || e.key === 'а') $('btnFull').click();
-  else if (e.key === 'g' || e.key === 'п') $('btnGrid').click();
-  else if (e.key === 'r' || e.key === 'к') $('btnRec').click();
+  if (e.key === 'Tab') tabbing = true;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;  // Ctrl+R — обновить страницу, а не запись
+  if (e.target.matches('select, input:not([type=range])')) return;
+  if (e.key === ' ') {
+    if (e.target.matches('button, summary, a')) {
+      if (tabbing) return;
+      e.target.blur();  // иначе кнопка, по которой щёлкнули раньше, сработала бы ещё раз
+    }
+    e.preventDefault();
+    (mode === 'stop' ? startLive : stopLive)();
+  } else if (KEYS[e.key.toLowerCase()]) $(KEYS[e.key.toLowerCase()]).click();
 });
 
-/* ---------- настройки ---------- */
+// ---------------- настройки картинки ----------------
+const sliders = {}, timers = {};
+function later(key, fn) {
+  clearTimeout(timers[key]);
+  timers[key] = setTimeout(() => { delete timers[key]; fn(); }, 300);
+}
+function level(input) {
+  input.style.setProperty('--level', 100 * (input.value - input.min) / (input.max - input.min) + '%');
+}
+function slider(key, name, c, send) {
+  const row = document.createElement('div'), label = document.createElement('label'), input = document.createElement('input'),
+    out = document.createElement('output'), reset = document.createElement('button');
+  row.className = 'slider';
+  label.textContent = name;
+  label.htmlFor = input.id = 'slider-' + key;
+  Object.assign(input, {type: 'range', min: c.min, max: c.max, step: c.step});
+  Object.assign(reset, {textContent: '↺', title: 'по умолчанию: ' + c.default});
+  reset.ariaLabel = name + ': вернуть по умолчанию';
+  input.oninput = () => { out.textContent = input.value; level(input); later(key, () => send(+input.value)); };
+  reset.onclick = () => send(null);
+  row.append(label, input, out, reset);
+  $('controls').append(row);
+  return sliders[key] = {
+    show(value) {
+      if (timers[key] || input.matches(':active')) return;  // ползунок сейчас двигают
+      input.value = value;
+      out.textContent = value;
+      reset.disabled = value === c.default;
+      level(input);
+    },
+  };
+}
 function modeKey(m) { return `${m.width}x${m.height}@${m.fps}`; }
+function modeName(m) { return `${m.width}×${m.height}, ${m.fps} к/с`; }
 
 function render(s) {
   settings = s;
-  const sel = $('mode');
-  sel.innerHTML = '';
-  for (const m of s.modes) {
-    const o = document.createElement('option');
-    o.value = modeKey(m);
-    o.textContent = `${m.width}×${m.height}, ${m.fps} к/с`;
-    sel.appendChild(o);
-  }
-  sel.value = modeKey(s.mode);
-  $('quality').value = s.quality; $('qualityOut').textContent = s.quality;
-  $('vflip').checked = s.vflip; $('hmirror').checked = s.hmirror;
-  $('btnRotate').classList.toggle('on', s.vflip && s.hmirror);
-
-  const box = $('ctrls');
-  box.innerHTML = '';
+  options($('mode'), s.modes.map(m => [modeKey(m), modeName(m)]), modeKey(s.mode));
+  // 80 — качество по умолчанию в settings.c
+  (sliders.quality || slider('quality', 'Качество JPEG', {min: 10, max: 95, step: 5, default: 80}, v => save({quality: v ?? 80}))).show(s.quality);
   for (const [key, c] of Object.entries(s.controls)) {
-    if (!c.supported) continue;
-    const row = document.createElement('div');
-    row.className = 'row';
-    row.innerHTML = `<label>${CTRL_NAMES[key] || key}</label>
-      <input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}">
-      <output>${c.value}</output><button class="reset" title="по умолчанию: ${c.default}">↺</button>`;
-    const [input, out, reset] = [row.querySelector('input'), row.querySelector('output'), row.querySelector('button')];
-    input.oninput = () => { out.textContent = input.value; debounced(key, () => save({ controls: { [key]: +input.value } })); };
-    reset.onclick = () => save({ controls: { [key]: null } });
-    box.appendChild(row);
+    if (c.supported) (sliders[key] || slider(key, CONTROLS[key] || key, c, v => save({controls: {[key]: v}}))).show(c.value);
   }
+  for (const id of ['vflip', 'hmirror']) { $(id).classList.toggle('on', s[id]); $(id).ariaPressed = s[id]; }
+  $('btnRotate').classList.toggle('on', s.vflip && s.hmirror);
+  fillCommands();
 }
-
-const timers = {};
-function debounced(key, fn) { clearTimeout(timers[key]); timers[key] = setTimeout(fn, 300); }
-
 async function save(patch) {
-  try { render(await api('/api/settings', patch)); }
+  try { render(await api('settings', patch)); }
   catch (e) { toast('не применилось: ' + e.message, true); load(); }
 }
 async function load() {
-  try { render(await api('/api/settings')); } catch (e) { setTimeout(load, 3000); }
+  try { render(await api('settings')); } catch (e) { if (!settings) setTimeout(load, 3000); }
 }
-
 $('mode').onchange = e => {
-  const [wh, fps] = e.target.value.split('@'), [w, h] = wh.split('x');
-  toast('смена режима…');
-  save({ mode: { width: +w, height: +h, fps: +fps } });
+  toast('меняю режим…');
+  save({mode: settings.modes.find(m => modeKey(m) === e.target.value)});
 };
-$('quality').oninput = e => { $('qualityOut').textContent = e.target.value; debounced('q', () => save({ quality: +e.target.value })); };
-$('vflip').onchange = e => save({ vflip: e.target.checked });
-$('hmirror').onchange = e => save({ hmirror: e.target.checked });
+$('vflip').onclick = () => settings && save({vflip: !settings.vflip});
+$('hmirror').onclick = () => settings && save({hmirror: !settings.hmirror});
 $('btnDefaults').onclick = async () => {
-  try { render(await api('/api/defaults', {})); toast('настройки по умолчанию'); } catch (e) { toast(e.message, true); }
+  if (!confirm('Вернуть настройки картинки по умолчанию: режим, качество, поворот, яркость и остальное?')) return;
+  try { render(await api('defaults', {})); toast('настройки по умолчанию'); } catch (e) { toast(e.message, true); }
 };
+addEventListener('focus', load);  // настройки могли поменять командой в терминале
+
+// ---------------- перезагрузка и обновление прошивки ----------------
+// Ждём, пока камера не ответит уже после перезагрузки, и открываем страницу заново: она могла обновиться.
+async function reopen() {
+  const from = Date.now();
+  for (;;) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    try { if ((await api('status', undefined, 'GET', 2000)).uptime_s < (Date.now() - from) / 1000) return location.reload(); }
+    catch (e) { /* ещё запускается */ }
+  }
+}
 $('btnRestart').onclick = async () => {
   if (!confirm('Перезагрузить камеру?')) return;
-  try { await api('/api/restart', {}); } catch (e) {}
-  toast('перезагрузка…');
-  setTimeout(() => location.reload(), 6000);
+  try { await api('restart', {}); } catch (e) { /* ответ мог не успеть */ }
+  toast('перезагружаю…');
+  reopen();
 };
-
-/* ---------- обновление прошивки ---------- */
-$('btnOta').onclick = () => {
-  const file = $('otaFile').files[0], out = $('otaOut'), b = $('btnOta');
+$('ota').onsubmit = ev => {
+  ev.preventDefault();
+  const file = $('otaFile').files[0], button = $('btnOta'), x = new XMLHttpRequest();  // fetch не показывает, сколько отправлено
   if (!file) return toast('выберите файл p4-camera.bin', true);
-  const x = new XMLHttpRequest();   /* fetch не показывает, сколько уже отправлено */
-  const done = (text, err) => { out.textContent = text; toast(text, err); b.disabled = !err; };
+  const done = (text, err) => {
+    $('otaOut').textContent = text;
+    $('otaMeter').classList.remove('busy');
+    toast(text, err);
+    button.disabled = !err;
+  };
   x.open('POST', '/api/ota');
   try { x.setRequestHeader('X-OTA-Password', $('otaPass').value); } catch (e) { return toast('неверный пароль', true); }
-  x.upload.onprogress = e => { out.textContent = `отправлено ${Math.round(100 * e.loaded / e.total)}%`; };
+  x.upload.onprogress = e => {
+    const percent = Math.round(100 * e.loaded / e.total);
+    $('otaBar').style.width = percent + '%';
+    $('otaOut').textContent = percent < 100 ? `отправлено ${percent} %` : 'камера проверяет файл…';
+  };
   x.onerror = () => done('связь оборвалась, камера осталась на прежней прошивке', true);
   x.onload = () => {
     let r = {};
-    try { r = JSON.parse(x.responseText); } catch (e) {}
+    try { r = JSON.parse(x.responseText); } catch (e) { /* ниже: код ответа */ }
     if (x.status !== 200) return done(r.error || `ошибка ${x.status}`, true);
-    done(`записана ${r.version}, перезагрузка…`);
-    setTimeout(() => location.reload(), 12000);
+    done(`записана ${r.version}, перезагружаю…`);
+    reopen();
   };
-  b.disabled = true;
+  button.disabled = true;
+  $('otaMeter').classList.add('busy');
   x.send(file);
 };
 
-/* ---------- запись на карту ---------- */
-let rec = null;
-function fmtDur(s) { s = Math.floor(s); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; }
-function showRec(r) {
-  const was = rec && rec.recording;
-  rec = r;
-  const b = $('btnRec');
-  b.classList.toggle('rec', r.recording);
-  b.innerHTML = r.recording
-    ? `<span class="rec-dot"></span>Остановить запись ${fmtDur(r.seconds)} · ${fmtBytes(r.bytes)} · ${r.fps} к/с`
-    : '<span class="rec-dot"></span>Запись';
-  showMode();
-  if (was && !r.recording) {
-    if (r.error) toast(`запись остановлена: ${r.error}`, true);
-    loadFiles();
-  }
-}
+// ---------------- запись на карту ----------------
+let files = [], commands = 0;  // commands: ответ /api/status, ушедший раньше команды, уже устарел
 $('btnRec').onclick = async () => {
-  const b = $('btnRec');
+  const b = $('btnRec'), on = !(last && last.record.recording);
+  if (b.disabled) return;
   b.disabled = true;
+  commands++;
   try {
-    const on = !(rec && rec.recording);
-    const r = await api('/api/record', { on });
-    showRec(r);
-    toast(on ? `запись в ${r.file}` : `сохранено: ${r.file}, ${fmtDur(r.seconds)}, ${fmtBytes(r.bytes)}`);
-    if (!on) loadFiles();
+    const r = await api('record', {on});
+    commands++;
+    if (last) last.record = r;
+    showState();
+    toast(on ? `пишу в ${r.file}` : `сохранено: ${r.file}, ${clock(r.seconds)}, ${size(r.bytes)}`);
+    loadFiles();
   } catch (e) { toast(e.message, true); }
   b.disabled = false;
 };
+function button(text, title, onclick) { return Object.assign(document.createElement('button'), {textContent: text, title, onclick}); }
 async function loadFiles() {
-  try {
-    const d = await api('/api/files');
-    $('sdFree').textContent = d.mounted ? `· свободно ${(d.free_mb / 1024).toFixed(1)} из ${(d.size_mb / 1024).toFixed(1)} ГБ` : '· карты нет';
-    const files = d.files.sort((a, b) => b.name.localeCompare(a.name));
-    $('files').innerHTML = files.length ? files.map(f => {
-      const busy = rec && rec.recording && rec.file === f.name;
-      return `<tr><td>${f.name}</td><td class="num">${fmtBytes(f.bytes)}</td><td class="act">` +
-        (busy ? 'пишется…' : (/\.avi$/i.test(f.name) && f.bytes ? `<button data-play="${f.name}">смотреть</button> ` : '') +
-          `<a class="btn" href="/sd/${encodeURIComponent(f.name)}" download>скачать</a> ` +
-          `<button class="danger" data-del="${f.name}">удалить</button>`) + '</td></tr>';
-    }).join('') : `<tr><td class="num" style="text-align:left">${d.mounted ? 'записей нет' : 'вставьте карту FAT32'}</td></tr>`;
-  } catch (e) { $('files').innerHTML = `<tr><td>${e.message}</td></tr>`; }
+  try { showFiles(await api('files')); } catch (e) { $('sdFree').textContent = 'список не получен: ' + e.message; }
 }
-$('files').onclick = async e => {
-  if (e.target.dataset && e.target.dataset.play) { playFile(e.target.dataset.play); return; }
-  const name = e.target.dataset && e.target.dataset.del;
-  if (!name || !confirm(`Удалить ${name}?`)) return;
-  try { await api('/api/files?name=' + encodeURIComponent(name), undefined, 'DELETE'); toast('удалено'); } catch (err) { toast(err.message, true); }
-  loadFiles();
-};
+function showFiles(d) {
+  files = d.files.sort((a, b) => b.name.localeCompare(a.name));
+  $('sdFree').textContent = !d.mounted ? 'Карты нет. Вставьте карту FAT32'
+    : (files.length ? '' : 'Записей нет. ') + `Свободно ${gb(d.free_mb)} из ${gb(d.size_mb)}`;
+  $('files').replaceChildren(...files.map(f => {
+    const row = document.createElement('div'), about = document.createElement('div'), actions = document.createElement('div');
+    const busy = last && last.record.recording && last.record.file === f.name;
+    about.append(Object.assign(document.createElement('b'), {textContent: f.name}),
+      Object.assign(document.createElement('small'), {textContent: busy ? 'пишется…' : size(f.bytes)}));
+    actions.className = 'row';
+    if (!busy) {
+      if (/\.avi$/i.test(f.name) && f.bytes) actions.append(button('Смотреть', 'Проиграть в окне камеры', () => playFile(f.name)));
+      actions.append(Object.assign(document.createElement('a'),
+        {className: 'button', textContent: 'Скачать', href: '/sd/' + encodeURIComponent(f.name), download: f.name}));
+      actions.append(button('Удалить', '', async () => {
+        if (!confirm(`Удалить ${f.name}?`)) return;
+        try { showFiles(await api('files?name=' + encodeURIComponent(f.name), undefined, 'DELETE')); toast('удалено'); }
+        catch (e) { toast(e.message, true); loadFiles(); }
+      }));
+    }
+    row.append(about, actions);
+    return row;
+  }));
+  fillCommands();
+}
 
-/* ---------- проверка корпуса ---------- */
-$('vol').oninput = () => { $('volOut').textContent = $('vol').value; };
-const vol = () => +$('vol').value;
-function testShow(rows) { $('testOut').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join(''); }
-async function test(btn, title, fn) {
-  btn.disabled = true;
-  testShow([[title, 'идёт…']]);
-  try { testShow(await fn()); } catch (e) { testShow([[title, 'ошибка: ' + e.message]]); }
-  btn.disabled = false;
+// ---------------- проверка корпуса ----------------
+const vol = $('vol');
+vol.oninput = () => { vol.nextElementSibling.textContent = vol.value; level(vol); };
+level(vol);
+async function test(button, name, fn) {
+  button.disabled = true;
+  rows($('testOut'), [[name, 'идёт…']]);
+  try { rows($('testOut'), await fn()); } catch (e) { rows($('testOut'), [[name, 'ошибка: ' + e.message, true]]); }
+  button.disabled = false;
 }
 $('tTone').onclick = e => test(e.target, 'Тон', async () => {
-  await api('/api/test/tone', { freq: 1000, ms: 1000, volume: vol() });
-  return [['Тон', '1 кГц, 1 с — слышно?']];
+  await api('test/tone', {freq: 1000, ms: 1000, volume: +vol.value});
+  return [['Тон', '1 кГц, 1 с. Слышно?']];
 });
 $('tSweep').onclick = e => test(e.target, 'Свип', async () => {
-  await api('/api/test/tone', { freq: 200, freq_to: 8000, ms: 5000, volume: vol() });
+  await api('test/tone', {freq: 200, freq_to: 8000, ms: 5000, volume: +vol.value});
   return [['Свип', '200 Гц → 8 кГц, 5 с: слушайте дребезг']];
 });
 $('tMic').onclick = e => test(e.target, 'Микрофон', async () => {
-  const r = await api('/api/test/mic', { ms: 3000, playback: true, volume: vol() });
-  return [['Микрофон', `RMS ${r.rms_dbfs} дБFS · пик ${r.peak_dbfs} дБFS`], ['', 'запись проигрывается в динамик']];
+  const r = await api('test/mic', {ms: 3000, playback: true, volume: +vol.value});
+  return [['Средний уровень', dec(r.rms_dbfs) + ' дБFS'], ['Пик', dec(r.peak_dbfs) + ' дБFS'], ['Динамик', 'играет эту запись']];
 });
 $('tSd').onclick = e => test(e.target, 'microSD', async () => {
-  const r = await api('/api/test/sd', { mb: 8 });
-  return [
-    ['Карта', `${r.type} ${r.name} · ${(r.size_mb / 1024).toFixed(1)} ГБ`],
-    ['Шина', `${r.bus_width} бит · ${(r.freq_khz / 1000).toFixed(0)} МГц`],
-    ['Запись', `${r.write_mbs} МБ/с`], ['Чтение', `${r.read_mbs} МБ/с`],
-    ['Сверка', r.verify_ok ? 'OK' : '<span style="color:var(--bad)">ОШИБКА</span>'],
-  ];
+  const r = await api('test/sd', {mb: 8});
+  loadFiles();
+  return [['Карта', `${r.type} ${r.name}, ${gb(r.size_mb)}`], ['Шина', `${r.bus_width} бит, ${Math.round(r.freq_khz / 1000)} МГц`],
+    ['Запись', dec(r.write_mbs) + ' МБ/с'], ['Чтение', dec(r.read_mbs) + ' МБ/с'],
+    ['Сверка', r.verify_ok ? 'данные целы' : 'ДАННЫЕ ИСПОРЧЕНЫ', !r.verify_ok]];
 });
 $('tWifi').onclick = e => test(e.target, 'Wi-Fi', async () => {
-  const r = await api('/api/test/wifi');
-  const rows = [];
-  if (r.connected) {
-    const c = r.connected;
-    rows.push(['Своя точка', `${c.ssid} · канал ${c.channel}`]);
-    rows.push(['RSSI', `${c.rssi_avg} дБм (${c.rssi_min}…${c.rssi_max}, ${c.samples} замеров)`]);
-  } else rows.push(['Своя точка', 'не подключено']);
-  if (r.scan_error) rows.push(['Скан', r.scan_error]);
-  r.aps.slice(0, 8).forEach(a => rows.push([a.ssid || '(скрытая)', `${a.rssi} дБм · к ${a.channel}`]));
-  return rows;
+  const r = await api('test/wifi'), c = r.connected;
+  return [...c ? [['Своя точка', `${c.ssid}, канал ${c.channel}`],
+    ['Сигнал', `${dec(c.rssi_avg)} дБм (${c.rssi_min}…${c.rssi_max}, ${c.samples} замеров)`]] : [['Своя точка', 'не подключено', true]],
+  ...r.scan_error ? [['Скан', r.scan_error, true]] : [],
+  ...r.aps.slice(0, 8).map(a => [a.ssid || '(скрытая)', `${a.rssi} дБм, канал ${a.channel}`])];
 });
 
-/* ---------- состояние ---------- */
-function fmtBytes(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' МБ' : (n / 1024).toFixed(0) + ' КБ'; }
-function fmtUptime(s) {
-  const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
-  return (d ? d + ' д ' : '') + (h ? h + ' ч ' : '') + m + ' мин';
+// ---------------- плата ----------------
+const RESET_TEXT = {power_on: 'включили питание или нажали RST', restart: 'команда или обновление', crash: 'сбой прошивки',
+  watchdog: 'зависание, сработал сторожевой таймер', brownout: 'просело питание', usb: 'команда по USB'};
+function text(id, value, bad) { $(id).textContent = value; $(id).className = bad ? 'bad' : ''; }
+function usage(id, percent) {
+  $(id).textContent = percent === null ? '—' : Math.round(percent) + ' %';
+  $(id).parentNode.style.setProperty('--used', (percent || 0) + '%');
 }
-async function poll() {
-  try {
-    const s = await api('/api/status');
-    statusFails = 0;
-    $('online').classList.add('on');
-    const st = s.stream, n = s.net;
-    showRec(s.record);
-    checkView(s);
-    const ip = n.eth.ip || n.wifi.ip;
-    $('addr').textContent = `${s.hostname}.local${ip ? ' · ' + ip : ''}`;
-    $('osd').textContent = `${st.width}×${st.height} · ${st.encode_fps || st.capture_fps} к/с · ${(st.jpeg_bytes / 1024).toFixed(0)} КБ`;
-    const rows = [
-      ['Сенсор', `${s.sensor.name} (${s.sensor.pid})`],
-      ['Режим', `${st.width}×${st.height}, ${st.fps_nominal} к/с`],
-      ['С сенсора', `${st.capture_fps} к/с`],
-      ['JPEG', `${st.encode_fps} к/с · ${st.encode_ms} мс · ${fmtBytes(st.jpeg_bytes)}`],
-      ['Кадры', `${st.frames} · ошибок ${st.errors} · пропущено ${st.dropped}`],
-      ['Зрители', st.clients],
-      ['Ethernet', n.eth.link ? `${n.eth.ip || 'нет адреса'} · ${n.eth.speed_mbps} Мбит/с` : 'нет линка'],
-      ['Wi-Fi', !n.wifi.configured ? 'выключен' : n.wifi.connected ? `${n.wifi.ip} · ${n.wifi.ssid} · ${n.wifi.rssi} дБм` : `подключение к ${n.wifi.ssid}…`],
-      ['microSD', s.periph.sd.mounted ? `${s.periph.sd.type} ${s.periph.sd.name} · ${(s.periph.sd.size_mb / 1024).toFixed(1)} ГБ · своб. ${(s.periph.sd.free_mb / 1024).toFixed(1)} ГБ` : 'нет карты'],
-      ['Звук', s.periph.audio ? 'ES8311 OK' : 'кодек не найден'],
-      ['Память', `PSRAM ${fmtBytes(s.mem.psram_free)} · внутр. ${fmtBytes(s.mem.internal_free)}`],
-      ['Работает', fmtUptime(s.uptime_s)],
-      ['Прошивка', `${s.fw.version} · ${s.fw.idf} · ${s.fw.slot}${s.fw.trial ? ', на испытании' : ''}`],
-      ['Чип', `ESP32-P4 ${s.chip_rev}`],
-    ];
-    $('status').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-  } catch (e) {
-    if (++statusFails >= 2) $('online').classList.remove('on');
+function showStatus(s) {
+  const was = last && last.record.recording, st = s.stream, eth = s.net.eth, wifi = s.net.wifi, sd = s.periph.sd, mem = s.mem;
+  last = s;
+  $('state').className = 'pill on';
+  $('link').textContent = 'на связи';
+  $('version').textContent = `${s.fw.version} от ${s.fw.built}` + (s.fw.trial ? ', на испытании' : '');
+  if (was !== null && was !== s.record.recording) {
+    if (was && s.record.error) toast('запись остановлена: ' + s.record.error, true);
+    loadFiles();
   }
+  checkView(s);
+  showState();
+  $('about').replaceChildren(Object.assign(document.createElement('b'), {textContent: `${st.width}×${st.height}`}),
+    `, ${dec(st.encode_fps || st.capture_fps)} к/с` + (st.jpeg_bytes ? `, кадр ${size(st.jpeg_bytes)}` : ''));
+  if (settings && (st.width !== settings.mode.width || st.height !== settings.mode.height)) load();
+
+  s.cpu.forEach((percent, core) => usage('cpu' + core, percent));
+  usage('ram', 100 - 100 * mem.internal_free / mem.internal_total);
+  usage('psram', 100 - 100 * mem.psram_free / mem.psram_total);
+  text('ramText', 'свободно ' + size(mem.internal_free));
+  text('ramMin', 'минимум ' + size(mem.internal_min_free));
+  text('psramText', 'свободно ' + size(mem.psram_free));
+  text('psramMin', 'минимум ' + size(mem.psram_min_free));
+  text('fps', dec(st.capture_fps));
+  text('fpsText', `с сенсора, предел ${st.fps_nominal}`);
+  text('fpsJpeg', st.encode_fps ? 'в JPEG ' + dec(st.encode_fps) : 'в JPEG 0: никто не смотрит');
+  text('temp', s.chip_temp_c === null ? 'нет данных' : dec(s.chip_temp_c) + ' °C');
+
+  text('wifi', !wifi.configured ? 'выключен: прошивка собрана без secrets.h' : !wifi.connected ? `подключаюсь к ${wifi.ssid}…`
+    : `${wifi.ssid}, ${wifi.rssi} дБм, ${wifi.rssi >= -60 ? 'сильный' : wifi.rssi >= -72 ? 'средний' : 'слабый'}, канал\u00a0${wifi.channel}`);
+  text('eth', eth.link ? `${eth.ip || 'нет адреса'}, ${eth.speed_mbps} Мбит/с` : 'кабель не подключён');
+  text('addr', [s.hostname + '.local', eth.ip, wifi.ip].filter(Boolean).join(', '));
+  text('drops', wifi.drops || 'не было');
+  text('sd', sd.mounted ? `${sd.type} ${sd.name}, свободно ${gb(sd.free_mb)} из ${gb(sd.size_mb)}` : 'нет карты');
+  text('reset', RESET_TEXT[s.reset] || 'причина неизвестна', ['crash', 'watchdog', 'brownout'].includes(s.reset));
+  text('uptime', ago(s.uptime_s));
+  const others = st.clients - (mode === 'live' && !broken ? 1 : 0);
+  text('clients', others > 0 ? `${st.clients}: канал делится на всех` : st.clients ? 'только эта страница' : 'никто не смотрит');
+  text('jpeg', `${dec(st.encode_ms)} мс на кадр, кадр ${size(st.jpeg_bytes)}`);
+  text('frames', `${st.frames.toLocaleString('ru')}, ошибок ${st.errors}, пропущено ${st.dropped}`);
+  text('sensor', `${s.sensor.name} (${s.sensor.pid}), ${st.width}×${st.height}`);
+  text('audio', s.periph.audio ? 'кодек ES8311 работает' : 'кодек не найден', !s.periph.audio);
+  text('chip', 'ESP32-P4 ' + s.chip_rev);
+  text('slot', s.fw.slot + (s.fw.trial ? ', на испытании: не выключайте камеру' : ', подтверждена'));
+  text('idf', s.fw.idf);
+}
+let fails = 0;
+// Скрытая вкладка камеру не опрашивает: во время замеров это лишний трафик.
+async function poll() {
+  if (!document.hidden) {
+    const before = commands;
+    try { const s = await api('status', undefined, 'GET', 5000); fails = 0; if (commands === before) showStatus(s); }
+    catch (e) {
+      if (++fails >= 2) {
+        last = null;
+        $('state').className = 'pill';
+        $('link').textContent = 'камера не отвечает';
+        showState();
+      }
+    }
+  }
+  setTimeout(poll, 1000);
 }
 
-/* ---------- фокус: дисперсия лапласиана по центру кадра ---------- */
-const fc = document.createElement('canvas');
-fc.width = 160; fc.height = 120;
-const fctx = fc.getContext('2d', { willReadFrequently: true });
-let focusPeak = 0;
-function focus() {
-  if (!view.naturalWidth) return;
-  const sw = view.naturalWidth / 3, sh = view.naturalHeight / 3;
-  try { fctx.drawImage(view, sw, sh, sw, sh, 0, 0, fc.width, fc.height); } catch (e) { return; }
-  const px = fctx.getImageData(0, 0, fc.width, fc.height).data, W = fc.width, H = fc.height;
-  const g = new Float32Array(W * H);
-  for (let i = 0; i < W * H; i++) g[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+// ---------------- фокус: дисперсия лапласиана по центру кадра ----------------
+const W = 160, H = 120, canvas = Object.assign(document.createElement('canvas'), {width: W, height: H});
+const pixels = canvas.getContext('2d', {willReadFrequently: true}), grey = new Float32Array(W * H);
+let peak = 0;
+function sharpness() {
+  fit();
+  if (!view.naturalWidth || !$('focus').open || document.hidden) return;
+  const w = view.naturalWidth / 3, h = view.naturalHeight / 3;
+  try { pixels.drawImage(view, w, h, w, h, 0, 0, W, H); } catch (e) { return; }
+  const px = pixels.getImageData(0, 0, W, H).data;
+  for (let i = 0; i < W * H; i++) grey[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
   let sum = 0, sum2 = 0, n = 0;
   for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
-    const i = y * W + x, l = 4 * g[i] - g[i - 1] - g[i + 1] - g[i - W] - g[i + W];
+    const i = y * W + x, l = 4 * grey[i] - grey[i - 1] - grey[i + 1] - grey[i - W] - grey[i + W];
     sum += l; sum2 += l * l; n++;
   }
   const v = sum2 / n - (sum / n) ** 2;
-  focusPeak = Math.max(focusPeak, v);
-  $('focusVal').textContent = v.toFixed(0) + (focusPeak ? ` (${Math.round(100 * v / focusPeak)}% от пика)` : '');
-  const scale = Math.max(focusPeak * 1.1, 1);
-  $('focusBar').style.width = (100 * v / scale) + '%';
-  $('focusPeak').style.left = (100 * focusPeak / scale) + '%';
+  peak = Math.max(peak, v);
+  const scale = Math.max(peak * 1.1, 1);
+  $('focusPercent').textContent = peak ? Math.round(100 * v / peak) + ' %' : '—';
+  $('focusVal').textContent = `от лучшей резкости; сейчас ${Math.round(v)}, лучшая ${Math.round(peak)}`;
+  $('focusBar').style.width = 100 * v / scale + '%';
+  $('focusPeak').style.left = `calc(${100 * peak / scale}% - 2px)`;
 }
-$('focusReset').onclick = () => { focusPeak = 0; };
+$('focusReset').onclick = () => { peak = 0; };
 
+// ---------------- команды для терминала ----------------
+// Поля меняют только строку рядом: на камеру ничего не уходит. В строках «…» — выбранное значение (жёлтое),
+// ‹…› — чем команда отличается от других (белое), остальное бледное.
+const post = (path, data) => `curl -X POST ${data ? `-d '{${data}}' ` : ''}"${location.origin}/api/‹${path}›"`;
+const get = path => `curl "${location.origin}/‹${path}›"`;
+const TESTS = {tone: '"freq":1000,"ms":1000,"volume":60', sweep: '"freq":200,"freq_to":8000,"ms":5000,"volume":60'};
+const number = (min, max, value) => ({min, max, value});
+const COMMANDS = [
+  ['control', 'Запись на карту', 'От показа не зависит', on => post('record', `‹"on"›:«${on}»`), [['true', 'Начать'], ['false', 'Остановить']]],
+  ['control', 'Режим', 'Размер кадра и частота', m => {
+    const [w, h, fps] = m.split(/[x@]/);
+    return post('settings', `‹"mode"›:{"width":«${w}»,"height":«${h}»,"fps":«${fps}»}`);
+  }, 'modes'],
+  ['control', 'Качество JPEG', 'От 1 до 100: выше — тяжелее кадр', q => post('settings', `‹"quality"›:«${q}»`), number(1, 100, 80)],
+  ['control', 'Повернуть картинку', 'Поворачивает сам сенсор', v => {
+    const [vflip, hmirror] = v.split(',');
+    return post('settings', `‹"vflip"›:«${vflip}»,‹"hmirror"›:«${hmirror}»`);
+  }, [['true,true', 'На 180°'], ['true,false', 'По вертикали'], ['false,true', 'Отразить'], ['false,false', 'Обычная']]],
+  ['control', 'Яркость и цвет', 'Регулировка и её значение', (key, value) => post('settings', `"controls":{‹"${key}"›:«${value}»}`),
+    'controls', number(-128, 127, 0)],
+  ['control', 'Настройки по умолчанию', 'Режим, качество и всё остальное', () => post('defaults')],
+  ['control', 'Удалить запись', 'Файл с карты, без вопросов', f => `curl -X DELETE "${location.origin}/api/‹files?name=›«${f}»"`, 'files'],
+  ['control', 'Обновить прошивку', 'В папке firmware/p4-camera; пароль возьмёт из secrets.h', () => String.raw`curl -H "X-OTA-Password: $(sed -n 's/^#define OTA_PASSWORD *"\([^"]*\)".*/\1/p' main/secrets.h)" --data-binary @‹build/p4-camera.bin› ` + `"${location.origin}/api/‹ota›"`],
+  ['control', 'Перезагрузить', 'Вернётся через несколько секунд', () => post('restart')],
+  ['test', 'Динамик', 'Звук идёт сразу', t => post('test/tone', `«${TESTS[t]}»`), [['tone', 'Тон 1 кГц'], ['sweep', 'Свип до 8 кГц']]],
+  ['test', 'Микрофон', '3 с записи, уровень в ответе', () => post('test/mic', '"ms":3000,"playback":true,"volume":60')],
+  ['test', 'Карта microSD', 'Сколько МБ записать и сверить', mb => post('test/sd', `"mb":«${mb}»`), number(1, 64, 8)],
+  ['test', 'Wi-Fi', 'Сигнал и скан, видео замрёт на 2–4 с', () => get('api/test/wifi')],
+  ['data', 'Состояние камеры', 'Кадры, сеть, память, карта', () => get('api/status')],
+  ['data', 'Настройки картинки', 'Что стоит и что можно выбрать', () => get('api/settings')],
+  ['data', 'Снимок', 'Сохранит кадр в frame.jpg', () => `curl -o ‹frame.jpg› "${location.origin}/‹capture›"`],
+  ['data', 'Записи на карте', 'Имена и размеры файлов', () => get('api/files')],
+  ['data', 'Скачать запись', 'В текущую папку', f => `curl -O "${location.origin}/‹sd/›«${f}»"`, 'files'],
+];
+function options(select, list, value) {  // список не трогаем, если он тот же: он может быть открыт
+  if (select.dataset.list !== String(list)) {
+    const before = select.value;
+    select.replaceChildren(...list.map(([id, text]) => new Option(text, id)));
+    select.dataset.list = list;
+    if (list.some(([id]) => id === before)) select.value = before;
+  }
+  if (value !== undefined) select.value = value;
+}
+const cards = COMMANDS.map(([group, title, about, line, ...fields], n) => {
+  const [card, label, small, box, code, button] = ['div', 'label', 'small', 'div', 'code', 'button'].map(t => document.createElement(t));
+  card.className = 'command';
+  small.textContent = about;
+  label.append(title, small);
+  const inputs = fields.map(f => {
+    if (typeof f === 'string' || Array.isArray(f)) {
+      const select = document.createElement('select');
+      if (typeof f === 'string') select.dataset.from = f; else options(select, f);
+      return select;
+    }
+    const input = Object.assign(document.createElement('input'), {type: 'number', ...f});
+    input.value = f.value;
+    return input;
+  });
+  const value = f => f.type === 'number' ? Math.min(f.max, Math.max(f.min, Math.round(f.value) || 0)) : f.value;
+  const paint = () => {
+    if (inputs.some(f => f.value === '' && f.type !== 'number')) return;  // список ещё не пришёл с камеры
+    code.replaceChildren(...line(...inputs.map(value)).split(/(«.*?»|‹.*?›)/).filter(Boolean).map(part => {
+      const tag = {'«': 'mark', '‹': 'em'}[part[0]];
+      return tag ? Object.assign(document.createElement(tag), {textContent: part.slice(1, -1)}) : part;
+    }));
+  };
+  inputs.forEach((f, i) => {
+    f.id = 'command' + n + '-' + i;
+    if (i) f.ariaLabel = title + ', значение'; else label.htmlFor = f.id;
+    f.addEventListener('input', () => { limits(inputs, f); paint(); });
+    if (f.type === 'number') f.addEventListener('change', () => { f.value = value(f); });  // в поле — то же, что в строке
+  });
+  button.textContent = 'Копировать';
+  button.onclick = async () => {
+    button.textContent = await copy(code.textContent) ? 'Скопировано' : 'Не удалось';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => { button.textContent = 'Копировать'; }, 1500);
+  };
+  box.className = 'fields';
+  box.append(...inputs);
+  card.append(label, ...inputs.length ? [box] : [], code, button);
+  $(group).append(card);
+  paint();
+  return {inputs, paint};
+});
+// У каждой регулировки свои пределы; число рядом — её значение сейчас.
+function limits(inputs, changed) {
+  const c = settings && changed.dataset.from === 'controls' && settings.controls[changed.value];
+  if (c) Object.assign(inputs[1], {min: c.min, max: c.max, value: c.value});
+}
+function fillCommands() {
+  const lists = {
+    modes: settings && settings.modes.map(m => [modeKey(m), modeName(m)]),
+    controls: settings && Object.keys(settings.controls).filter(k => settings.controls[k].supported).map(k => [k, CONTROLS[k] || k]),
+    files: files.length ? files.map(f => [f.name, f.name]) : [['REC00001.AVI', 'записей нет']],
+  };
+  for (const {inputs, paint} of cards) {
+    for (const f of inputs) {
+      const list = lists[f.dataset.from];
+      if (!list || f.dataset.list === String(list)) continue;
+      const first = !f.dataset.list;
+      options(f, list, first && f.dataset.from === 'modes' ? modeKey(settings.mode) : undefined);
+      limits(inputs, f);
+    }
+    paint();
+  }
+}
+
+// navigator.clipboard есть только на https и localhost, а страница открыта по http. Запасной способ —
+// выделить текст в невидимом поле и скопировать его командой браузера.
+async function copy(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* ниже */ }
+  const focused = document.activeElement, field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true;  // без клавиатуры на телефоне
+  field.style.cssText = 'position:fixed;top:0;opacity:0';
+  document.body.append(field);
+  field.select();
+  const ok = document.execCommand('copy');
+  field.remove();
+  if (focused) focused.focus({preventScroll: true});
+  return ok;
+}
+
+if (document.hidden) asleep = true; else startLive();  // открыли в фоне: поток начнётся, когда вкладку покажут
 load();
 loadFiles();
-startLive();
 poll();
-setInterval(poll, 1000);
-setInterval(focus, 250);
+setInterval(sharpness, 250);
 </script>
 </body>
 </html>

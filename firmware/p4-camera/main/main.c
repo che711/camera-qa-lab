@@ -11,6 +11,7 @@
 #include <inttypes.h>
 
 #include "audio.h"
+#include "board.h"
 #include "camera.h"
 #include "driver/i2c_master.h"
 #include "esp_log.h"
@@ -108,6 +109,7 @@ void app_main(void)
     /* Звук и карта не обязательны: без них камера работает, ошибка только в логе и в /api/status. */
     audio_init(bus);
     sdcard_mount();
+    board_start();
     ESP_ERROR_CHECK(web_start());
 
     for (;;) {

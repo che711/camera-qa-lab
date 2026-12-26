@@ -9,6 +9,7 @@
 #include <SPI.h>
 
 #include "app.h"
+#include "camera_view.h"
 #include "lgfx_setup.h"
 #include "pins.h"
 #include "tag36h11.h"
@@ -21,11 +22,13 @@ static const int HDR_H = 40;
 static const uint16_t HDR_BG = 0x2129;  // тёмно-синий
 static const uint16_t BTN_GREY = 0x4208;
 static const uint16_t BTN_BLUE = 0x0451;
+static const uint16_t BTN_PURPLE = 0x7213;
 
 static std::atomic<Screen> screen{Screen::Menu};
 static std::atomic<int> picture{0};
 Screen screenNow() { return screen; }
 int pictureNow() { return picture; }
+const char* pictureName(int i) { return i < PICTURE_COUNT ? PICTURES[i] : imageName(i - PICTURE_COUNT); }
 
 static void openScreen(Screen next, int pic = 0, bool label = false);
 
@@ -144,10 +147,10 @@ static void textLine(int y, uint16_t color, const String& text, const lgfx::IFon
   lcd.setTextPadding(0);
 }
 
-// ---------------- меню: три плитки и яркость ----------------
+// ---------------- меню: четыре плитки и яркость ----------------
 
 static struct MenuLayout {
-  Button measure, pictures, service, minus, plus;
+  Button measure, pictures, coco, service, minus, plus;
   int16_t barX, barY, barW, barH;
 } menu;
 static int menuBrightness;  // что нарисовано на полосе
@@ -164,10 +167,11 @@ static void drawBrightness() {
 
 static void drawMenu() {
   const int16_t W = lcd.width(), H = lcd.height(), m = 10;
-  const int16_t tw = (W - 4 * m) / 3, ty = HDR_H + m, th = H - ty - 100 - m, by = H - 64, bh = 54, bw = 60;
+  const int16_t tw = (W - 5 * m) / 4, ty = HDR_H + m, th = H - ty - 100 - m, by = H - 64, bh = 54, bw = 60;
   menu.measure = {m, ty, tw, th, "Measure", BTN_BLUE};
   menu.pictures = {int16_t(2 * m + tw), ty, tw, th, "Pictures", 0x03A0};
-  menu.service = {int16_t(3 * m + 2 * tw), ty, tw, th, "Service", 0x630C};
+  menu.coco = {int16_t(3 * m + 2 * tw), ty, tw, th, "COCO", BTN_PURPLE};
+  menu.service = {int16_t(4 * m + 3 * tw), ty, tw, th, "Service", 0x630C};
   menu.minus = {m, by, bw, bh, "-", BTN_GREY};
   menu.plus = {int16_t(W - m - bw), by, bw, bh, "+", BTN_GREY};
   menu.barX = 2 * m + bw;
@@ -175,7 +179,7 @@ static void drawMenu() {
   menu.barW = W - 2 * menu.barX;
   menu.barH = bh;
   header("Test card");
-  for (const Button* b : {&menu.measure, &menu.pictures, &menu.service, &menu.minus, &menu.plus}) drawButton(*b);
+  for (const Button* b : {&menu.measure, &menu.pictures, &menu.coco, &menu.service, &menu.minus, &menu.plus}) drawButton(*b);
   drawBrightness();
 }
 
@@ -202,6 +206,7 @@ static void tickMenu(const Touch& t, bool opened) {
   if (t.pressed) {
     if (menu.measure.hit(t)) return openScreen(Screen::Measure);
     if (menu.pictures.hit(t)) return openScreen(Screen::Picture, 0, true);
+    if (menu.coco.hit(t)) return openScreen(Screen::Coco);
     if (menu.service.hit(t)) return openScreen(Screen::Service);
     dragging = t.y >= menu.barY && t.x >= menu.barX && t.x < menu.barX + menu.barW;
   }
@@ -219,7 +224,45 @@ static void tickMenu(const Touch& t, bool opened) {
 
 // ---------------- картинки ----------------
 
+// Часть экрана, которую видит камера стенда; по высоте видно всё.
+static const int VIEW_X = 28, VIEW_W = 368;
+
+// Картинка из памяти платы, в середине видимой части, цвета — какими их увидит камера. На стенде экран стоит
+// вертикально, его левый край сверху, поэтому и верх картинки — слева: в кадре камеры она стоит ровно.
+static void drawImage(int i) {
+  size_t size = 0;
+  int w = 0, h = 0;
+  uint8_t* jpg = loadImage(i, size);
+  LGFX_Sprite image;
+  image.setPsram(true);
+  image.setColorDepth(24);
+  const bool ok = jpg && imageSize(jpg, size, w, h) && image.createSprite(w, h) && image.drawJpg(jpg, size);
+  free(jpg);
+  lcd.fillScreen(TFT_BLACK);
+  if (!ok) {
+    lcd.setFont(&fonts::FreeSans9pt7b);
+    lcd.setTextDatum(textdatum_t::middle_center);
+    lcd.setTextColor(TFT_WHITE);
+    lcd.drawString(imageCount() ? "Cannot read this picture" : "No pictures yet", lcd.width() / 2, lcd.height() / 2 - 12);
+    lcd.drawString("On the computer: make coco", lcd.width() / 2, lcd.height() / 2 + 12);
+    return;
+  }
+  const int left = h <= VIEW_W ? VIEW_X + (VIEW_W - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
+  static lgfx::bgr888_t line[480];
+  lcd.startWrite();
+  for (int y = 0; y < w; y++) {  // строка экрана — столбец картинки, начиная с правого
+    image.readRectRGB(w - 1 - y, 0, 1, h, line);
+    for (int x = 0; x < h; x++) {
+      const uint32_t c = cameraColor(left + x, line[x].r, line[x].g, line[x].b);
+      line[x] = lgfx::bgr888_t(uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c));
+    }
+    lcd.pushImage(left, top + y, h, 1, line);
+  }
+  lcd.endWrite();
+}
+
 static void drawPicture(int i, bool label) {
+  if (i >= PICTURE_COUNT) drawImage(i - PICTURE_COUNT);
   const int W = lcd.width(), H = lcd.height();
   switch (i) {
     case 0: lcd.fillScreen(TFT_RED); break;
@@ -233,15 +276,15 @@ static void drawPicture(int i, bool label) {
       for (int k = 0; k < 8; k++) lcd.fillRect(k * W / 8, 0, (k + 1) * W / 8 - k * W / 8, H, c[k]);
       break;
     }
-    case 6: {  // плавность: полосы не должны распадаться на ступеньки
+    case 6: {  // плавность: полосы не должны распадаться на ступеньки; уровни — какими их видит камера
       const int bh = H / 4;
       lcd.startWrite();
       for (int x = 0; x < W; x++) {
         uint8_t v = x * 255 / (W - 1);
-        lcd.drawFastVLine(x, 0, bh, lcd.color888(v, 0, 0));
-        lcd.drawFastVLine(x, bh, bh, lcd.color888(0, v, 0));
-        lcd.drawFastVLine(x, 2 * bh, bh, lcd.color888(0, 0, v));
-        lcd.drawFastVLine(x, 3 * bh, H - 3 * bh, lcd.color888(v, v, v));
+        lcd.drawFastVLine(x, 0, bh, cameraColor(x, v, 0, 0));
+        lcd.drawFastVLine(x, bh, bh, cameraColor(x, 0, v, 0));
+        lcd.drawFastVLine(x, 2 * bh, bh, cameraColor(x, 0, 0, v));
+        lcd.drawFastVLine(x, 3 * bh, H - 3 * bh, cameraColor(x, v, v, v));
       }
       lcd.endWrite();
       break;
@@ -259,7 +302,9 @@ static void drawPicture(int i, bool label) {
     }
   }
   if (!label) return;  // по команде из сети — чистая картинка: надпись попала бы в кадр камеры
-  String text = String("  < ") + (i + 1) + "/" + PICTURE_COUNT + " " + PICTURES[i] + " >  ";
+  const bool coco = i >= PICTURE_COUNT;
+  String text = String("  < ") + (coco ? i - PICTURE_COUNT + 1 : i + 1) + "/" + (coco ? imageCount() : PICTURE_COUNT) + " " +
+                pictureName(i) + " >  ";
   lcd.setFont(&fonts::Font2);
   lcd.setTextDatum(textdatum_t::bottom_right);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -269,9 +314,43 @@ static void drawPicture(int i, bool label) {
 // Касание справа — следующая, слева — предыдущая, за крайними — меню.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
-  const int next = picture + (t.x < lcd.width() / 2 ? -1 : 1);
-  if (next < 0 || next >= PICTURE_COUNT) return openScreen(Screen::Menu);
+  const int step = t.x < lcd.width() / 2 ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
+  const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
+  int next = picture + step;
+  while (next >= first && next < end && !*pictureName(next)) next += step;  // удалённая
+  if (next < first || next >= end) return openScreen(Screen::Menu);
   openScreen(Screen::Picture, next, true);
+}
+
+// ---------------- картинки COCO по кругу ----------------
+
+static std::atomic<int> cocoSeconds{COCO_INTERVAL_S};
+int cocoInterval() { return cocoSeconds; }
+
+void setCocoInterval(int seconds) {
+  if (seconds == cocoSeconds) return;
+  cocoSeconds = seconds;
+  prefs.putUShort("coco", seconds);
+}
+
+// Картинка после i, за последней — снова первая. Нет ни одной — 0: drawImage так и напишет.
+static int nextImage(int i) {
+  const int n = imageCount();
+  for (int k = 1; k <= n; k++)
+    if (*imageName((i + k) % n)) return (i + k) % n;
+  return 0;
+}
+
+// Интервал — сколько картинка стоит на экране целиком, время рисования в него не входит.
+static void tickCoco(const Touch& t, bool opened) {
+  static uint32_t shownAt = 0;
+  if (t.pressed) return openScreen(Screen::Menu);
+  if (opened) shownAt = millis();
+  if (millis() - shownAt < cocoInterval() * 1000u) return;
+  const int next = PICTURE_COUNT + nextImage(picture - PICTURE_COUNT);
+  drawPicture(next, false);
+  picture = next;
+  shownAt = millis();
 }
 
 // ---------------- карта microSD ----------------
@@ -551,7 +630,8 @@ static bool screenOpened;  // первый проход цикла на ново
 // label — подписать картинку: её листают пальцем.
 static void openScreen(Screen next, int pic, bool label) {
   static bool labelled = false;
-  if (next == screen && (next != Screen::Picture || (pic == picture && label == labelled))) return;
+  // Картинку COCO рисуем заново и по повторной команде: её файл могли заменить.
+  if (next == screen && (next != Screen::Picture || (pic == picture && pic < PICTURE_COUNT && label == labelled))) return;
   measureStop();
   lcd.setRotation(LCD_ROTATION);
   if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // причина — на экране Service
@@ -559,6 +639,7 @@ static void openScreen(Screen next, int pic, bool label) {
     case Screen::Menu: drawMenu(); break;
     case Screen::Measure: break;
     case Screen::Picture: drawPicture(pic, label); break;
+    case Screen::Coco: drawPicture(pic = PICTURE_COUNT + nextImage(-1), false); break;
     case Screen::Service: drawService(); break;
     case Screen::Calibrate: drawCalibrate(); break;
   }
@@ -566,7 +647,7 @@ static void openScreen(Screen next, int pic, bool label) {
   labelled = label;
   screen = next;
   screenOpened = true;
-  Serial.printf("screen: %s\n", next == Screen::Picture ? PICTURES[pic] : SCREEN_NAMES[int(next)]);
+  Serial.printf("screen: %s\n", next == Screen::Picture ? pictureName(pic) : SCREEN_NAMES[int(next)]);
 }
 
 // ---------------- прошивка по воздуху ----------------
@@ -623,6 +704,7 @@ void setup() {
   Serial.printf("\n[TestCard] %s, %s, start: %s\n", FIRMWARE_VERSION, FIRMWARE_BUILT, resetReason());
   boardBegin();
   prefs.begin("tcard", false);
+  imagesBegin();
   commands = xQueueCreate(8, sizeof(Command));
   shown = (ShownFrame*)ps_malloc(SHOWN_CAP * sizeof(ShownFrame));
 
@@ -630,6 +712,7 @@ void setup() {
   lcd.setRotation(LCD_ROTATION);
   blPercent = constrain(prefs.getUChar("bl", LCD_BRIGHTNESS), 1, 100);
   applyBacklight();
+  cocoSeconds = constrain(prefs.getUShort("coco", COCO_INTERVAL_S), 1, COCO_INTERVAL_MAX);
   netBegin();  // подключение идёт в фоне
 
   lcd.fillScreen(TFT_BLACK);
@@ -676,6 +759,7 @@ void loop() {
   switch (screen) {
     case Screen::Menu: tickMenu(readTouch(), opened); break;
     case Screen::Picture: tickPicture(readTouch()); break;
+    case Screen::Coco: tickCoco(readTouch(), opened); break;
     case Screen::Service: tickService(readTouch(), opened); break;
     case Screen::Calibrate: tickCalibrate(); break;
     case Screen::Measure:

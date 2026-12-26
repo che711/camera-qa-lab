@@ -17,6 +17,7 @@ typedef struct {
     int16_t contrast;
     int16_t saturation;
     int16_t hue;
+    bool fixed_color;    /* режим замеров: постоянные выдержка и цвета (camera.c) */
 } cam_settings_t;
 
 #define CAM_CTRL_UNSET INT16_MIN  /* «не задано»: оставить значение ISP */

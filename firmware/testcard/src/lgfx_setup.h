@@ -4,8 +4,22 @@
 #include <LovyanGFX.hpp>
 #include "pins.h"
 
+// Библиотека не задаёт гамму ILI9488, а с заводской средние тона в 2–2.5 раза темнее нужного. Эти значения
+// подобраны по снимкам камеры: в центре экрана яркость идёт как уровень в степени 2.2.
+struct Panel : lgfx::Panel_ILI9488 {
+ protected:
+  const uint8_t* getInitCommands(uint8_t listno) const override {
+    static constexpr uint8_t gamma[] = {
+        CMD_GMCTRP1, 15, 0, 3,  9,  12, 29, 15, 67, 203, 77, 8, 11, 15, 26, 31, 15,
+        CMD_GMCTRN1, 15, 0, 15, 21, 3,  15, 9,  49, 53,  67, 0, 7,  11, 63, 55, 15,
+        0xFF, 0xFF,  // конец списка
+    };
+    return listno == 1 ? gamma : Panel_ILI9488::getInitCommands(listno);
+  }
+};
+
 class LGFX : public lgfx::LGFX_Device {
-  lgfx::Panel_ILI9488 _panel;
+  Panel _panel;
   lgfx::Bus_SPI _bus;
   lgfx::Light_PWM _light;
   lgfx::Touch_XPT2046 _touch;

@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="160.581" timestamp="2026-12-26T11:38:08.755819+01:00" hostname="andrew"><testcase classname="stand.video.test_loss_only" name="test_longest_pause_with_packet_loss" time="160.422" /></testsuite></testsuites>

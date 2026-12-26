@@ -63,6 +63,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (id == WIFI_EVENT_STA_START) {
             esp_wifi_connect();
         } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
+            s_st.wifi_drops += s_st.wifi_connected; /* неудачные попытки подключиться — не обрывы */
             s_st.wifi_connected = false;
             s_st.wifi_ip[0] = 0;
             ESP_LOGW(TAG, "wifi disconnected, retry in 2 s");
@@ -172,10 +173,12 @@ void net_get_status(net_status_t *st)
     ip_to_str(s_eth_netif, st->eth_ip);
     ip_to_str(s_wifi_netif, st->wifi_ip);
     st->wifi_rssi = 0;
+    st->wifi_channel = 0;
     if (st->wifi_connected) {
         wifi_ap_record_t ap;
         if (esp_wifi_sta_get_ap_info(&ap) == ESP_OK) {
             st->wifi_rssi = ap.rssi;
+            st->wifi_channel = ap.primary;
         }
     }
 }

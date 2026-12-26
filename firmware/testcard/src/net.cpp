@@ -110,8 +110,14 @@ static esp_err_t sendJson(httpd_req_t* req, const char* json, const char* code =
   return httpd_resp_sendstr(req, json);
 }
 
+static int imagesStored() {
+  int n = 0;
+  for (int i = 0; i < imageCount(); i++) n += *imageName(i) != 0;
+  return n;
+}
+
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[16] = "null", temp[8] = "null", json[1280];
+  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", temp[8] = "null", json[1280];
   clockText(time, sizeof time, date, sizeof date);
   const float celsius = chipTemp();
   if (!isnan(celsius)) snprintf(temp, sizeof temp, "%.1f", celsius);
@@ -119,23 +125,24 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   const NtpState ns = ntpState();
   const Screen screen = screenNow();
   const SdTest sd = sdTestState();
-  if (screen == Screen::Picture) snprintf(picture, sizeof picture, "\"%s\"", PICTURES[pictureNow()]);
+  if (screen == Screen::Picture || screen == Screen::Coco)
+    snprintf(picture, sizeof picture, "\"%s\"", pictureName(pictureNow()));
   snprintf(json, sizeof json,
-           "{\"screen\":\"%s\",\"picture\":%s,\"brightness\":%d,"
+           "{\"screen\":\"%s\",\"picture\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
            "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
            "\"firmware\":\"%s\",\"built\":\"%s\",\"uptime_s\":%lu,\"reset\":\"%s\","
            "\"cpu\":[%d,%d],\"chip_temp_c\":%s,"
            "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
            "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
-           "\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
-           SCREEN_NAMES[int(screen)], picture, backlight(), time, date, (long long)clockUs(),
+           "\"images\":%d,\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
+           SCREEN_NAMES[int(screen)], picture, cocoInterval(), backlight(), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
            WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
            (unsigned long)(millis() / 1000), resetReason(), cpuLoad(0), cpuLoad(1), temp, (unsigned)ESP.getFreeHeap(),
            (unsigned)ESP.getMinFreeHeap(), (unsigned)ESP.getHeapSize(), (unsigned)ESP.getFreePsram(),
            (unsigned)ESP.getPsramSize(), (unsigned)appSize(), slot->label, (unsigned)slot->size,
-           (unsigned)ESP.getFlashChipSize(), SD_TEST_NAMES[int(sd)], sd == SdTest::Running ? "" : sdTestReport());
+           (unsigned)ESP.getFlashChipSize(), imagesStored(), SD_TEST_NAMES[int(sd)], sd == SdTest::Running ? "" : sdTestReport());
   return sendJson(req, json, code);
 }
 
@@ -191,17 +198,20 @@ static esp_err_t onPage(httpd_req_t* req) {
 static esp_err_t onStatus(httpd_req_t* req) { return sendStatus(req); }
 
 static esp_err_t onScreen(httpd_req_t* req) {
-  char name[16];
+  char name[IMAGE_NAME_SIZE];
   if (query(req, "name", name, sizeof name)) {
     for (int i = 0; i < int(sizeof SCREEN_NAMES / sizeof SCREEN_NAMES[0]); i++)
       if (!strcmp(name, SCREEN_NAMES[i]) && Screen(i) != Screen::Picture)
         return sendDone(req, showScreen(Screen(i)));
     for (int i = 0; i < PICTURE_COUNT; i++)
       if (!strcmp(name, PICTURES[i])) return sendDone(req, showScreen(Screen::Picture, i));
+    const int image = findImage(name);
+    if (image >= 0) return sendDone(req, showScreen(Screen::Picture, PICTURE_COUNT + image));
   }
   return sendError(req,
-                   "name: menu, measure, service, calibrate "
-                   "или картинка: red, green, blue, white, black, bars, gradients, grid\n");
+                   "name: menu, measure, coco, service, calibrate "
+                   "или картинка: red, green, blue, white, black, bars, gradients, grid "
+                   "или имя из /api/images\n");
 }
 
 static esp_err_t onBrightness(httpd_req_t* req) {
@@ -212,12 +222,110 @@ static esp_err_t onBrightness(httpd_req_t* req) {
   return sendStatus(req);
 }
 
+static esp_err_t onCocoInterval(httpd_req_t* req) {
+  long seconds;
+  if (!queryNumber(req, "seconds", seconds) || seconds < 1 || seconds > COCO_INTERVAL_MAX)
+    return sendError(req, "seconds: целое число от 1 до 3600\n");
+  setCocoInterval(seconds);
+  return sendStatus(req);
+}
+
 static esp_err_t onSdTest(httpd_req_t* req) { return sendDone(req, startSdTest()); }
 
 static esp_err_t onRestart(httpd_req_t* req) {
   const esp_err_t err = sendStatus(req);
   requestRestart();
   return err;
+}
+
+// ---------------- картинки COCO ----------------
+
+static char buf[4096];  // для длинных ответов: задача сервера одна
+
+static esp_err_t onImages(httpd_req_t* req) {
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  int len = snprintf(buf, sizeof buf, "{\"free\":%u,\"total\":%u,\"images\":[", (unsigned)imagesFree(),
+                     (unsigned)imagesTotal());
+  const char* comma = "";
+  for (int i = 0; i < imageCount(); i++) {
+    if (!*imageName(i)) continue;
+    len += snprintf(buf + len, sizeof buf - len, "%s{\"name\":\"%s\",\"bytes\":%u}", comma, imageName(i),
+                    (unsigned)imageBytes(i));
+    comma = ",";
+    if (len > int(sizeof buf) - 100) {
+      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // клиент ушёл
+      len = 0;
+    }
+  }
+  len += snprintf(buf + len, sizeof buf - len, "]}");
+  if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;
+  return httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+static int queryImage(httpd_req_t* req) {
+  char name[IMAGE_NAME_SIZE];
+  return query(req, "name", name, sizeof name) ? findImage(name) : -1;
+}
+
+static esp_err_t onImage(httpd_req_t* req) {
+  size_t size;
+  uint8_t* jpg = loadImage(queryImage(req), size);
+  if (!jpg) return sendError(req, "name: имя из /api/images\n");
+  httpd_resp_set_type(req, "image/jpeg");
+  httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");  // миниатюры на странице
+  const esp_err_t err = httpd_resp_send(req, (const char*)jpg, size);
+  free(jpg);
+  return err;
+}
+
+// Имя становится именем файла и попадает в JSON, поэтому только буквы, цифры и дефис.
+static bool imageNameOk(const char* name) {
+  for (const char* c = name; *c; c++)
+    if (!isalnum((unsigned char)*c) && *c != '-') return false;
+  for (const char* s : SCREEN_NAMES)
+    if (!strcmp(name, s)) return false;
+  for (const char* p : PICTURES)
+    if (!strcmp(name, p)) return false;
+  return *name;
+}
+
+static esp_err_t onImageSave(httpd_req_t* req) {
+  char name[IMAGE_NAME_SIZE];
+  if (!query(req, "name", name, sizeof name) || !imageNameOk(name))
+    return sendError(req, "name: до 31 латинской буквы, цифры или дефиса; имена экранов заняты\n");
+  const size_t size = req->content_len;
+  if (!size || size > 256 * 1024) return sendError(req, "тело запроса: JPEG до 256 КБ\n");
+  uint8_t* jpg = (uint8_t*)ps_malloc(size);
+  if (!jpg) return sendError(req, "не хватает памяти\n");
+  size_t got = 0;
+  for (int quiet = 0; got < size && quiet < 5;) {  // тишина до 10 с: потери Wi-Fi
+    const int n = httpd_req_recv(req, (char*)jpg + got, size - got);
+    if (n == HTTPD_SOCK_ERR_TIMEOUT) {
+      quiet++;
+    } else if (n <= 0) {
+      break;
+    } else {
+      got += n;
+      quiet = 0;
+    }
+  }
+  int w = 0, h = 0;
+  const char* error = nullptr;
+  if (got < size) {
+    free(jpg);
+    return ESP_FAIL;  // соединение закроется
+  }
+  if (!imageSize(jpg, size, w, h) || w > 320 || h > 480)
+    error = "нужен обычный (не прогрессивный) JPEG, ширина до 320, высота до 480\n";
+  else if (!saveImage(name, jpg, size))
+    error = "не записалось: скорее всего, кончилось место, см. free в /api/images\n";
+  free(jpg);
+  return error ? sendError(req, error) : sendStatus(req);
+}
+
+static esp_err_t onImageRemove(httpd_req_t* req) {
+  return removeImage(queryImage(req)) ? sendStatus(req) : sendError(req, "name: имя из /api/images\n");
 }
 
 // Лог показа: from — с какого кадра (по умолчанию самый старый), limit — сколько (до 5000).
@@ -232,7 +340,6 @@ static esp_err_t onFrames(httpd_req_t* req) {
   const uint32_t end = from + min(constrain(limit, 0L, 5000L), long(next - from));
   const NtpState ns = ntpState();
 
-  static char buf[4096];  // задача сервера одна
   int len = snprintf(buf, sizeof buf,
                      "{\"session\":\"%08lx\",\"running\":%s,\"period_ms\":%d,\"tag_family\":\"tag36h11\","
                      "\"tag_count\":%d,\"first\":%lu,\"next\":%lu,"
@@ -261,6 +368,7 @@ static void httpBegin() {
   cfg.core_id = 0;  // экран Measure рисуется на ядре 1
   cfg.stack_size = 8192;
   cfg.max_open_sockets = 8;
+  cfg.max_uri_handlers = 16;
   cfg.lru_purge_enable = true;  // места нет — закрыть самое давнее соединение, а не отказать новому
   cfg.recv_wait_timeout = 2;
   cfg.send_wait_timeout = 3;
@@ -276,6 +384,11 @@ static void httpBegin() {
       {"/api/frames", HTTP_GET, onFrames, nullptr},
       {"/api/screen", HTTP_POST, onScreen, nullptr},
       {"/api/brightness", HTTP_POST, onBrightness, nullptr},
+      {"/api/coco_interval", HTTP_POST, onCocoInterval, nullptr},
+      {"/api/images", HTTP_GET, onImages, nullptr},
+      {"/api/image", HTTP_GET, onImage, nullptr},
+      {"/api/image", HTTP_POST, onImageSave, nullptr},
+      {"/api/image", HTTP_DELETE, onImageRemove, nullptr},
       {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
       {"/api/restart", HTTP_POST, onRestart, nullptr},
   };

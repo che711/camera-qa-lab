@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
@@ -24,6 +25,8 @@
 #include "esp_video_device.h"
 #include "esp_video_init.h"
 #include "esp_video_ioctl.h"
+#include "esp_video_isp_ioctl.h"
+#include "esp_video_isp_pipeline.h"
 #include "freertos/event_groups.h"
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
@@ -65,6 +68,8 @@ static uint32_t s_cap_len[CAP_BUFFERS];
 static cam_mode_t s_modes[CAM_MAX_MODES];
 static int s_mode_count;
 static esp_cam_sensor_format_t s_sensor_fmts[CAM_MAX_MODES];
+static esp_cam_sensor_format_t s_fixed_fmts[CAM_MAX_MODES];   /* то же для режима замеров; regs = NULL, если его нет */
+static ov5647_reginfo_t *s_fixed_flips[CAM_MAX_MODES];         /* переворот и отражение в таблице режима замеров */
 static esp_cam_sensor_isp_info_t *s_isp_info[CAM_MAX_MODES];  /* свои копии: порядок цветов зависит от переворота */
 
 static cam_ctrl_info_t s_ctrls[CAM_CTRL_COUNT] = {
@@ -148,6 +153,245 @@ static void center_window(ov5647_reginfo_t *regs, int count, uint16_t w, uint16_
     }
 }
 
+/* ---------- режим замеров: постоянные выдержка и цвета ----------
+ *
+ * В обычном режиме цвет зависит от картинки. Матрица сама подбирает баланс белого, но путает точки: зелёные
+ * принимает за красные и синие, поэтому усиливает красный с синим вместе. Выдержка тоже плавает.
+ * В режиме замеров матрица ничего не подбирает: выдержка, усиление каналов, матрица цвета и кривая яркости
+ * постоянные. Числа подобраны по экрану TestCard при яркости 100 % в темноте, при свете комнаты они неверны. */
+
+#define OV5647_EXPOSURE  0x3500   /* три байта, единица — 1/16 строки */
+#define OV5647_AEC_AGC   0x3503   /* биты 0 и 1: выдержка и усиление заданы вручную */
+#define OV5647_GAIN      0x350a   /* два байта, 16 — усиление 1 */
+#define OV5647_BLACK     0x4009   /* какой сигнал матрица выдаёт на чёрном */
+#define OV5647_ISP_CTRL  0x5000   /* бит 7: коррекция объектива внутри матрицы */
+#define OV5647_AWB       0x5001   /* бит 0: усиление каналов внутри матрицы, само или по заданным числам */
+#define OV5647_AWB_CTRL  0x5180   /* бит 3: усиление каналов задано вручную */
+#define OV5647_RED_GAIN  0x5186   /* два байта, 1024 — усиление 1; дальше так же зелёный и синий */
+#define OV5647_VFLIP     0x3820   /* бит 1: строки читаются снизу вверх, бит 2: обработка цвета в матрице это учитывает */
+#define OV5647_HFLIP     0x3821   /* то же для столбцов */
+#define OV5647_FLIP_BITS 0x06
+
+#define FIXED_GAIN  55
+#define FIXED_BLACK 5
+#define FIXED_BAYER ESP_CAM_SENSOR_BAYER_BGGR   /* не зависит от переворота, см. fixed_format() */
+/* Красного матрица ловит втрое меньше зелёного, а ISP берёт от сигнала только 8 бит: в тёмных местах красный шёл бы
+ * грубыми ступенями. Поэтому основная часть усиления красного — в матрице, до округления. */
+#define FIXED_RED   2.5f
+
+/* Одна и та же выдержка в строках матрицы: строка в каждом режиме длится по-своему.
+ * bin — сколько точек матрицы приходится на точку кадра по ширине и высоте. */
+typedef struct {
+    uint16_t w, h, lines;
+    uint8_t bin;
+} fixed_mode_t;
+static const fixed_mode_t s_fixed_modes[] = {
+    /* 20 мс; строка длится 29.6, 29.6, 21.2, 29.0 и 37.4 мкс */
+    {800, 800, 675, 2},
+    {800, 640, 675, 2},
+    {1280, 960, 944, 2},
+    {1920, 1080, 690, 1},
+    {800, 1280, 535, 1},
+};
+
+/* Усиление каналов R, G, B: в центре матрицы и к краям, g = a + b·ρ + c·ρ², где ρ — квадрат расстояния
+ * до центра в единицах по 800 точек матрицы. Это и баланс белого, и выравнивание краёв. */
+static const float s_fixed_gain[3][3] = {
+    {2.500f / FIXED_RED, -0.491f / FIXED_RED, 0.202f / FIXED_RED},
+    {0.999f, 0.097f, 0.008f},
+    {0.850f, 0.076f, 0.011f},
+};
+#define GRID_NODES(size) (((size) - 1) / 64 + 2)   /* узлов сетки усиления на столько точек кадра */
+#define FIXED_RHO_MAX 2.0f   /* дальше экран TestCard не доставал, усиление держим постоянным */
+
+/* Из цветов матрицы в цвета экрана: строки — R, G, B кадра, столбцы — R, G, B матрицы. */
+static const esp_ipa_acc_ccm_unit_t s_fixed_ccm = {
+    .ccm.matrix = {
+        {2.626f, -1.238f, -0.054f},
+        {-0.397f, 2.085f, -0.523f},
+        {-0.007f, -0.417f, 1.674f},
+    },
+};
+
+/* Кривая яркости: степень 1/2.2 с небольшой поправкой каналов по снимкам серых полей. Самое начало прижато, чтобы
+ * слабая засветка чёрного у краёв экрана не давала цвета.
+ * Шаг между точками x — степень двойки, это требование ISP. В тенях точки чаще: там кривая круче. */
+static const uint8_t s_fixed_curve_x[ISP_GAMMA_CURVE_POINTS_NUM] = {
+    1, 2, 4, 8, 16, 32, 48, 64, 96, 128, 160, 192, 208, 224, 240, 255,
+};
+static const uint8_t s_fixed_curve[3][ISP_GAMMA_CURVE_POINTS_NUM] = {
+    {12, 24, 38, 55, 78, 107, 125, 141, 167, 188, 207, 224, 232, 239, 247, 255},
+    {2, 7, 21, 46, 74, 106, 126, 143, 170, 191, 210, 228, 236, 242, 249, 255},
+    {3, 8, 19, 45, 72, 101, 119, 136, 164, 186, 206, 223, 232, 239, 247, 255},
+};
+
+static const esp_ipa_config_t *s_ipa_normal;   /* настройка ISP из драйвера, её не меняем */
+static esp_ipa_config_t s_ipa_fixed;
+static const esp_ipa_config_t *s_ipa_now;
+
+/* Настройка ISP для замеров: копия обычной, другие только матрица цвета, кривая яркости и контраст. */
+static void init_fixed_ipa(void)
+{
+    static esp_ipa_acc_config_t acc;
+    static esp_ipa_acc_ccm_config_t ccm;
+    static esp_ipa_aen_config_t aen;
+    static esp_ipa_aen_gamma_config_t gamma;
+    static esp_ipa_aen_gamma_unit_t curve;
+    static const esp_ipa_aen_con_t contrast = {.gain = 1000, .contrast = 128};   /* 128 — без изменений */
+
+    const esp_ipa_config_t *n = esp_video_isp_pipeline_enum_ipa_configs("OV5647", 0);
+    if (!n || !n->acc || !n->acc->ccm || !n->aen || !n->aen->gamma) {
+        ESP_LOGW(TAG, "no ISP config, fixed colors disabled");
+        return;
+    }
+    for (int i = 0; i < ISP_GAMMA_CURVE_POINTS_NUM; i++) {
+        curve.gamma.red.x[i] = curve.gamma.green.x[i] = curve.gamma.blue.x[i] = s_fixed_curve_x[i];
+        curve.gamma.red.y[i] = s_fixed_curve[0][i];
+        curve.gamma.green.y[i] = s_fixed_curve[1][i];
+        curve.gamma.blue.y[i] = s_fixed_curve[2][i];
+    }
+    curve.gamma.flags = IPA_GAMMA_FLAGS_RED | IPA_GAMMA_FLAGS_GREEN | IPA_GAMMA_FLAGS_BLUE;
+    gamma = *n->aen->gamma;
+    gamma.gamma_table = &curve;
+    gamma.gamma_table_size = 1;
+    aen = *n->aen;
+    aen.gamma = &gamma;
+    aen.con_table = &contrast;
+    aen.con_table_size = 1;
+
+    ccm = *n->acc->ccm;
+    ccm.ccm_table = &s_fixed_ccm;
+    ccm.ccm_table_size = 1;
+    ccm.luma_low_threshold = 0;           /* обычная настройка в тёмном кадре берёт другую матрицу */
+    ccm.luma_low_ccm = s_fixed_ccm.ccm;
+    acc = *n->acc;
+    acc.ccm = &ccm;
+
+    s_ipa_fixed = *n;
+    s_ipa_fixed.acc = &acc;
+    s_ipa_fixed.aen = &aen;
+    s_ipa_normal = s_ipa_now = n;
+}
+
+/* Включает усиление по полю в ISP. ISP хранит указатель, поэтому таблица статическая; узел сетки — каждые 64 точки. */
+static void set_fixed_gain(const fixed_mode_t *m)
+{
+    static isp_lsc_gain_t grid[3][GRID_NODES(1920) * GRID_NODES(1080)];
+    esp_video_isp_lsc_t lsc = {.enable = m != NULL};
+    if (m) {
+        const int nx = GRID_NODES(m->w), ny = GRID_NODES(m->h);
+        for (int i = 0; i < nx * ny; i++) {
+            float x = (i % nx * 64 - m->w / 2) * m->bin / 800.0f, y = (i / nx * 64 - m->h / 2) * m->bin / 800.0f;
+            float rho = fminf(x * x + y * y, FIXED_RHO_MAX);
+            for (int c = 0; c < 3; c++) {
+                float g = s_fixed_gain[c][0] + rho * (s_fixed_gain[c][1] + rho * s_fixed_gain[c][2]);
+                grid[c][i].val = lroundf(g * 256);
+            }
+        }
+        lsc.gain_r = grid[0];
+        lsc.gain_gr = lsc.gain_gb = grid[1];
+        lsc.gain_b = grid[2];
+        lsc.lsc_gain_size = nx * ny;
+    }
+    struct v4l2_ext_control c = {.id = V4L2_CID_USER_ESP_ISP_LSC, .p_u8 = (uint8_t *)&lsc};
+    struct v4l2_ext_controls cs = {.ctrl_class = V4L2_CTRL_CLASS_USER, .count = 1, .controls = &c};
+    if (ioctl(s_isp_fd, VIDIOC_S_EXT_CTRLS, &cs) != 0) {
+        ESP_LOGW(TAG, "fixed gain not applied");
+    }
+}
+
+static const fixed_mode_t *fixed_mode(uint16_t w, uint16_t h)
+{
+    for (size_t k = 0; k < sizeof(s_fixed_modes) / sizeof(s_fixed_modes[0]); k++) {
+        if (s_fixed_modes[k].w == w && s_fixed_modes[k].h == h) {
+            return &s_fixed_modes[k];
+        }
+    }
+    return NULL;
+}
+
+/* Таблица матрицы для замеров: таблица обычного режима и в конце свои регистры. Перед каждой таблицей
+ * драйвер сбрасывает матрицу, поэтому в обычном режиме от этих регистров ничего не остаётся.
+ * Первые два своих регистра — переворот и отражение, их ставит fixed_format(). */
+static void own_fixed_format(int i)
+{
+    const esp_cam_sensor_format_t *f = &s_sensor_fmts[i];
+    const ov5647_reginfo_t *from = f->regs;
+    const fixed_mode_t *m = fixed_mode(f->width, f->height);
+    if (!s_ipa_normal || !m) {
+        return;
+    }
+    const uint32_t exposure = m->lines * 16, red = lroundf(FIXED_RED * 1024);
+    ov5647_reginfo_t extra[] = {
+        {OV5647_VFLIP, 0},
+        {OV5647_HFLIP, 0},
+        {OV5647_BLACK, FIXED_BLACK},
+        {OV5647_AWB, 0x01},
+        {OV5647_AWB_CTRL, 0x08},
+        {OV5647_RED_GAIN, red >> 8},
+        {OV5647_RED_GAIN + 1, red & 0xff},
+        {OV5647_RED_GAIN + 2, 0x04},
+        {OV5647_RED_GAIN + 3, 0x00},
+        {OV5647_RED_GAIN + 4, 0x04},
+        {OV5647_RED_GAIN + 5, 0x00},
+        {OV5647_ISP_CTRL, 0x7f},   /* коррекция завышает края примерно на треть */
+        {OV5647_AEC_AGC, 0x03},
+        {OV5647_EXPOSURE, exposure >> 16},
+        {OV5647_EXPOSURE + 1, (exposure >> 8) & 0xff},
+        {OV5647_EXPOSURE + 2, exposure & 0xff},
+        {OV5647_GAIN, FIXED_GAIN >> 8},
+        {OV5647_GAIN + 1, FIXED_GAIN & 0xff},
+        {OV5647_REGS_END, 0x00},
+    };
+    int n = 0;
+    while (from[n].reg != OV5647_REGS_END) {
+        if (from[n].reg == OV5647_VFLIP || from[n].reg == OV5647_HFLIP) {
+            extra[from[n].reg - OV5647_VFLIP].val = from[n].val;
+        }
+        n++;
+    }
+    ov5647_reginfo_t *regs = malloc(n * sizeof(*regs) + sizeof(extra));
+    if (!regs) {
+        ESP_LOGW(TAG, "%s: no memory for fixed colors", s_modes[i].name);
+        return;
+    }
+    memcpy(regs, from, n * sizeof(*regs));
+    memcpy(regs + n, extra, sizeof(extra));
+    s_fixed_flips[i] = &regs[n];
+    s_fixed_fmts[i] = *f;
+    s_fixed_fmts[i].regs = regs;
+    s_fixed_fmts[i].regs_size = n + sizeof(extra) / sizeof(extra[0]);
+}
+
+/* Драйвер переворачивает только чтение строк и столбцов, а обработка цвета в матрице об этом не знает и путает точки.
+ * Здесь она узнаёт, и красный усиливается там, где он есть. set_flips() потом ставит тот же бит 1. */
+static const esp_cam_sensor_format_t *fixed_format(int mode, bool vflip, bool hmirror)
+{
+    const bool on[2] = {vflip, hmirror != SENSOR_HFLIP_INVERTED};
+    for (int k = 0; k < 2; k++) {
+        uint8_t *v = &s_fixed_flips[mode][k].val;
+        *v = (*v & ~OV5647_FLIP_BITS) | (on[k] ? OV5647_FLIP_BITS : 0);
+    }
+    return &s_fixed_fmts[mode];
+}
+
+/* Переключает ISP. Вызывается, пока поток стоит: ISP возьмёт всё сразу на старте потока. */
+static esp_err_t set_isp(int mode, bool fixed)
+{
+    const esp_ipa_config_t *want = fixed ? &s_ipa_fixed : s_ipa_normal;
+    if (want != s_ipa_now) {
+        ESP_RETURN_ON_ERROR(esp_video_isp_pipeline_set_ipa_config(want), TAG, "ISP config");
+        if (!fixed) {
+            set_fixed_gain(NULL);
+        }
+        s_ipa_now = want;
+    }
+    if (fixed) {
+        set_fixed_gain(fixed_mode(s_modes[mode].width, s_modes[mode].height));   /* сетка своя у каждого размера */
+    }
+    return ESP_OK;
+}
+
 /* Заменяет таблицу режима своей копией. Копия нужна всем режимам: по указателю на свою таблицу
  * esp_video находит формат драйвера и берёт порядок цветов оттуда, а не из s_isp_info. */
 static void own_format(int i)
@@ -171,6 +415,7 @@ static void own_format(int i)
     s_isp_info[i] = isp;
     f->regs = regs;
     f->isp_info = isp;
+    own_fixed_format(i);
 }
 
 /* Драйвер всегда сообщает GBRG. Это верно, пока обе галочки выключены. Отражение меняет местами
@@ -257,14 +502,17 @@ static esp_err_t stream_stop(void)
 }
 
 /* Ставит режим сенсора, формат RGB565 и запускает поток. */
-static esp_err_t stream_start(int mode, bool vflip, bool hmirror)
+static esp_err_t stream_start(int mode, const cam_settings_t *s)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
 
     if (s_isp_info[mode]) {
-        s_isp_info[mode]->isp_v1_info.bayer_type = bayer_order(vflip, hmirror);
+        s_isp_info[mode]->isp_v1_info.bayer_type = s->fixed_color ? FIXED_BAYER : bayer_order(s->vflip, s->hmirror);
     }
-    if (ioctl(s_fd, VIDIOC_S_SENSOR_FMT, &s_sensor_fmts[mode]) != 0) {
+    if (set_isp(mode, s->fixed_color) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    if (ioctl(s_fd, VIDIOC_S_SENSOR_FMT, s->fixed_color ? fixed_format(mode, s->vflip, s->hmirror) : &s_sensor_fmts[mode]) != 0) {
         ESP_LOGE(TAG, "S_SENSOR_FMT %s failed, errno %d", s_modes[mode].name, errno);
         return ESP_FAIL;
     }
@@ -300,7 +548,7 @@ static esp_err_t stream_start(int mode, bool vflip, bool hmirror)
         ESP_LOGE(TAG, "STREAMON failed");
         return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "stream %s, RGB565", s_modes[mode].name);
+    ESP_LOGI(TAG, "stream %s, RGB565%s", s_modes[mode].name, s->fixed_color ? ", fixed colors" : "");
     return ESP_OK;
 }
 
@@ -328,17 +576,21 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
     if (s.quality < 1 || s.quality > 100) {
         return ESP_ERR_INVALID_ARG;
     }
+    if (!s_fixed_fmts[mode].regs) {
+        s.fixed_color = false;   /* у этой матрицы режима замеров нет, остаётся обычный */
+    }
 
-    /* Переворот и отражение тоже требуют перезапуска: порядок цветов ISP берёт только на старте потока. */
+    /* Переворот и отражение тоже требуют перезапуска: порядок цветов ISP берёт только на старте потока.
+     * Режим замеров — это другая таблица матрицы. */
     bool restart = force_restart || s.width != s_cur.width || s.height != s_cur.height || s.fps != s_cur.fps ||
-                   s.vflip != s_cur.vflip || s.hmirror != s_cur.hmirror;
+                   s.vflip != s_cur.vflip || s.hmirror != s_cur.hmirror || s.fixed_color != s_cur.fixed_color;
     if (restart) {
         stream_stop();
-        if (stream_start(mode, s.vflip, s.hmirror) != ESP_OK) {
+        if (stream_start(mode, &s) != ESP_OK) {
             /* вернуть прежний режим, чтобы камера не осталась без потока */
             int old = find_mode(s_cur.width, s_cur.height, s_cur.fps);
             stream_stop();
-            if (old >= 0 && stream_start(old, s_cur.vflip, s_cur.hmirror) == ESP_OK) {
+            if (old >= 0 && stream_start(old, &s_cur) == ESP_OK) {
                 set_flips(s_cur.vflip, s_cur.hmirror);
             }
             return ESP_FAIL;
@@ -354,6 +606,16 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
         int16_t old = *ctrl_field(&s_cur, i);
         if (!s_ctrls[i].supported) {
             *v = CAM_CTRL_UNSET;
+            continue;
+        }
+        if (s.fixed_color) {
+            /* регулировки испортили бы подобранные цвета: здесь они не действуют, камера их только помнит */
+            if (*v != CAM_CTRL_UNSET && (*v < s_ctrls[i].min || *v > s_ctrls[i].max)) {
+                return ESP_ERR_INVALID_ARG;
+            }
+            if (restart) {
+                set_user_ctrl(s_isp_fd, s_ctrl_cid[i], s_ctrls[i].def);
+            }
             continue;
         }
         if (*v == old && !restart) {
@@ -510,6 +772,9 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
     s_fd = open(ESP_VIDEO_MIPI_CSI_DEVICE_NAME, O_RDWR);
     if (s_fd < 0) {
         return ESP_FAIL;
+    }
+    if (sensor_pid == OV5647_PID) {
+        init_fixed_ipa();
     }
     enum_modes(sensor_pid);
     if (s_mode_count == 0) {

@@ -83,6 +83,7 @@
   .checks dd { font-size: 16px; font-weight: 600; }
 
   .screen { padding: 8px; border-radius: 16px; background: #15172b; }
+  #live.wait { opacity: .55; }
   #live { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; }
   .caption { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 12px; }
   .caption div { flex: 1; }
@@ -93,10 +94,14 @@
   #decode dt { color: var(--muted); flex: none; }
   #decode dd { text-align: right; }
 
-  .main { min-height: 56px; font-size: 16px; }
-  .pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-  .pictures button { padding: 5px 5px 8px; font-size: 13px; }
-  .pictures i { display: block; aspect-ratio: 3 / 2; border-radius: 8px; margin-bottom: 6px; box-shadow: inset 0 0 0 1px #8884; }
+  .pictures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .pictures button { display: flex; flex-direction: column; align-items: center; padding: 5px 5px 8px; font-size: 13px; }
+  .pictures i { display: block; width: 100%; aspect-ratio: 3 / 2; border-radius: 8px; margin-bottom: 6px; overflow: hidden;
+                box-shadow: inset 0 0 0 1px #8884; }
+  .pictures canvas { display: block; width: 100%; }
+  .pictures .wide { grid-column: span 2; }
+  .wide i { flex: 1; display: flex; aspect-ratio: auto; contain: size; background: var(--hover); }  /* высоту задают соседние плитки */
+  .wide img { flex: 1; min-width: 0; object-fit: cover; }
   .level { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
   .level input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
   .level input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
@@ -159,8 +164,8 @@
     .logo, h1 { order: -2; }
     .pictures { gap: 6px; }
     .pictures button { padding: 4px 4px 7px; font-size: 12px; }
-    #presets { gap: 6px; }
-    #presets button { padding: 10px 0; }
+    .presets { gap: 6px; }
+    .presets button { padding: 10px 0; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -204,11 +209,9 @@
   <div class="column">
     <section>
       <h2>Показать на экране</h2>
-      <div class="row">
-        <button class="main" data-screen="measure">Измерение</button>
-        <button class="main" data-screen="menu">Меню</button>
-      </div>
       <div class="pictures" id="pictures"></div>
+      <h3 id="cocoText">Менять фото COCO</h3>
+      <div class="row presets" id="intervals"></div>
     </section>
 
     <section>
@@ -217,7 +220,7 @@
         <input type="range" id="level" min="1" max="100" value="80" aria-label="Яркость, проценты">
         <output id="levelText">—</output>
       </div>
-      <div class="row" id="presets"></div>
+      <div class="row presets" id="presets"></div>
     </section>
   </div>
 
@@ -265,19 +268,16 @@ const PICTURES = [
     `linear-gradient(90deg,#000,${c}) 0 ${i * 100 / 3}%/100% 25% no-repeat`).join()],
   ['grid', 'Сетка', 'repeating-linear-gradient(0deg,#888 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#888 0 1px,#000 1px 10px)'],
 ];
-for (const [name, label, background] of PICTURES) {
-  const b = document.createElement('button'), i = document.createElement('i');
-  b.dataset.screen = name;
-  i.style.background = background;
-  b.append(i, label);
-  $('pictures').append(b);
+function presets(id, values, key, unit) {
+  for (const v of values) {
+    const b = document.createElement('button');
+    b.dataset[key] = v;
+    b.textContent = v + unit;
+    $(id).append(b);
+  }
 }
-for (const p of [10, 25, 50, 75, 100]) {
-  const b = document.createElement('button');
-  b.dataset.level = p;
-  b.textContent = p + '%';
-  $('presets').append(b);
-}
+presets('presets', [10, 25, 50, 75, 100], 'level', '%');
+presets('intervals', [1, 2, 3, 5, 10, 30], 'interval', '\u00a0с');
 
 // Тема: пока не нажали кнопку, как в системе.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -297,16 +297,17 @@ showTheme();
 // Готовые строки для терминала. Поле меняет только строку рядом: на плату ничего не уходит.
 const COMMANDS = [
   ['control', 'Открыть экран', 'Экран или картинка', 'POST', 'screen?name=', {
-    'Экраны': [['measure', 'Измерение'], ['menu', 'Меню'], ['service', 'Service'], ['calibrate', 'Калибровка']],
+    'Экраны': [['measure', 'Измерение'], ['menu', 'Меню'], ['coco', 'COCO по кругу'], ['service', 'Service'], ['calibrate', 'Калибровка']],
     'Картинки': PICTURES}],
-  ['control', 'Поменять яркость', 'От 1 до 100 %', 'POST', 'brightness?percent=', 50],
+  ['control', 'Поменять яркость', 'От 1 до 100 %', 'POST', 'brightness?percent=', 50, 100],
+  ['control', 'Менять фото COCO', 'Раз в столько секунд, до 3600', 'POST', 'coco_interval?seconds=', 5, 3600],
   ['control', 'Проверить карту SD', 'Итог — в состоянии платы', 'POST', 'sd_test'],
   ['control', 'Перезагрузить', 'Вернётся через несколько секунд', 'POST', 'restart'],
   ['data', 'Состояние платы', 'Экран, яркость, время, ресурсы', 'GET', 'status'],
   ['data', 'Кадр на экране', 'Метка, которая видна сейчас', 'GET', 'live'],
   ['data', 'Лог кадров', 'Когда показан каждый кадр', 'GET', 'frames?from=0&limit=1000'],
 ];
-COMMANDS.forEach(([group, title, about, method, path, values], n) => {
+COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
   const [card, label, small, code, name, chosen, button] =
     ['div', 'label', 'small', 'code', 'em', 'mark', 'button'].map(tag => document.createElement(tag));
   card.className = 'command';
@@ -327,9 +328,9 @@ COMMANDS.forEach(([group, title, about, method, path, values], n) => {
         field.append(g);
       }
     } else {
-      field = Object.assign(document.createElement('input'), {type: 'number', min: 1, max: 100, value: values});
+      field = Object.assign(document.createElement('input'), {type: 'number', min: 1, max, value: values});
     }
-    const value = () => field.type === 'number' ? Math.min(100, Math.max(1, Math.round(field.value) || 1)) : field.value;
+    const value = () => field.type === 'number' ? Math.min(max, Math.max(1, Math.round(field.value) || 1)) : field.value;
     field.id = label.htmlFor = 'command' + n;
     field.addEventListener('input', () => { chosen.textContent = value(); });
     field.addEventListener('change', () => { field.value = value(); });  // в поле — то же, что в строке
@@ -424,7 +425,7 @@ function showClock(s) {
 // ---------------- что сейчас на экране ----------------
 // Пиксели из дисплея не прочитать: его выход SDO к плате не подключён. Поэтому страница рисует то же, что
 // прошивка (main.cpp), по её данным: размеры и цвета взяты оттуда. Координаты — пиксели дисплея 480×320.
-const lcd = $('live').getContext('2d');
+let lcd = $('live').getContext('2d');
 lcd.scale(2, 2);
 function box(color, x = 0, y = 0, w = 480, h = 320, r = 0) {
   lcd.fillStyle = color;
@@ -440,25 +441,31 @@ function text(value, x, y, color = '#fff', size = 17, align = 'left', weight = 4
   lcd.fillStyle = color;
   lcd.fillText(value, x, y);
 }
-function key(label, x, y, w, h, color = '#424142') { box(color, x, y, w, h, 8); text(label, x + w / 2, y + h / 2, '#fff', 17, 'center', 700); }
+// Живой вид нажимается, как сам экран: области нажатия кладут сюда те же функции, что рисуют кнопки.
+let areas = [];
+function area(x, y, w, h, press) { areas.push({x, y, w, h, press}); }
+function openScreen(name) { $('live').classList.add('wait'); send('screen', 'screen?name=' + name); }
+function brightness(percent) { percent = Math.min(100, Math.max(1, percent)); level(percent); send('brightness', 'brightness?percent=' + percent); }
+function key(label, x, y, w, h, press, color = '#424142') { area(x, y, w, h, press); box(color, x, y, w, h, 8); text(label, x + w / 2, y + h / 2, '#fff', 17, 'center', 700); }
 function title(name) { box('#000'); box('#21244a', 0, 0, 480, 40); text(name, 10, 20, '#fff', 23, 'left', 700); }
 
 const DRAW = {
   menu(s) {
     title('Test card');
     text(s.ip, 470, 20, '#d6d3d6', 17, 'right');
-    key('Measure', 10, 50, 146, 160, '#008a8c');
-    key('Pictures', 166, 50, 146, 160, '#007500');
-    key('Service', 322, 50, 146, 160, '#636163');
+    [['Measure', '#008a8c', 'measure'], ['Pictures', '#007500', PICTURES[0][0]], ['COCO', '#73419c', 'coco'], ['Service', '#636163', 'service']]
+      .forEach(([name, color, screen], i) => key(name, 10 + 117 * i, 50, 107, 160, () => openScreen(screen), color));
     text(`Brightness ${s.brightness}%`, 10, 239);
-    key('-', 10, 256, 60, 54);
-    key('+', 410, 256, 60, 54);
+    key('-', 10, 256, 60, 54, () => brightness(+$('level').value - 1));
+    key('+', 410, 256, 60, 54, () => brightness(+$('level').value + 1));
+    area(80, 256, 320, 54, x => brightness(Math.round((x - 80) / 16) * 5));  // шаг 5 %, как у пальца
     box('#424142', 80, 256, 320, 54);
     box('#fff', 80, 256, 320 * s.brightness / 100, 54);
   },
   service(s) {
     title('Service');
-    ['Back', 'Calibrate', 'SD test'].forEach((name, i) => key(name, 376 - 104 * i, 4, 100, 32));
+    [['Back', () => openScreen('menu')], ['Calibrate', () => document.querySelector('[data-screen=calibrate]').click()], ['SD test', () => $('sdTest').click()]]
+      .forEach(([name, press], i) => key(name, 376 - 104 * i, 4, 100, 32, press));
     const sd = s.sd_test, [state, color] = {none: ['not tested', '#7b7d7b'], running: ['testing...', '#ff0'], ok: ['OK', '#0f0'], failed: ['FAILED', '#f00']}[sd.state];
     [[`Wi-Fi: ${s.ip}, ${s.rssi} dBm`, '#fff'],
       [s.synced ? `Time: ${s.time}  ${s.date}, checked ${s.ntp_age_s} s ago` : 'Time: waiting for the time from the network', s.synced ? '#fff' : '#ffb600'],
@@ -498,17 +505,63 @@ const DRAW = {
 };
 const ABOUT = {
   measure: ['Измерение', 'Метка с номером кадра и точка, оборот за секунду'],
-  menu: ['Меню', 'Плата ждёт касания'], service: ['Service', 'Сеть, время, память и проверка карты'],
+  menu: ['Меню', 'Нажимайте на кнопки прямо здесь или на самом экране'], service: ['Service', 'Сеть, время, память и проверка карты'],
   calibrate: ['Калибровка', 'Плата ждёт касания углов, через минуту закроет сама'],
   red: 'Видно битые пиксели', green: 'Видно битые пиксели', blue: 'Видно битые пиксели', white: 'Видно тёмные точки и пыль',
   black: 'Видно посторонний свет', bars: 'Проверка цветов', gradients: 'Переходы должны быть без ступенек',
   grid: 'Фокус и геометрия: круг должен быть круглым',
 };
+ABOUT.coco = ABOUT.picture = ['Картинок COCO нет', 'Загрузите их с компьютера: make coco'];
 for (const [name, label] of PICTURES) ABOUT[name] = ['Картинка «' + label + '»', ABOUT[name]];
+
+// ---------------- картинки COCO ----------------
+// Файлы лежат на плате: их загружает с компьютера `make coco`. Имя — что на картинке и номер в COCO.
+const THINGS = {cat: 'кошка', dog: 'собака', car: 'машина', person: 'человек'};
+const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];  // на плитке
+let photos = new Map(), photosShown = -1;  // имя -> картинка для живого вида
+function photoTitle(name) {
+  const things = name.split('-').map(part => THINGS[part]).filter(Boolean).join(', ');
+  return things ? things[0].toUpperCase() + things.slice(1) : name;
+}
+function photo(name) { return Object.assign(new Image(), {src: '/api/image?name=' + name, alt: ''}); }
+async function loadPhotos(count) {
+  photosShown = count;
+  try {
+    const names = (await request('images')).images.map(i => i.name).sort();
+    photos = new Map(names.map(name => [name, null]));
+    const tile = document.querySelector('[data-screen=coco]');
+    tile.lastChild.data = names.length ? `COCO, ${names.length} фото` : 'COCO: фото ещё нет';
+    const cover = COVER.filter(name => photos.has(name));
+    tile.firstChild.replaceChildren(...(cover.length ? cover : names.slice(0, 4)).map(photo));
+    const field = $('command0'), group = document.createElement('optgroup');  // «Открыть экран»
+    field.querySelector('[label=COCO]')?.remove();
+    group.label = 'COCO';
+    group.append(...names.map(name => new Option(name, name)));
+    if (names.length) field.append(group);
+  } catch (e) { photosShown = -1; }  // со следующим состоянием платы попробуем ещё раз
+}
+// Как drawImage() прошивки: середина той части экрана, которую видит камера, верх картинки слева — на стенде
+// экран стоит вертикально. Поправку цвета под камеру страница не показывает.
+function showPhoto(name) {
+  box('#000');
+  let img = photos.get(name);
+  if (!img) {
+    img = photo(name);
+    img.onload = () => { if (last && last.picture === name) showPhoto(name); };
+    photos.set(name, img);
+  }
+  const w = img.naturalWidth, h = img.naturalHeight;
+  if (!w) return;  // ещё загружается
+  lcd.save();
+  lcd.translate(h <= 368 ? 28 + (368 - h >> 1) : 480 - h >> 1, (320 - w >> 1) + w);
+  lcd.rotate(-Math.PI / 2);
+  lcd.drawImage(img, 0, 0);
+  lcd.restore();
+}
 
 // Клетка каждого из 36 битов метки внутри чёрного квадрата 8×8, как в tag36h11.h.
 const BIT_X = '123452343666665554654325434111112223', BIT_Y = '111112223123452343666665554654325434', TAGS = 587;
-function showFrame(f) {
+function drawFrame(f) {
   box('#fff');
   box('#000', 48, 48, 224, 224);
   const code = BigInt('0x' + f.code);
@@ -518,7 +571,10 @@ function showFrame(f) {
   circle(390 + 73 * Math.sin(angle), 160 - 73 * Math.cos(angle), 11);
   lcd.fill();
   text(f.synced ? 'NTP ok' : 'NO NTP', 390, 160, f.synced ? '#7b7d7b' : '#f00', 15, 'center');
-  const number = f.frame.toLocaleString('ru');
+}
+function showFrame(f) {
+  drawFrame(f);
+  const us = f.shown_us % 1e6, number = f.frame.toLocaleString('ru');
   $('decode').hidden = false;
   $('decode').replaceChildren(...[
     ['Метка', `№\u00a0${f.tag}, семейство tag36h11`],
@@ -534,21 +590,60 @@ function showFrame(f) {
   }));
 }
 
+// Плитки «Показать на экране». Миниатюры экранов рисует тот же код, что и живой вид.
+function tile(name, label, picture) {
+  const b = document.createElement('button'), i = document.createElement('i');
+  b.dataset.screen = name;
+  if (typeof picture === 'string') i.style.background = picture;
+  if (typeof picture === 'function') {
+    const live = lcd, canvas = Object.assign(document.createElement('canvas'), {width: 480, height: 320});
+    lcd = canvas.getContext('2d');
+    picture();
+    lcd = live;
+    i.append(canvas);
+  }
+  b.append(i, label);
+  $('pictures').append(b);
+  return b;
+}
+tile('measure', 'Измерение', () => drawFrame({code: 'd7e00984b', shown_us: 125000, synced: true}));
+tile('menu', 'Меню', () => DRAW.menu({ip: '', brightness: 80}));
+PICTURES.forEach(picture => tile(...picture));
+tile('coco', 'COCO').classList.add('wide');
+
 let last = null, paused = false;
 function setPause(on) {
   paused = on;
   $('pause').textContent = on ? 'Продолжить' : 'Пауза';
 }
 $('pause').addEventListener('click', () => setPause(!paused));
+// Картинка справа — следующая, слева — предыдущая, за крайними — меню.
+function turn(name, step) {
+  const names = photos.has(name) ? [...photos.keys()] : PICTURES.map(p => p[0]);
+  openScreen(names[names.indexOf(name) + step] || 'menu');
+}
+function hit(ev) {
+  const x = ev.offsetX * 480 / $('live').clientWidth, y = ev.offsetY * 320 / $('live').clientHeight;
+  const found = last && areas.find(a => x >= a.x && x < a.x + a.w && y >= a.y && y < a.y + a.h);
+  return found && (() => found.press(x));
+}
+$('live').addEventListener('click', ev => { const press = hit(ev); if (press) press(); });
+$('live').addEventListener('mousemove', ev => { $('live').style.cursor = hit(ev) ? 'pointer' : ''; });
 function showView(s) {
   const measuring = s.screen === 'measure', name = s.picture || s.screen;
+  // Измерение и калибровка от нажатия здесь не закрываются: случайный щелчок оборвал бы замер.
+  areas = [];
+  if (s.screen === 'coco') area(0, 0, 480, 320, () => openScreen('menu'));
+  if (s.screen === 'picture') { area(0, 0, 240, 320, () => turn(name, -1)); area(240, 0, 240, 320, () => turn(name, 1)); }
   if (!measuring) {
     setPause(false);
     $('decode').hidden = true;
-    if (DRAW[name]) DRAW[name](s); else box(name);  // чистые цвета называются так же, как в CSS
+    // Чистые цвета называются так же, как в CSS.
+    if (DRAW[name]) DRAW[name](s); else if (name === 'picture') box('#000'); else if (ABOUT[name]) box(name); else showPhoto(name);
   }
   $('pause').hidden = !measuring;
-  [$('liveName').textContent, $('liveAbout').textContent] = ABOUT[name];
+  [$('liveName').textContent, $('liveAbout').textContent] =
+    ABOUT[name] || [photoTitle(name), `Фото COCO № ${name.match(/\d*$/)[0]}. На боку, потому что на стенде экран стоит вертикально`];
 }
 // Метка меняется 20 раз в секунду, страница показывает около пяти кадров из них, каждый настоящий.
 // Свёрнутый блок и скрытая вкладка плату не спрашивают.
@@ -562,7 +657,8 @@ function showView(s) {
 })();
 
 // Команды одного вида не копятся: пока идёт запрос, запоминается только последняя.
-const waiting = new Map(), active = new Set();
+const waiting = new Map();
+const active = new Set();  // команды, на которые плата ещё не ответила
 let commands = 0, dragging = false;
 async function send(kind, path) {
   waiting.set(kind, path);
@@ -590,9 +686,11 @@ function show(s) {
   $('live').style.opacity = '';
   showClock(s);
   showView(s);
-  const now = s.picture || s.screen;
+  if (s.images !== photosShown) loadPhotos(s.images);
+  const now = s.screen === 'picture' ? s.picture : s.screen;
   document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === now));
   if (!dragging && !active.has('brightness')) level(s.brightness);
+  if (!active.has('interval')) interval(s.coco_interval_s);
   $('version').textContent = `${s.firmware} от ${s.built}`;
   s.cpu.forEach((percent, core) => usage('cpu' + core, percent));
   usage('ram', 100 - 100 * s.heap / s.heap_total);
@@ -642,6 +740,10 @@ function level(p) {
   $('levelText').textContent = p + '%';
   document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === +p));
 }
+function interval(seconds) {
+  $('cocoText').textContent = `Менять фото COCO каждые ${seconds}\u00a0с`;
+  document.querySelectorAll('[data-interval]').forEach(b => b.classList.toggle('on', +b.dataset.interval === +seconds));
+}
 
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button');
@@ -649,6 +751,7 @@ document.addEventListener('click', ev => {
   if (b.dataset.confirm && !confirm(b.dataset.confirm)) return;
   if (b.dataset.screen) { b.classList.add('wait'); send('screen', 'screen?name=' + b.dataset.screen); }
   if (b.dataset.level) { level(b.dataset.level); send('brightness', 'brightness?percent=' + b.dataset.level); }
+  if (b.dataset.interval) { interval(b.dataset.interval); send('interval', 'coco_interval?seconds=' + b.dataset.interval); }
   if (b.id === 'sdTest') send('sd', 'sd_test');
   if (b.id === 'restart' && confirm('Перезагрузить плату?')) send('restart', 'restart');
 });

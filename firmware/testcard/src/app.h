@@ -11,8 +11,8 @@ extern Preferences prefs;
 
 // ---------------- экран: main.cpp ----------------
 
-enum class Screen : uint8_t { Menu, Measure, Picture, Service, Calibrate };
-static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "service", "calibrate"};
+enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate };
+static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate"};
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid"};
 static const int PICTURE_COUNT = sizeof PICTURES / sizeof PICTURES[0];
@@ -21,7 +21,8 @@ enum class SdTest : uint8_t { None, Running, Ok, Failed };
 static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
 
 Screen screenNow();
-int pictureNow();  // номер в PICTURES, пока открыт Screen::Picture
+int pictureNow();                  // номер картинки, пока открыт Screen::Picture или Screen::Coco
+const char* pictureName(int i);    // до PICTURE_COUNT — из PICTURES, дальше — картинки COCO
 SdTest sdTestState();
 const char* sdTestReport();  // читать, только когда проверка не идёт
 
@@ -32,6 +33,11 @@ void requestRestart();
 
 void setBacklight(int percent);  // 1…100, действует сразу, запоминается сама
 int backlight();
+
+// Screen::Coco показывает картинки COCO по кругу, каждую столько секунд.
+static const int COCO_INTERVAL_MAX = 3600;
+void setCocoInterval(int seconds);  // 1…COCO_INTERVAL_MAX, действует сразу, запоминается сама
+int cocoInterval();
 
 // Лог экрана Measure: кольцо в PSRAM. Кадр n записан, когда shownNext > n.
 struct ShownFrame {
@@ -48,6 +54,21 @@ extern std::atomic<uint32_t> measureSession;  // новая при каждом 
 void otaBegin();                           // освободить дисплей и нарисовать шкалу
 void otaProgress(int percent);
 void otaEnd(const char* error = nullptr);  // nullptr — успешно
+
+// ---------------- картинки COCO: images.cpp ----------------
+
+static const int IMAGE_NAME_SIZE = 32;
+void imagesBegin();
+int imageCount();                // мест в списке; у удалённой картинки имя пустое
+const char* imageName(int i);
+uint32_t imageBytes(int i);
+int findImage(const char* name);  // -1 — нет
+uint32_t imagesTotal();
+uint32_t imagesFree();
+bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h);  // false — не JPEG или плата такой не читает
+uint8_t* loadImage(int i, size_t& size);                          // nullptr — не вышло; память вернуть через free()
+bool saveImage(const char* name, const uint8_t* data, size_t size);
+bool removeImage(int i);
 
 // ---------------- плата: board.cpp ----------------
 
