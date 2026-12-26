@@ -322,6 +322,37 @@ static void tickPicture(const Touch& t) {
   openScreen(Screen::Picture, next, true);
 }
 
+// ---------------- картинки COCO по кругу ----------------
+
+static std::atomic<int> cocoSeconds{COCO_INTERVAL_S};
+int cocoInterval() { return cocoSeconds; }
+
+void setCocoInterval(int seconds) {
+  if (seconds == cocoSeconds) return;
+  cocoSeconds = seconds;
+  prefs.putUShort("coco", seconds);
+}
+
+// Картинка после i, за последней — снова первая. Нет ни одной — 0: drawImage так и напишет.
+static int nextImage(int i) {
+  const int n = imageCount();
+  for (int k = 1; k <= n; k++)
+    if (*imageName((i + k) % n)) return (i + k) % n;
+  return 0;
+}
+
+// Интервал — сколько картинка стоит на экране целиком, время рисования в него не входит.
+static void tickCoco(const Touch& t, bool opened) {
+  static uint32_t shownAt = 0;
+  if (t.pressed) return openScreen(Screen::Menu);
+  if (opened) shownAt = millis();
+  if (millis() - shownAt < cocoInterval() * 1000u) return;
+  const int next = PICTURE_COUNT + nextImage(picture - PICTURE_COUNT);
+  drawPicture(next, false);
+  picture = next;
+  shownAt = millis();
+}
+
 // ---------------- карта microSD ----------------
 
 static std::atomic<SdTest> sdState{SdTest::None};
@@ -608,6 +639,7 @@ static void openScreen(Screen next, int pic, bool label) {
     case Screen::Menu: drawMenu(); break;
     case Screen::Measure: break;
     case Screen::Picture: drawPicture(pic, label); break;
+    case Screen::Coco: drawPicture(pic = PICTURE_COUNT + nextImage(-1), false); break;
     case Screen::Service: drawService(); break;
     case Screen::Calibrate: drawCalibrate(); break;
   }
@@ -680,6 +712,7 @@ void setup() {
   lcd.setRotation(LCD_ROTATION);
   blPercent = constrain(prefs.getUChar("bl", LCD_BRIGHTNESS), 1, 100);
   applyBacklight();
+  cocoSeconds = constrain(prefs.getUShort("coco", COCO_INTERVAL_S), 1, COCO_INTERVAL_MAX);
   netBegin();  // подключение идёт в фоне
 
   lcd.fillScreen(TFT_BLACK);
@@ -726,6 +759,7 @@ void loop() {
   switch (screen) {
     case Screen::Menu: tickMenu(readTouch(), opened); break;
     case Screen::Picture: tickPicture(readTouch()); break;
+    case Screen::Coco: tickCoco(readTouch(), opened); break;
     case Screen::Service: tickService(readTouch(), opened); break;
     case Screen::Calibrate: tickCalibrate(); break;
     case Screen::Measure:

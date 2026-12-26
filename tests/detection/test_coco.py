@@ -19,9 +19,9 @@ def jpeg(w: int, h: int) -> bytes:
 def test_list_is_valid():
     names = coco.read_list()
     assert Counter(name.split("-")[0] for name in names) == dict.fromkeys(
-        ("cat", "dog", "car", "person"), 15
+        ("cat", "dog", "car", "person"), 30
     )
-    assert len({coco.coco_id(name) for name in names}) == 60
+    assert len({coco.coco_id(name) for name in names}) == 120
     # 31 символ — предел имени на плате: IMAGE_NAME_SIZE в app.h
     assert all(coco.OUR_NAME.fullmatch(name) and len(name) <= 31 for name in names)
     assert all(len(bytes.fromhex(sha)) == 32 for sha in names.values())

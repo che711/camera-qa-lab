@@ -125,9 +125,10 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   const NtpState ns = ntpState();
   const Screen screen = screenNow();
   const SdTest sd = sdTestState();
-  if (screen == Screen::Picture) snprintf(picture, sizeof picture, "\"%s\"", pictureName(pictureNow()));
+  if (screen == Screen::Picture || screen == Screen::Coco)
+    snprintf(picture, sizeof picture, "\"%s\"", pictureName(pictureNow()));
   snprintf(json, sizeof json,
-           "{\"screen\":\"%s\",\"picture\":%s,\"brightness\":%d,"
+           "{\"screen\":\"%s\",\"picture\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
            "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
            "\"firmware\":\"%s\",\"built\":\"%s\",\"uptime_s\":%lu,\"reset\":\"%s\","
@@ -135,7 +136,7 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
            "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
            "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
            "\"images\":%d,\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
-           SCREEN_NAMES[int(screen)], picture, backlight(), time, date, (long long)clockUs(),
+           SCREEN_NAMES[int(screen)], picture, cocoInterval(), backlight(), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
            WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
            (unsigned long)(millis() / 1000), resetReason(), cpuLoad(0), cpuLoad(1), temp, (unsigned)ESP.getFreeHeap(),
@@ -208,7 +209,7 @@ static esp_err_t onScreen(httpd_req_t* req) {
     if (image >= 0) return sendDone(req, showScreen(Screen::Picture, PICTURE_COUNT + image));
   }
   return sendError(req,
-                   "name: menu, measure, service, calibrate "
+                   "name: menu, measure, coco, service, calibrate "
                    "или картинка: red, green, blue, white, black, bars, gradients, grid "
                    "или имя из /api/images\n");
 }
@@ -218,6 +219,14 @@ static esp_err_t onBrightness(httpd_req_t* req) {
   if (!queryNumber(req, "percent", percent) || percent < 1 || percent > 100)
     return sendError(req, "percent: целое число от 1 до 100\n");
   setBacklight(percent);
+  return sendStatus(req);
+}
+
+static esp_err_t onCocoInterval(httpd_req_t* req) {
+  long seconds;
+  if (!queryNumber(req, "seconds", seconds) || seconds < 1 || seconds > COCO_INTERVAL_MAX)
+    return sendError(req, "seconds: целое число от 1 до 3600\n");
+  setCocoInterval(seconds);
   return sendStatus(req);
 }
 
@@ -375,6 +384,7 @@ static void httpBegin() {
       {"/api/frames", HTTP_GET, onFrames, nullptr},
       {"/api/screen", HTTP_POST, onScreen, nullptr},
       {"/api/brightness", HTTP_POST, onBrightness, nullptr},
+      {"/api/coco_interval", HTTP_POST, onCocoInterval, nullptr},
       {"/api/images", HTTP_GET, onImages, nullptr},
       {"/api/image", HTTP_GET, onImage, nullptr},
       {"/api/image", HTTP_POST, onImageSave, nullptr},

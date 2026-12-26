@@ -11,8 +11,8 @@ extern Preferences prefs;
 
 // ---------------- экран: main.cpp ----------------
 
-enum class Screen : uint8_t { Menu, Measure, Picture, Service, Calibrate };
-static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "service", "calibrate"};
+enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate };
+static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate"};
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid"};
 static const int PICTURE_COUNT = sizeof PICTURES / sizeof PICTURES[0];
@@ -21,7 +21,7 @@ enum class SdTest : uint8_t { None, Running, Ok, Failed };
 static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
 
 Screen screenNow();
-int pictureNow();                  // номер картинки, пока открыт Screen::Picture
+int pictureNow();                  // номер картинки, пока открыт Screen::Picture или Screen::Coco
 const char* pictureName(int i);    // до PICTURE_COUNT — из PICTURES, дальше — картинки COCO
 SdTest sdTestState();
 const char* sdTestReport();  // читать, только когда проверка не идёт
@@ -33,6 +33,11 @@ void requestRestart();
 
 void setBacklight(int percent);  // 1…100, действует сразу, запоминается сама
 int backlight();
+
+// Screen::Coco показывает картинки COCO по кругу, каждую столько секунд.
+static const int COCO_INTERVAL_MAX = 3600;
+void setCocoInterval(int seconds);  // 1…COCO_INTERVAL_MAX, действует сразу, запоминается сама
+int cocoInterval();
 
 // Лог экрана Measure: кольцо в PSRAM. Кадр n записан, когда shownNext > n.
 struct ShownFrame {

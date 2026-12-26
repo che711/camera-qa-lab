@@ -54,7 +54,7 @@ hil: install  ## тест прошивки на камере: нужны кам�
 	sudo -v
 	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml stand/video/test_loss_only.py
 
-coco: install  ## загрузить картинки COCO на TestCard, для вкладки COCO
+coco: install  ## загрузить картинки COCO на TestCard
 	$(BIN)/python -m stand.detection.coco
 
 firmware:  ## собрать прошивку testcard (нужен PlatformIO)

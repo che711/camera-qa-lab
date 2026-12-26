@@ -65,6 +65,9 @@
 #ifndef LCD_BRIGHTNESS
 #define LCD_BRIGHTNESS 80       // 1–100 %, пока яркость не меняли на экране или по HTTP
 #endif
+#ifndef COCO_INTERVAL_S
+#define COCO_INTERVAL_S 5       // секунд на картинку COCO, пока интервал не меняли по HTTP
+#endif
 #ifndef TIME_ZONE
 #define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // часы веб-страницы: Europe/Warsaw (POSIX TZ)
 #endif

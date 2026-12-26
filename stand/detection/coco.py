@@ -32,7 +32,7 @@ OUR_NAME = re.compile(r"(cat|dog|car|person)(-(cat|dog|car|person))*-\d+")
 # Ширина и высота той части экрана TestCard, которую видит камера: на стенде экран стоит
 # вертикально. См. drawImage в firmware/testcard/src/main.cpp.
 VIEW = (320, 368)
-JPEG_QUALITY = 90
+JPEG_QUALITY = 85  # с 90 на плату поместилось бы меньше 100 картинок
 TIMEOUT_S = 15
 ATTEMPTS = 3
 
