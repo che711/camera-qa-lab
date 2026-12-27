@@ -57,6 +57,7 @@ allure-report/
 assets/video/
 *.y4m
 *.mp4
+/datasets/
 ml/data/
 ml/runs/
 *.onnx

@@ -18,6 +18,7 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
@@ -47,16 +48,16 @@ def coco_id(name: str) -> int:
     return int(name.rsplit("-", 1)[1])
 
 
-def _request(url: str, method: str = "GET", body: bytes | None = None) -> bytes:
+def request(url: str, method: str = "GET", body: bytes | None = None) -> bytes:
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            request = urllib.request.Request(url, data=body, method=method)
-            with urllib.request.urlopen(request, timeout=TIMEOUT_S) as response:
+            question = urllib.request.Request(url, data=body, method=method)
+            with urllib.request.urlopen(question, timeout=TIMEOUT_S) as response:
                 return response.read()
         except urllib.error.HTTPError as e:
             text = e.read().decode(errors="replace").strip()
             raise RuntimeError(f"{url}: {e.code} {text}") from e  # повтор не поможет
-        except OSError:
+        except (OSError, HTTPException):  # HTTPException — ответ оборвался на середине
             if attempt == ATTEMPTS:
                 raise
             time.sleep(1)
@@ -68,7 +69,7 @@ def original(name: str, sha256: str, cache: Path = CACHE) -> bytes:
     path = cache / f"{coco_id(name):012d}.jpg"
     data = path.read_bytes() if path.exists() else b""
     if hashlib.sha256(data).hexdigest() != sha256:
-        data = _request(SOURCE.format(coco_id(name)))
+        data = request(SOURCE.format(coco_id(name)))
         if hashlib.sha256(data).hexdigest() != sha256:
             raise RuntimeError(f"{name}: скачался не тот файл, сумма не сошлась")
         cache.mkdir(parents=True, exist_ok=True)
@@ -78,7 +79,9 @@ def original(name: str, sha256: str, cache: Path = CACHE) -> bytes:
 
 def for_screen(jpeg: bytes) -> bytes:
     """Та же картинка целиком, вписанная в видимую часть экрана."""
-    image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR) if jpeg else None
+    if image is None:
+        raise RuntimeError("это не картинка")
     h, w = image.shape[:2]
     scale = min(VIEW[0] / w, VIEW[1] / h)
     image = cv2.resize(image, (round(w * scale), round(h * scale)), interpolation=cv2.INTER_AREA)
@@ -90,7 +93,7 @@ def for_screen(jpeg: bytes) -> bytes:
 
 def stored(testcard_url: str) -> dict[str, int]:
     """Что уже лежит на плате: имя → размер файла."""
-    answer: dict[str, Any] = json.loads(_request(f"{testcard_url}/api/images"))
+    answer: dict[str, Any] = json.loads(request(f"{testcard_url}/api/images"))
     return {row["name"]: row["bytes"] for row in answer["images"]}
 
 
@@ -102,14 +105,27 @@ def sync(testcard_url: str, pictures: dict[str, bytes]) -> tuple[int, int]:
     there = stored(testcard_url)
     old = [name for name in there if OUR_NAME.fullmatch(name) and name not in pictures]
     for name in old:
-        _request(f"{testcard_url}/api/image?name={name}", "DELETE")
+        request(f"{testcard_url}/api/image?name={name}", "DELETE")
     new = [name for name in sorted(pictures) if there.get(name) != len(pictures[name])]
     for n, name in enumerate(new, 1):
-        _request(f"{testcard_url}/api/image?name={name}", "POST", pictures[name])
+        request(f"{testcard_url}/api/image?name={name}", "POST", pictures[name])
         print(f"\r{n} из {len(new)}", end="", flush=True)
     if new:
         print()
     return len(new), len(old)
+
+
+def show(testcard_url: str, name: str, jpeg: bytes) -> dict[str, Any]:
+    """Показывает картинку, не сохраняя её на плате.
+
+    Возвращается, когда картинка нарисована целиком. В ответе — состояние платы, ``time_us`` — её
+    часы в этот момент.
+    """
+    url = f"{testcard_url}/api/show?name={name}"
+    answer: dict[str, Any] = json.loads(request(url, "POST", jpeg))
+    if not answer["sent"] or answer["picture"] != name:
+        raise RuntimeError(f"{name}: плата занята, картинка ещё не на экране")
+    return answer
 
 
 def main() -> int:

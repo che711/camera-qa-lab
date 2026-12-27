@@ -11,7 +11,7 @@ MEDIAMTX_SHA256  := 654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c3
 MEDIAMTX         := .tools/mediamtx-$(MEDIAMTX_VERSION)/mediamtx
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil coco firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil coco data firmware clean
 
 help:  ## показать цели
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ hil: install  ## тест прошивки на камере: нужны кам�
 
 coco: install  ## загрузить картинки COCO на TestCard
 	$(BIN)/python -m stand.detection.coco
+
+data: install  ## скачать картинки COCO с рамками в datasets/coco, 1,2 ГБ, около 7 минут
+	$(BIN)/python -m stand.detection.dataset
 
 firmware:  ## собрать прошивку testcard (нужен PlatformIO)
 	pio run -d firmware/testcard -e s3
