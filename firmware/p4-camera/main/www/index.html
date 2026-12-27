@@ -585,8 +585,8 @@ function modeName(m) { return `${m.width}×${m.height}, ${m.fps} fps`; }
 function render(s) {
   settings = s;
   options($('mode'), s.modes.map(m => [modeKey(m), modeName(m)]), modeKey(s.mode));
-  // 80 is the default quality in settings.c
-  (sliders.quality || slider('quality', 'JPEG quality', {min: 10, max: 95, step: 5, default: 80}, v => save({quality: v ?? 80}))).show(s.quality);
+  // 90 is the default quality in settings.c
+  (sliders.quality || slider('quality', 'JPEG quality', {min: 10, max: 95, step: 5, default: 90}, v => save({quality: v ?? 90}))).show(s.quality);
   for (const [key, c] of Object.entries(s.controls)) {
     if (c.supported) (sliders[key] || slider(key, CONTROLS[key] || key, c, v => save({controls: {[key]: v}}))).show(c.value);
   }
@@ -854,7 +854,7 @@ const COMMANDS = [
     const [w, h, fps] = m.split(/[x@]/);
     return post('settings', `‹"mode"›:{"width":«${w}»,"height":«${h}»,"fps":«${fps}»}`);
   }, 'modes'],
-  ['control', 'JPEG quality', 'From 1 to 100: higher means a bigger frame', q => post('settings', `‹"quality"›:«${q}»`), number(1, 100, 80)],
+  ['control', 'JPEG quality', 'From 1 to 100: higher means a bigger frame', q => post('settings', `‹"quality"›:«${q}»`), number(1, 100, 90)],
   ['control', 'Rotate the picture', 'The sensor does it itself', v => {
     const [vflip, hmirror] = v.split(',');
     return post('settings', `‹"vflip"›:«${vflip}»,‹"hmirror"›:«${hmirror}»`);

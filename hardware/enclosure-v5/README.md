@@ -7,7 +7,7 @@ The enclosure shields the whole [stand](../stand/README.md) from the light of th
 
 Outside it is 322 × 136 × 196 mm without the pads. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
 
-There is also a [narrow variant, Camera Lab](../enclosure-camera-lab/README.md), 318 × 110 × 173 mm (366 mm long with the handles on the end panels). It needs different adapters, and the camera stands there with the RJ45 connector down.
+There is also a [narrow variant, Camera Lab](../enclosure-camera-lab/README.md), 318 × 110 × 173 mm (366 mm long with the handles). It needs different adapters, and the camera stands there with the RJ45 connector down.
 
 ![Parts of the enclosure apart from each other: three tray sections at the bottom, two walls of three panels, baffles, end panels, cable glands and three roofs](../../images/enclosure_v5_exploded.png)
 
