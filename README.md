@@ -6,7 +6,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Status:** v0.1 is ready, v0.2 comes next: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
+**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -30,6 +30,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 | Release | Ready when |
 |---|---|
 | **v0.1** Video over a bad network | there are runs for all network profiles and a comparison of two firmware versions, `make hil` decides by itself whether the firmware is good enough, `make demo` works in CI |
+| **v0.1.1** Reports and hardware tests | the `make hil` report shows the pauses next to the limit and is open to everyone on GitHub Pages; CI builds both firmwares; Jenkins has done a nightly `make hil` by itself and kept its report |
 | **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 |
 | **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost |
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow |
@@ -183,6 +184,8 @@ make hil
 ```
 
 The test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
+
+<!-- REMINDER: update together with the Allure report, then delete. Add make report and the link to the published make hil report. -->
 
 Upload to the TestCard the 120 COCO photos that the model is checked on. The board keeps them itself and shows them without the computer:
 
