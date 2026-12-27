@@ -6,7 +6,7 @@ import pytest
 
 from sim import testcard
 from sim.source import FPS, shown_frame
-from sim.testcard import draw
+from sim.testcard import clock, draw
 from stand.video.analyze.tags import TAG_COUNT, read_tag
 
 FIRMWARE = Path(__file__).resolve().parents[2] / "firmware/testcard/src"
@@ -25,17 +25,20 @@ def test_tag_period_matches_firmware():
     assert int(re.search(r"#define MEASURE_PERIOD_MS (\d+)", pins)[1]) == testcard.PERIOD_MS
 
 
-def test_dot_goes_clockwise_once_a_second():
-    def dot(frame: int) -> tuple[float, float]:
-        ys, xs = np.nonzero(draw(frame)[:, 300:] == 0)
-        return xs.mean() + 300, ys.mean()
+@pytest.mark.parametrize(
+    ("frame", "time"),
+    [(0, "00:00:00.000"), (1, "00:00:00.050"), (1219, "00:01:00.950"), (73_220, "01:01:01.000")],
+)
+def test_clock_shows_the_time_of_the_frame(frame, time):
+    assert clock(frame) == time
 
-    top, right, bottom, left = (dot(frame) for frame in (0, 5, 10, 15))
-    assert top == pytest.approx((390, 160 - 73), abs=1)
-    assert right == pytest.approx((390 + 73, 160), abs=1)
-    assert bottom == pytest.approx((390, 160 + 73), abs=1)
-    assert left == pytest.approx((390 - 73, 160), abs=1)
-    assert dot(20) == top
+
+def test_time_stands_next_to_the_tag_and_leaves_its_margin_white():
+    now, later = draw(0), draw(TAG_COUNT)  # the same tag at another time
+    _, columns = np.nonzero(now != later)
+    assert columns.min() > 300  # 272 is the edge of the tag, 28 more is its white margin
+    assert columns.max() < 396  # the camera sees no further
+    assert (now[:, 272:300] == 255).all()
 
 
 def test_every_number_gets_into_the_video():

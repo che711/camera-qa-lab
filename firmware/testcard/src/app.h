@@ -95,5 +95,6 @@ void netLoop();  // call it from the main loop: receiving firmware happens insid
 String netStatus();
 String netDetails();
 String clockDetails();
+long clockAge();  // seconds since the clock was checked over NTP, -1: not yet
 int64_t clockUs();
 bool clockSynced();

@@ -1,5 +1,5 @@
 // TestCard: a screen that is the picture source for the camera. ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
-// The measuring screen (an AprilTag with the frame number and a dot, one turn a second), still pictures for
+// The measuring screen (an AprilTag with the frame number and the time it was shown), still pictures for
 // setting up the camera, brightness and a board test. All of it is also available over HTTP, see net.cpp.
 //
 // The screen loop never waits for a touch: every pass takes commands from the network, so any screen can be left
@@ -17,6 +17,11 @@
 static LGFX lcd;
 static SPIClass sdSPI(HSPI);  // on the S3 this is SPI3: the display and touch are on SPI2
 Preferences prefs;
+
+// On the stand the screen is upright with its left edge at the top, and in height the camera sees only a part of it: this
+// many pixels starting from this one. The menu and the text are drawn upright too and fit into that part.
+static const int VIEW_TOP = 28, VIEW_H = 368, VIEW_MID = VIEW_TOP + VIEW_H / 2;
+static const int UPRIGHT = LCD_ROTATION & 1 ? (LCD_ROTATION + 3) & 3 : LCD_ROTATION;
 
 static const int HDR_H = 40;
 static const uint16_t HDR_BG = 0x2129;  // dark blue
@@ -128,18 +133,13 @@ static void drawButton(const Button& b) {
   lcd.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2);
 }
 
-// Buttons on the right of the header: 0 is the rightmost.
-static Button headerBtn(int slot, const char* label, uint16_t color = BTN_GREY) {
-  return {int16_t(lcd.width() - 104 * (slot + 1)), 4, 100, 32, label, color};
-}
-
 static void header(const char* title) {
   lcd.fillScreen(TFT_BLACK);
-  lcd.fillRect(0, 0, lcd.width(), HDR_H, HDR_BG);
+  lcd.fillRect(0, VIEW_TOP, lcd.width(), HDR_H, HDR_BG);
   lcd.setFont(&fonts::FreeSansBold12pt7b);
   lcd.setTextDatum(textdatum_t::middle_left);
   lcd.setTextColor(TFT_WHITE);
-  lcd.drawString(title, 10, HDR_H / 2);
+  lcd.drawString(title, 10, VIEW_TOP + HDR_H / 2);
 }
 
 // A line over the previous one: what is left of the old text is painted over.
@@ -171,12 +171,12 @@ static void drawBrightness() {
 }
 
 static void drawMenu() {
-  const int16_t W = lcd.width(), H = lcd.height(), m = 10;
-  const int16_t tw = (W - 5 * m) / 4, ty = HDR_H + m, th = H - ty - 100 - m, by = H - 64, bh = 54, bw = 60;
-  menu.measure = {m, ty, tw, th, "Measure", BTN_BLUE};
-  menu.pictures = {int16_t(2 * m + tw), ty, tw, th, "Pictures", 0x03A0};
-  menu.coco = {int16_t(3 * m + 2 * tw), ty, tw, th, "COCO", BTN_PURPLE};
-  menu.service = {int16_t(4 * m + 3 * tw), ty, tw, th, "Service", 0x630C};
+  const int16_t W = lcd.width(), m = 10, bw = 60, bh = 54, by = VIEW_TOP + VIEW_H - bh - 18;
+  const int16_t tw = (W - 3 * m) / 2, th = 100, x2 = 2 * m + tw, y1 = VIEW_TOP + HDR_H + m, y2 = y1 + th + m;
+  menu.measure = {m, y1, tw, th, "Measure", BTN_BLUE};
+  menu.pictures = {x2, y1, tw, th, "Pictures", 0x03A0};
+  menu.coco = {m, y2, tw, th, "COCO", BTN_PURPLE};
+  menu.service = {x2, y2, tw, th, "Service", 0x630C};
   menu.minus = {m, by, bw, bh, "-", BTN_GREY};
   menu.plus = {int16_t(W - m - bw), by, bw, bh, "+", BTN_GREY};
   menu.barX = 2 * m + bw;
@@ -201,11 +201,11 @@ static void tickMenu(const Touch& t, bool opened) {
     const String status = netStatus();
     if (status != shownStatus) {
       shownStatus = status;
-      lcd.fillRect(lcd.width() / 2, 0, lcd.width() / 2, HDR_H, HDR_BG);
+      lcd.fillRect(lcd.width() / 2, VIEW_TOP, lcd.width() / 2, HDR_H, HDR_BG);
       lcd.setFont(&fonts::FreeSans9pt7b);
       lcd.setTextDatum(textdatum_t::middle_right);
       lcd.setTextColor(TFT_LIGHTGREY);
-      lcd.drawString(status, lcd.width() - 10, HDR_H / 2);
+      lcd.drawString(status, lcd.width() - 10, VIEW_TOP + HDR_H / 2);
     }
   }
   if (t.pressed) {
@@ -229,11 +229,8 @@ static void tickMenu(const Touch& t, bool opened) {
 
 // ---------------- pictures ----------------
 
-// The part of the screen that the stand's camera sees; in height it sees everything.
-static const int VIEW_X = 28, VIEW_W = 368;
-
-// A JPEG in the middle of the visible part, in the colors that the camera will see. On the stand the screen is upright
-// with its left edge at the top, so the top of the picture is on the left too: it is level in the camera's frame.
+// A JPEG in the middle of the visible part, in the colors that the camera will see. The top of the picture is on the left:
+// so it is level in the camera's frame.
 // false: could not be read.
 static bool drawJpeg(const uint8_t* jpg, size_t size) {
   int w = 0, h = 0;
@@ -243,7 +240,7 @@ static bool drawJpeg(const uint8_t* jpg, size_t size) {
   const bool ok = jpg && imageSize(jpg, size, w, h) && image.createSprite(w, h) && image.drawJpg(jpg, size);
   lcd.fillScreen(TFT_BLACK);
   if (!ok) return false;
-  const int left = h <= VIEW_W ? VIEW_X + (VIEW_W - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
+  const int left = h <= VIEW_H ? VIEW_TOP + (VIEW_H - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
   static lgfx::bgr888_t line[480];
   lcd.startWrite();
   for (int y = 0; y < w; y++) {  // a row of the screen is a column of the picture, starting from the right one
@@ -269,8 +266,10 @@ static void drawImage(int i) {
   lcd.setFont(&fonts::FreeSans9pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(TFT_WHITE);
-  lcd.drawString(sent || imageCount() ? "Cannot read this picture" : "No pictures yet", lcd.width() / 2, lcd.height() / 2 - 12);
-  if (!sent) lcd.drawString("On the computer: make coco", lcd.width() / 2, lcd.height() / 2 + 12);
+  lcd.setRotation(UPRIGHT);
+  lcd.drawString(sent || imageCount() ? "Cannot read this picture" : "No pictures yet", lcd.width() / 2, VIEW_MID - 12);
+  if (!sent) lcd.drawString("On the computer: make coco", lcd.width() / 2, VIEW_MID + 12);
+  lcd.setRotation(LCD_ROTATION);
 }
 
 static void drawPicture(int i, bool label) {
@@ -318,16 +317,19 @@ static void drawPicture(int i, bool label) {
   String text = String("  < ") + (coco ? i - PICTURE_COUNT + 1 : i + 1) + "/" + (coco ? imageCount() : PICTURE_COUNT) + " " +
                 pictureName(i) + " >  ";
   lcd.setFont(&fonts::Font2);
-  lcd.setTextDatum(textdatum_t::bottom_right);
+  lcd.setTextDatum(textdatum_t::bottom_center);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  lcd.drawString(text, W - 30, H - 30);
+  lcd.setRotation(UPRIGHT);
+  lcd.drawString(text, lcd.width() / 2, VIEW_TOP + VIEW_H - 10);
+  lcd.setRotation(LCD_ROTATION);
 }
 
 // A touch on the right is the next one, on the left the previous one, past the ends is the menu. A sent one is single, nothing to page through.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
   if (picture == SENT_PICTURE) return openScreen(Screen::Menu);
-  const int step = t.x < lcd.width() / 2 ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
+  const bool left = LCD_ROTATION & 1 ? t.y >= lcd.height() / 2 : t.x < lcd.width() / 2;  // on the upright screen
+  const int step = left ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
   const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
   int next = picture + step;
   while (next >= first && next < end && !*pictureName(next)) next += step;  // deleted
@@ -422,17 +424,26 @@ static bool testSdCard() {
 
 // ---------------- the Service screen: network, clock, memory, touch, card ----------------
 
-static const int SERVICE_Y = HDR_H + 14, SERVICE_ROW = 28;
+static const int SERVICE_Y = VIEW_TOP + HDR_H + 12, SERVICE_ROW = 27;
+static const Button SERVICE_BACK = {216, VIEW_TOP + 4, 100, 32, "Back", BTN_GREY},
+                    SERVICE_CALIBRATE = {10, VIEW_TOP + VIEW_H - 54, 145, 44, "Calibrate", BTN_GREY},
+                    SERVICE_SD = {165, VIEW_TOP + VIEW_H - 54, 145, 44, "SD test", BTN_GREY};
 
 static void drawSdState() {
-  const int y = SERVICE_Y + 5 * SERVICE_ROW;
+  const int y = SERVICE_Y + 7 * SERVICE_ROW;
   switch (sdState) {
     case SdTest::None: textLine(y, TFT_DARKGREY, "SD card: not tested"); break;
     case SdTest::Running: textLine(y, TFT_YELLOW, "SD card: testing..."); break;
     case SdTest::Ok: textLine(y, TFT_GREEN, "SD card: OK"); break;
     case SdTest::Failed: textLine(y, TFT_RED, "SD card: FAILED"); break;
   }
-  textLine(y + SERVICE_ROW, TFT_LIGHTGREY, sdState == SdTest::Running ? "" : sdReport, &fonts::Font2);
+  // The report is longer than the screen is wide: it goes on in a second line after a comma.
+  const String report = sdState == SdTest::Running ? "" : sdReport;
+  int cut = report.length();
+  lcd.setFont(&fonts::Font2);
+  while (cut > 0 && lcd.textWidth(report.substring(0, cut)) > lcd.width() - 20) cut = report.lastIndexOf(", ", cut - 1) + 1;
+  textLine(y + SERVICE_ROW - 4, TFT_LIGHTGREY, report.substring(0, cut), &fonts::Font2);
+  textLine(y + SERVICE_ROW + 13, TFT_LIGHTGREY, report.substring(cut), &fonts::Font2);
 }
 
 static void runSdTest() {
@@ -450,18 +461,16 @@ static void runSdTest() {
 
 static void drawService() {
   header("Service");
-  drawButton(headerBtn(0, "Back"));
-  drawButton(headerBtn(1, "Calibrate"));
-  drawButton(headerBtn(2, "SD test"));
+  for (const Button* b : {&SERVICE_BACK, &SERVICE_CALIBRATE, &SERVICE_SD}) drawButton(*b);
   drawSdState();
 }
 
 static void tickService(const Touch& t, bool opened) {
   static uint32_t at = 0;
   if (t.pressed) {
-    if (headerBtn(0, "").hit(t)) return openScreen(Screen::Menu);
-    if (headerBtn(1, "").hit(t)) return openScreen(Screen::Calibrate);
-    if (headerBtn(2, "").hit(t)) return runSdTest();
+    if (SERVICE_BACK.hit(t)) return openScreen(Screen::Menu);
+    if (SERVICE_CALIBRATE.hit(t)) return openScreen(Screen::Calibrate);
+    if (SERVICE_SD.hit(t)) return runSdTest();
   }
   if (!opened && !t.pressed && millis() - at < 500) return;
   at = millis();
@@ -471,9 +480,12 @@ static void tickService(const Touch& t, bool opened) {
     y += SERVICE_ROW;
   };
   row(TFT_WHITE, "Wi-Fi: " + netDetails());
-  row(clockSynced() ? TFT_WHITE : TFT_ORANGE, "Time: " + clockDetails());
+  row(TFT_WHITE, "Address: " + netStatus());
+  const long age = clockAge();
+  row(age < 0 ? TFT_ORANGE : TFT_WHITE, "Time: " + (age < 0 ? String("waiting for the network") : clockDetails()));
+  row(TFT_WHITE, age < 0 ? String() : String("Clock checked ") + age + " s ago");
   row(TFT_WHITE, String("Uptime ") + millis() / 60000 + " min, free memory " + ESP.getFreeHeap() / 1024 + " KB");
-  row(shown ? TFT_WHITE : TFT_RED, shown ? "Frame log: ready" : "Frame log: NO PSRAM, check memory_type");
+  row(shown ? TFT_WHITE : TFT_RED, shown ? "Frame log: ready" : "Frame log: NO PSRAM");
   lgfx::touch_point_t raw;
   if (t.down && lcd.getTouchRaw(&raw))
     row(TFT_CYAN, String("Touch: ") + t.x + ", " + t.y + "   raw " + raw.x + ", " + raw.y);
@@ -504,8 +516,8 @@ static void drawCalibrate() {
   lcd.setFont(&fonts::FreeSans9pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(TFT_WHITE);
-  lcd.drawString("Touch the tip of each arrow", lcd.width() / 2, lcd.height() / 2 - 12);
-  lcd.drawString("(a stylus works best)", lcd.width() / 2, lcd.height() / 2 + 12);
+  lcd.drawString("Touch the tip of each arrow", lcd.width() / 2, VIEW_MID - 12);
+  lcd.drawString("(a stylus works best)", lcd.width() / 2, VIEW_MID + 12);
   lcd.setRotation(0);  // the corners are counted without rotation; openScreen brings the old one back
   cal = {};
   cal.deadline = millis() + 60000;
@@ -560,16 +572,48 @@ ShownFrame* shown = nullptr;
 std::atomic<uint32_t> shownNext{0}, measureSession{0};
 static std::atomic<bool> measureRunning{false}, measureStopReq{false}, measureTouched{false};
 
+// One character of the time in a w × h box. along and down are where the box starts on the upright screen: from the left edge
+// and from the top.
+static void drawTimeChar(char c, int along, int down, int w, int h) {
+  const bool upright = lcd.width() > lcd.height();
+  LGFX_Sprite box;
+  box.setColorDepth(8);
+  if (!box.createSprite(upright ? h : w, upright ? w : h)) return;
+  box.setRotation(upright ? 3 : 0);
+  box.fillScreen(TFT_WHITE);
+  box.setFont(&fonts::FreeSansBold24pt7b);
+  box.setTextColor(TFT_BLACK);
+  box.setTextDatum(textdatum_t::baseline_center);
+  const char text[] = {c, 0};
+  box.drawString(text, w / 2, h - 2);
+  if (upright) box.pushSprite(&lcd, down, lcd.height() - along - w);
+  else box.pushSprite(&lcd, along, down);
+  lcd.waitDMA();  // the display reads the memory of the box, and it is freed right here
+}
+
+// "12:34:56.789" by the clock of the board; dashes until the clock is set.
+static void measureClock(int64_t us, bool synced, char* text, size_t size) {
+  if (!synced) {
+    strlcpy(text, "--:--:--.---", size);
+    return;
+  }
+  const time_t seconds = us / 1000000;
+  struct tm t;
+  localtime_r(&seconds, &t);
+  snprintf(text, size, "%02d:%02d:%02d.%03d", t.tm_hour, t.tm_min, t.tm_sec, int(us / 1000 % 1000));
+}
+
 static void measureTask(void*) {
-  const int W = lcd.width(), H = lcd.height(), S = min(W, H);
-  const int m = S * 7 / 80;                      // cell of the tag: 28 px at 320
-  const int q = (S - TAG_BORDER * m) / 2;        // margin of the black square: 48 px, room to spare for the border
-  const int R = S * 23 / 100, r = S * 11 / 320;  // radius of the circle and of the dot: 73 and 11 px
-  const int cx = W > H ? W - R - r - 6 : W / 2, cy = W > H ? H / 2 : H - R - r - 6;
+  const int S = min(lcd.width(), lcd.height());
+  const int m = S * 7 / 80;                // cell of the tag: 28 px at 320
+  const int q = (S - TAG_BORDER * m) / 2;  // margin of the black square: 48 px, room to spare for the border
+  // The time is 276 × 37 px, in the middle between the tag and the end of what the camera sees. The white margin of the tag
+  // goes up to pixel 300.
+  static const int DIGIT_W = 26, SIGN_W = 14, TIME_H = 37, TIME_DOWN = 316;
 
   lcd.fillRect(q, q, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
   bool white[TAG_BITS] = {};
-  int dotX = -1, dotY = -1, shownSync = -1;
+  char shownTime[24] = "";
 
   TickType_t wake = xTaskGetTickCount();
   for (uint32_t n = 0; !measureStopReq; n++) {
@@ -583,27 +627,23 @@ static void measureTask(void*) {
       lcd.fillRect(q + TAG_BIT_X[i] * m, q + TAG_BIT_Y[i] * m, m, m, w ? TFT_WHITE : TFT_BLACK);
     }
     lcd.waitDMA();
-    // The tag is already on the screen; the angle of the dot is the fraction of a second of this same moment (0 is up, clockwise).
+    // The tag is already on the screen; the digits show this same moment, and the log keeps it too.
     const int64_t us = clockUs();
-    const float a = float(us % 1000000) * (2 * PI / 1e6f);
-    if (dotX >= 0) lcd.fillCircle(dotX, dotY, r, TFT_WHITE);
-    dotX = cx + lroundf(R * sinf(a));
-    dotY = cy - lroundf(R * cosf(a));
-    lcd.fillCircle(dotX, dotY, r, TFT_BLACK);
+    const bool synced = clockSynced();
+    char time[sizeof shownTime];
+    measureClock(us, synced, time, sizeof time);
+    for (int i = 0, along = (S - 9 * DIGIT_W - 3 * SIGN_W) / 2; time[i]; i++) {  // only the digits that changed
+      const int w = time[i] == ':' || time[i] == '.' ? SIGN_W : DIGIT_W;
+      if (time[i] != shownTime[i]) drawTimeChar(time[i], along, TIME_DOWN, w, TIME_H);
+      along += w;
+    }
+    memcpy(shownTime, time, sizeof shownTime);
     lcd.endWrite();
     lcd.waitDMA();
 
-    const bool synced = clockSynced();
     shown[n % SHOWN_CAP] = {us, uint32_t(micros() - t0), synced};
     shownNext.store(n + 1, std::memory_order_release);
 
-    if (shownSync != synced) {  // at the center of the circle: the dot and the tag do not reach here
-      shownSync = synced;
-      lcd.setFont(&fonts::Font2);
-      lcd.setTextDatum(textdatum_t::middle_center);
-      lcd.setTextColor(synced ? TFT_DARKGREY : TFT_RED, TFT_WHITE);
-      lcd.drawString(synced ? "  NTP ok  " : "NO NTP", cx, cy);
-    }
     lgfx::touch_point_t tp;
     if (lcd.getTouch(&tp)) measureTouched = true;
 
@@ -631,7 +671,7 @@ static bool measureStart() {
   shownNext = 0;
   measureStopReq = measureTouched = false;
   measureRunning = true;
-  if (xTaskCreatePinnedToCore(measureTask, "measure", 4096, nullptr, 5, nullptr, 1) == pdPASS) return true;
+  if (xTaskCreatePinnedToCore(measureTask, "measure", 8192, nullptr, 5, nullptr, 1) == pdPASS) return true;
   measureRunning = false;
   return false;
 }
@@ -649,6 +689,7 @@ static void openScreen(Screen next, int pic, bool label) {
   measureStop();
   lcd.setRotation(LCD_ROTATION);
   if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // the reason is on the Service screen
+  if (next == Screen::Menu || next == Screen::Service || next == Screen::Calibrate) lcd.setRotation(UPRIGHT);
   switch (next) {
     case Screen::Menu: drawMenu(); break;
     case Screen::Measure: break;
@@ -668,29 +709,29 @@ static void openScreen(Screen next, int pic, bool label) {
 // It all runs inside netLoop(), that is in the main loop, so drawing is allowed here.
 
 static void otaText(const char* line1, const char* line2, uint16_t color) {
-  const int W = lcd.width(), H = lcd.height();
-  lcd.fillRect(0, H / 2 - 60, W, 50, TFT_BLACK);
+  const int W = lcd.width();
+  lcd.fillRect(0, VIEW_MID - 60, W, 50, TFT_BLACK);
   lcd.setFont(&fonts::FreeSansBold12pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(color);
-  lcd.drawString(line1, W / 2, H / 2 - 45);
+  lcd.drawString(line1, W / 2, VIEW_MID - 45);
   lcd.setFont(&fonts::FreeSans9pt7b);
-  lcd.drawString(line2, W / 2, H / 2 - 20);
+  lcd.drawString(line2, W / 2, VIEW_MID - 20);
 }
 
 void otaBegin() {
   measureStop();
-  lcd.setRotation(LCD_ROTATION);
+  lcd.setRotation(UPRIGHT);
   lcd.fillScreen(TFT_BLACK);
   otaText("OTA update", "do not power off", TFT_WHITE);
-  lcd.drawRect(39, lcd.height() / 2 + 9, lcd.width() - 78, 32, TFT_WHITE);
+  lcd.drawRect(39, VIEW_MID + 9, lcd.width() - 78, 32, TFT_WHITE);
 }
 
 void otaProgress(int percent) {
   static int last = -1;
   if (percent == last) return;
   last = percent;
-  lcd.fillRect(41, lcd.height() / 2 + 11, (lcd.width() - 82) * percent / 100, 28, TFT_GREEN);
+  lcd.fillRect(41, VIEW_MID + 11, (lcd.width() - 82) * percent / 100, 28, TFT_GREEN);
 }
 
 void otaEnd(const char* error) {
@@ -723,7 +764,7 @@ void setup() {
   shown = (ShownFrame*)ps_malloc(SHOWN_CAP * sizeof(ShownFrame));
 
   lcd.init();
-  lcd.setRotation(LCD_ROTATION);
+  lcd.setRotation(UPRIGHT);
   blPercent = constrain(prefs.getUChar("bl", LCD_BRIGHTNESS), 1, 100);
   applyBacklight();
   cocoSeconds = constrain(prefs.getUShort("coco", COCO_INTERVAL_S), 1, COCO_INTERVAL_MAX);
@@ -733,10 +774,11 @@ void setup() {
   lcd.setTextDatum(textdatum_t::middle_center);
   lcd.setTextColor(TFT_WHITE);
   lcd.setFont(&fonts::FreeSansBold18pt7b);
-  lcd.drawString("TEST CARD", lcd.width() / 2, lcd.height() / 2 - 20);
+  lcd.drawString("TEST CARD", lcd.width() / 2, VIEW_MID - 30);
   lcd.setFont(&fonts::FreeSans9pt7b);
   lcd.setTextColor(TFT_LIGHTGREY);
-  lcd.drawString("Hold the screen now to recalibrate touch", lcd.width() / 2, lcd.height() / 2 + 25);
+  lcd.drawString("Hold the screen now", lcd.width() / 2, VIEW_MID + 15);
+  lcd.drawString("to recalibrate touch", lcd.width() / 2, VIEW_MID + 39);
   const bool held = heldAtStart();
 
   uint16_t saved[8];
