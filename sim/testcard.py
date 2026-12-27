@@ -1,12 +1,10 @@
-"""The Measure screen without a TestCard: a tag with the frame number and a dot, one turn a second.
+"""The Measure screen without a TestCard: a tag with the frame number and the time it was shown.
 
 The sizes are those the firmware draws on the 480 × 320 screen (``measureTask`` in
 firmware/testcard/src/main.cpp).
 """
 
 from __future__ import annotations
-
-import math
 
 import cv2
 import numpy as np
@@ -19,8 +17,14 @@ PERIOD_MS = 50  # how long one tag stays on the screen
 _CELL = 28
 _TAG = slice(48, 272)  # the black square of the tag, on both axes
 _DATA = slice(48 + _CELL, 272 - _CELL)  # the data cells inside it
-_CIRCLE_X, _CIRCLE_Y, _CIRCLE_R = 390, 160, 73  # the dot runs along this circle
-_DOT_R = 11
+_TIME = slice(316, 353)  # the columns with the time, to the right of the tag
+
+
+def clock(frame: int) -> str:
+    """The time on the screen with frame number ``frame``: the first one is shown at midnight."""
+    seconds, ms = divmod(frame * PERIOD_MS, 1000)
+    minutes, seconds = divmod(seconds, 60)
+    return f"{minutes // 60 % 24:02}:{minutes % 60:02}:{seconds:02}.{ms:03}"
 
 
 def draw(frame: int) -> np.ndarray:
@@ -31,10 +35,8 @@ def draw(frame: int) -> np.ndarray:
     cells = np.rot90(tag_cells()[frame % TAG_COUNT], 2).astype(np.uint8) * 255
     screen[_DATA, _DATA] = np.kron(cells, np.ones((_CELL, _CELL), np.uint8))
 
-    angle = 2 * math.pi * (frame * PERIOD_MS % 1000) / 1000  # 0 is at the top, clockwise
-    dot = (
-        round(_CIRCLE_X + _CIRCLE_R * math.sin(angle)),
-        round(_CIRCLE_Y - _CIRCLE_R * math.cos(angle)),
-    )
-    cv2.circle(screen, dot, _DOT_R, 0, cv2.FILLED)
+    # On the stand the screen is upright with its left edge at the top, so the text goes up.
+    line = np.full((_TIME.stop - _TIME.start, HEIGHT), 255, np.uint8)
+    cv2.putText(line, clock(frame), (28, 32), cv2.FONT_HERSHEY_DUPLEX, 1.25, 0, 3, cv2.LINE_AA)
+    screen[:, _TIME] = np.rot90(line)
     return screen

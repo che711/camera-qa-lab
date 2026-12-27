@@ -20,9 +20,10 @@ int64_t clockUs() {
 
 void netBegin() {}
 void netLoop() {}
-String netStatus() { return "Wi-Fi off (no secrets.h)"; }
-String netDetails() { return netStatus(); }
+String netStatus() { return "Wi-Fi off"; }
+String netDetails() { return "off (no secrets.h)"; }
 String clockDetails() { return "not set"; }
+long clockAge() { return -1; }
 bool clockSynced() { return false; }
 
 #else
@@ -58,6 +59,8 @@ static long ntpAge(const NtpState& s) {
   return s.syncs ? long((esp_timer_get_time() - s.lastUs) / 1000000) : -1;
 }
 
+long clockAge() { return ntpAge(ntpState()); }
+
 static void onNtpSync(struct timeval* tv) {
   // In the smooth mode the clock has not been adjusted yet at this point: the difference is the accumulated error.
   const int64_t diff = tv->tv_sec * 1000000LL + tv->tv_usec - clockUs();
@@ -66,7 +69,7 @@ static void onNtpSync(struct timeval* tv) {
   ntp.syncs++;
   ntp.lastUs = esp_timer_get_time();
   portEXIT_CRITICAL(&ntpMux);
-  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // no jumps from now on: the dot and the log run evenly
+  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // no jumps from now on: the time on the screen and in the log runs evenly
 }
 
 static void ntpStart() {
@@ -85,12 +88,9 @@ static void clockText(char* time, size_t timeSize, char* date, size_t dateSize) 
 }
 
 String clockDetails() {
-  const NtpState s = ntpState();
-  if (!s.syncs) return "waiting for the time from the network";
-  char time[16], date[16], out[64];
+  char time[16], date[16];
   clockText(time, sizeof time, date, sizeof date);
-  snprintf(out, sizeof out, "%s  %s, checked %ld s ago", time, date, ntpAge(s));
-  return out;
+  return String(time) + "  " + date;
 }
 
 // ---------------- HTTP ----------------
@@ -498,7 +498,7 @@ String netStatus() { return WiFi.status() == WL_CONNECTED ? WiFi.localIP().toStr
 
 String netDetails() {
   if (WiFi.status() != WL_CONNECTED) return String("connecting to ") + WIFI_SSID;
-  return String(WIFI_SSID) + ", " + WiFi.localIP().toString() + ", " + WiFi.RSSI() + " dBm";
+  return String(WIFI_SSID) + ", " + WiFi.RSSI() + " dBm";
 }
 
 #endif

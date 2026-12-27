@@ -2,10 +2,10 @@
 
 The enclosure shields the stand from the light of the room: inside, the camera and the TestCard screen face each other on one rail. It has two halves:
 
-- the **tray**: a bottom of three sections, with the rail and the devices screwed to it;
+- the **tray**: a bottom of three sections, with the rail and the devices screwed to it and a handle at each end;
 - the **hood**: walls, end panels and a roof screwed together. It goes onto the tray from above and is held by magnets in the corners.
 
-Outside it is 318 × 110 × 173 mm without the pads; with the handles on the end panels it is 366 mm long. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
+Outside it is 318 × 110 × 173 mm without the pads; with the handles it is 366 mm long. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
 
 ![Parts of the enclosure apart from each other: three tray sections at the bottom, two walls of three panels, light baffles, end panels, two handles and three roofs](../../images/camera_lab_exploded.png)
 
@@ -15,11 +15,11 @@ Outside it is 318 × 110 × 173 mm without the pads; with the handles on the end
 
 **From this folder**: all the parts in the table. The estimate is about 24 h and 0.68 kg of plastic on a Bambu Lab A1 mini.
 
-> Take the end panels and the handles from the STL files. `camera_lab.3mf` has an old version of the end panels, without the holes for a handle, and does not have the handles at all. The other parts in it are right.
+> Take the end panels, `handle`, `base_camera` and `base_card` from the STL files. `camera_lab.3mf` has old versions of them: end panels without the holes for a handle, tray sections without handles, and no `handle` at all. The other parts in it are right.
 
 | Part | Quantity |
 |---|---|
-| `base_camera`, `base_mid`, `base_card`: tray | 1 each |
+| `base_camera`, `base_mid`, `base_card`: tray; the two end sections are printed in one piece with their handles | 1 each |
 | `side_a`, `side_mid`, `side_b`: wall panels | 2 each |
 | `shade`: light baffle | 4 |
 | `roof`: roof over the ends | 2 |
@@ -31,7 +31,7 @@ Outside it is 318 × 110 × 173 mm without the pads; with the handles on the end
 
 Print the enclosure, the baffles and the comb in matte black plastic: a light one lets light in. The color of the adapters does not matter.
 
-Print the handle on its side, as it lies in the file, or with its flat top on the bed. No supports are needed.
+Print the handle on its side, as it lies in the file, or with its flat top on the bed. Print the tray sections with the bottom on the bed, as they lie in the files; the handle of the tray bends up at 45°. No supports are needed.
 
 **From `../stand/full_stand_v5.3mf`**: plates 1 (rail and end stops), 2 (carriages and knobs), 3 (uprights), 5 (TestCard case) and 6 (camera case). The feet and the v5 enclosure are not needed.
 
@@ -125,9 +125,10 @@ There is no baffle on `side_a`: its honeycomb does not go through.
 
 1. Lay the cables into the slots: Ethernet into the middle one (6.2 mm), the USB cables into the outer ones (4.5 mm). Run the TestCard cable along the tray on the side of the digits.
 2. Cover the slots with the comb `cable_comb`.
-3. Take the hood by the handles with both hands and lower it straight down from above, the cutout onto the slots. Take it off in the same way.
+3. Take the hood by the handles with both hands and lower it straight down from above, the cutout onto the slots.
+4. To take the hood off, free one end at a time: press the handle of the tray down with one hand and pull the handle of the hood above it up with the other. When the magnets at both ends have let go, lift the hood straight up.
 
-The handles are only for the hood. Carry the whole enclosure by the tray: the hood is held by magnets alone, and the tray with the devices may fall off.
+The handles on the end panels are only for the hood. Carry the whole enclosure by the tray: the hood is held by magnets alone, and the tray with the devices may fall off.
 
 ## Checks and limits
 

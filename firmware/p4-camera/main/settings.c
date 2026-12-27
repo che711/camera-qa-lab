@@ -23,10 +23,10 @@ typedef struct {
 void settings_defaults(cam_settings_t *s)
 {
     *s = (cam_settings_t) {
-        .width = 1280,
-        .height = 960,
-        .fps = 45,
-        .quality = 80,
+        .width = 800,
+        .height = 800,
+        .fps = 50,
+        .quality = 90,
         .vflip = false,
         .hmirror = false,
         .brightness = CAM_CTRL_UNSET,
