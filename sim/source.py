@@ -40,6 +40,8 @@ class Source:
     """
 
     def __init__(self, url: str) -> None:
+        # На сколько секунд каждый кадр отстал от графика. Растёт — компьютер не успевает.
+        self.late_s: list[float] = []
         self._ffmpeg = Background(_ffmpeg(url), stdin=subprocess.PIPE)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="source", daemon=True)
@@ -53,7 +55,13 @@ class Source:
                 self._ffmpeg.stdin.write(draw(shown_frame(frame)).tobytes())
             except OSError:
                 return  # ffmpeg завершился, причину покажет check()
+            self.late_s.append(time.monotonic() - start - frame / FPS)
             frame += 1
+
+    @property
+    def log(self) -> str:
+        """Вывод ffmpeg, появляется после остановки."""
+        return self._ffmpeg.log
 
     def check(self) -> None:
         """RuntimeError с выводом ffmpeg, если он завершился."""

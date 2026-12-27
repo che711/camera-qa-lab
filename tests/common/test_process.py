@@ -35,6 +35,12 @@ def test_shows_output_of_failed_program():
             program.check()
 
 
+def test_keeps_output_after_stop():
+    with Background(["echo", "готово"]) as program:
+        program._process.wait()
+    assert program.log == "готово\n"
+
+
 def test_says_which_program_is_missing():
     with pytest.raises(RuntimeError, match="no-such-program"), Background(["no-such-program"]):
         pass

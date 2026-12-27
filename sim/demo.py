@@ -1,15 +1,21 @@
 """Цепочка видео без железа: ``make demo``.
 
 Программа рисует экран TestCard, ``ffmpeg`` сжимает его в H.264, MediaMTX отдаёт по WebRTC, Chrome
-показывает, а стенд записывает кадры и читает в них метки. Код возврата 1 — цепочка не работает.
+показывает, а стенд записывает кадры и читает в них метки. Код возврата 1 — цепочка не работает,
+тогда логи и кадры остаются в ``out/demo``.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
+import json
+import shutil
 import signal
 import sys
+import traceback
 from collections.abc import Sequence
+from itertools import zip_longest
 from pathlib import Path
 from typing import NoReturn
 
@@ -22,6 +28,7 @@ from stand.video.viewer.webrtc import Recording, record
 
 MIN_SHARE = 0.95  # доля кадров с прочитанной меткой и доля номеров, дошедших до зрителя
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+SAVE_DIR = Path(__file__).resolve().parents[1] / "out" / "demo"
 
 
 def find_problems(
@@ -60,8 +67,8 @@ def report(
     return "\n".join(lines)
 
 
-def _show(program: Path, seconds: float) -> Recording:
-    with MediaMTX(program) as server, Source(PUBLISH_URL) as source:
+def _show(server: MediaMTX, source: Source, seconds: float) -> Recording:
+    with server, source:
         print(f"источник: {WIDTH}×{HEIGHT}, {FPS} к/с, новая метка каждые {PERIOD_MS} мс")
         print(f"запись {seconds:g} с из плеера {PLAYER_URL}", flush=True)
         try:
@@ -69,6 +76,33 @@ def _show(program: Path, seconds: float) -> Recording:
         finally:  # если упал источник или сервер, причина там, а не в браузере
             source.check()
             server.check()
+
+
+def _save(
+    server: MediaMTX,
+    source: Source,
+    recording: Recording | None,
+    readings: Sequence[TagReading | None],
+    error: str,
+) -> None:
+    """Складывает в ``SAVE_DIR`` то, по чему видно, на каком шаге цепочка сломалась."""
+    (SAVE_DIR / "frames").mkdir(parents=True)
+    for name, text in {"mediamtx": server.log, "ffmpeg": source.log, "error": error}.items():
+        (SAVE_DIR / f"{name}.log").write_text(text, encoding="utf-8")
+    with (SAVE_DIR / "source.csv").open("w", newline="", encoding="utf-8") as f:
+        out = csv.writer(f)
+        out.writerow(["frame", "late_ms"])
+        out.writerows((i, round(late * 1000)) for i, late in enumerate(source.late_s))
+    if recording is None:
+        return
+    stats = {"browser": recording.browser, "connections": recording.stats}
+    (SAVE_DIR / "stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+    with (SAVE_DIR / "frames.csv").open("w", newline="", encoding="utf-8") as f:
+        out = csv.writer(f)
+        out.writerow(["frame", "arrived_us", "tag"])
+        for i, (frame, reading) in enumerate(zip_longest(recording.frames, readings)):
+            out.writerow([i, frame.arrived_us, "" if reading is None else reading.tag])
+            (SAVE_DIR / "frames" / f"{i:04d}.jpg").write_bytes(frame.jpeg)
 
 
 def _stop(*_: object) -> NoReturn:
@@ -85,22 +119,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     for number in STOP_SIGNALS:
         signal.signal(number, _stop)
+    shutil.rmtree(SAVE_DIR, ignore_errors=True)  # осталось от прошлой неудачи
+    server, source = MediaMTX(args.mediamtx), Source(PUBLISH_URL)
+    recording, readings, error = None, [], ""
     try:
-        recording = _show(args.mediamtx, args.seconds)
+        recording = _show(server, source, args.seconds)
         # Кадры разбираются, когда всё уже остановлено: иначе разбор мешал бы показу.
         readings = [read_jpeg(frame.jpeg) for frame in recording.frames]
         order = check_order([reading.tag for reading in readings if reading is not None])
     except KeyboardInterrupt:
         print("\nостановлено, всё убрано", file=sys.stderr)
-        return 130
+        code = 130
     except (OSError, RuntimeError) as e:
         print(f"ошибка: {e}", file=sys.stderr)
-        return 1
-
-    print(report(recording, readings, order, args.seconds))
-    problems = find_problems(readings, order, args.seconds)
-    print(f"\nНЕ РАБОТАЕТ: {'; '.join(problems)}" if problems else "\nцепочка работает")
-    return 1 if problems else 0
+        error = "".join(traceback.format_exception(e))
+        code = 1
+    else:
+        print(report(recording, readings, order, args.seconds))
+        problems = find_problems(readings, order, args.seconds)
+        print(f"\nНЕ РАБОТАЕТ: {'; '.join(problems)}" if problems else "\nцепочка работает")
+        code = 1 if problems else 0
+    if code:
+        _save(server, source, recording, readings, error)
+        print(f"логи и кадры: {SAVE_DIR}")
+    return code
 
 
 if __name__ == "__main__":

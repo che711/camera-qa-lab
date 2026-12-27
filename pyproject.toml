@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "camera-qa-lab"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Стенд тестирования IP-камеры на ESP32-P4 при плохой сети"
 readme = "README.md"
 license = "AGPL-3.0-only"

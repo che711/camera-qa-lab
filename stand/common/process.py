@@ -14,11 +14,12 @@ STOP_S = 5  # столько программа завершается сама,
 class Background:
     """Запускает программу и останавливает её при выходе из ``with``.
 
-    Вывод собирается во временный файл: он нужен, только если программа упала.
+    Вывод собирается во временный файл, после остановки он весь в ``log``.
     """
 
     def __init__(self, command: Sequence[str], stdin: int = subprocess.DEVNULL) -> None:
         self.command = list(command)
+        self.log = ""
         self._stdin = stdin
         self._output: IO[bytes] | None = None
         self._process: subprocess.Popen[bytes] | None = None
@@ -28,13 +29,18 @@ class Background:
         assert self._process is not None and self._process.stdin is not None
         return self._process.stdin
 
+    def _read_output(self) -> str:
+        """Только когда программа завершилась: место в файле у нас с ней общее."""
+        assert self._output is not None
+        self._output.seek(0)
+        return self._output.read().decode(errors="replace")
+
     def check(self) -> None:
         """RuntimeError с последними строками вывода, если программа уже завершилась."""
-        assert self._process is not None and self._output is not None
+        assert self._process is not None
         if self._process.poll() is None:
             return
-        self._output.seek(0)
-        lines = self._output.read().decode(errors="replace").strip().splitlines()
+        lines = self._read_output().strip().splitlines()
         message = f"{self.command[0]} завершился с кодом {self._process.returncode}"
         raise RuntimeError("\n  ".join([message, *lines[-5:]]))
 
@@ -67,4 +73,5 @@ class Background:
         except subprocess.TimeoutExpired:
             self._process.kill()
             self._process.wait()
+        self.log = self._read_output()
         self._output.close()

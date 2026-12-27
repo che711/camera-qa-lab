@@ -48,6 +48,58 @@ jobs:
           path: out/junit.xml
           if-no-files-found: ignore
 
+  # Видео от нарисованного экрана TestCard до браузера, без камеры и платы.
+  demo:
+    name: Видео до браузера (make demo)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # Google Chrome на машине GitHub уже стоит, ffmpeg — нет.
+      - name: ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Зависимости
+        run: make install
+
+      # Ключ считается от Makefile, а версия MediaMTX записана в нём: новая версия — новый ключ.
+      - uses: actions/cache@v4
+        with:
+          path: .tools
+          key: mediamtx-${{ runner.os }}-${{ hashFiles('Makefile') }}
+
+      - name: MediaMTX
+        run: make mediamtx
+
+      # Chrome и сама машина меняются без нашего ведома: числа без них не сравнить.
+      - name: Машина и версии
+        run: |
+          lscpu | grep -E '^(CPU\(s\)|Model name)'
+          google-chrome --version
+          ffmpeg -version | head -n 1
+
+      # timeout просит зависшую команду завершиться, и она успевает сохранить логи.
+      - name: make demo
+        run: timeout --kill-after=20s 3m make demo
+
+      - name: Логи и кадры неудачи
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-${{ github.run_attempt }}
+          path: out/demo
+          if-no-files-found: ignore
+          retention-days: 14
+
   firmware-testcard:
     name: Прошивка testcard
     runs-on: ubuntu-24.04

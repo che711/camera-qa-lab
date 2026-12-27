@@ -1,4 +1,4 @@
-"""Лог экрана Measure на TestCard (``GET /api/frames``): какой кадр когда показан."""
+"""Экран Measure на TestCard: открыть и прочитать лог, какой кадр когда показан."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 TIMEOUT_S = 6
 ATTEMPTS = 3
 PAGE = 1000
+OPEN_S = 5
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,18 @@ def _get(testcard_url: str, start: int, limit: int) -> dict[str, Any]:
                 raise
             time.sleep(0.5)
     raise AssertionError("недостижимо")
+
+
+def open_measure(testcard_url: str) -> None:
+    """Открывает экран Measure и ждёт первого кадра в логе."""
+    url = f"{testcard_url}/api/screen?name=measure"
+    with urllib.request.urlopen(url, b"", timeout=TIMEOUT_S):
+        pass
+    deadline = time.monotonic() + OPEN_S
+    while not _get(testcard_url, 0, 1)["running"]:
+        if time.monotonic() > deadline:
+            raise RuntimeError("на TestCard не открылся экран Measure")
+        time.sleep(0.2)
 
 
 def read_log(testcard_url: str, start: int = 0, limit: int | None = None) -> ShownLog:

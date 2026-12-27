@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="1" skipped="0" tests="1" time="157.200" timestamp="2026-12-27T16:05:31.896217+01:00" hostname="andrew"><testcase classname="stand.video.test_loss_only" name="test_longest_pause_with_packet_loss" time="157.044"><failure message="AssertionError: самая долгая пауза, с: 1.54, 1.92, 1.41; средняя по величине 1.54, допустимо 1.50; без искажений: 0.55, 0.56&#10;assert False&#10; +  where False = pauses_ok([1542.5, 1920.1, 1409.6])">stand/video/test_loss_only.py:54: in test_longest_pause_with_packet_loss
+    assert pauses_ok(pauses), summary
+E   AssertionError: самая долгая пауза, с: 1.54, 1.92, 1.41; средняя по величине 1.54, допустимо 1.50; без искажений: 0.55, 0.56
+E   assert False
+E    +  where False = pauses_ok([1542.5, 1920.1, 1409.6])</failure></testcase></testsuite></testsuites>
