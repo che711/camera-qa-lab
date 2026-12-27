@@ -42,6 +42,11 @@ class MediaMTX:
         self._program = program
         self._server = Background([str(program), str(CONFIG)])
 
+    @property
+    def log(self) -> str:
+        """Вывод сервера, появляется после остановки."""
+        return self._server.log
+
     def check(self) -> None:
         """RuntimeError с выводом сервера, если он завершился."""
         self._server.check()
