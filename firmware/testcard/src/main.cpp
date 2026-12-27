@@ -437,13 +437,11 @@ static void drawSdState() {
     case SdTest::Ok: textLine(y, TFT_GREEN, "SD card: OK"); break;
     case SdTest::Failed: textLine(y, TFT_RED, "SD card: FAILED"); break;
   }
-  // The report is longer than the screen is wide: it goes on in a second line after a comma.
+  // The report with speeds is wider than the screen: the second half goes to the next line.
   const String report = sdState == SdTest::Running ? "" : sdReport;
-  int cut = report.length();
-  lcd.setFont(&fonts::Font2);
-  while (cut > 0 && lcd.textWidth(report.substring(0, cut)) > lcd.width() - 20) cut = report.lastIndexOf(", ", cut - 1) + 1;
-  textLine(y + SERVICE_ROW - 4, TFT_LIGHTGREY, report.substring(0, cut), &fonts::Font2);
-  textLine(y + SERVICE_ROW + 13, TFT_LIGHTGREY, report.substring(cut), &fonts::Font2);
+  const int cut = report.indexOf(", read");
+  textLine(y + SERVICE_ROW - 4, TFT_LIGHTGREY, cut < 0 ? report : report.substring(0, cut), &fonts::Font2);
+  textLine(y + SERVICE_ROW + 13, TFT_LIGHTGREY, cut < 0 ? String() : report.substring(cut + 2), &fonts::Font2);
 }
 
 static void runSdTest() {
