@@ -228,7 +228,7 @@ def _wait_no_viewers(camera: str) -> dict[str, Any]:
     raise RuntimeError("камеру кто-то смотрит: закройте её страницу в браузере")
 
 
-def _resolve(url: str) -> tuple[str, str]:
+def resolve(url: str) -> tuple[str, str]:
     """IPv4 устройства и адрес с ним: mDNS тогда не нужен посреди прогона."""
     parts = urlsplit(url)
     host = parts.hostname or url
@@ -276,8 +276,8 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
     sudo = os.geteuid() != 0
     if sudo and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
         raise RuntimeError("для tc нужны права: сначала выполните sudo -v в этом же терминале")
-    ip, camera = _resolve(args.camera)
-    testcard = _resolve(args.testcard)[1]
+    ip, camera = resolve(args.camera)
+    testcard = resolve(args.testcard)[1]
     dev = args.dev or _interface_to(ip)
     read_log(testcard, limit=1)  # экран Measure открыт?
     status = _wait_no_viewers(camera)

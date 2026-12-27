@@ -1,0 +1,84 @@
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+
+from stand.video import boards
+from stand.video.boards import prepared
+
+WANTED = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
+
+
+class Boards(BaseHTTPRequestHandler):
+    """Камера и TestCard на одном адресе."""
+
+    def log_message(self, *_):
+        pass
+
+    def answer(self, value, code=200):
+        body = json.dumps(value).encode()
+        self.send_response(code)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path.startswith("/api/frames"):
+            self.answer({"running": self.server.screen == "measure"})
+        else:
+            self.answer(self.server.settings)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path.startswith("/api/screen"):
+            self.server.screen = self.path.partition("name=")[2]
+            self.answer({})
+            return
+        change = json.loads(body)
+        self.server.changes.append(change)
+        if self.server.broken:
+            self.answer({"error": "camera did not accept the settings"}, 500)
+            return
+        self.server.settings |= change
+        self.answer(self.server.settings)
+
+
+@pytest.fixture
+def server(monkeypatch):
+    monkeypatch.setattr(boards.time, "sleep", lambda _: None)
+    with ThreadingHTTPServer(("127.0.0.1", 0), Boards) as server:
+        server.settings = {"mode": dict(WANTED["mode"]), "quality": 90, "fixed_color": True}
+        server.screen, server.changes, server.broken = "menu", [], False
+        server.url = f"http://127.0.0.1:{server.server_port}"
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        yield server
+        server.shutdown()
+
+
+def test_sets_what_differs_and_puts_it_back(server):
+    with prepared(server.url, server.url, WANTED):
+        assert server.settings["quality"] == 40
+        assert server.screen == "measure"
+    assert server.settings["quality"] == 90
+    assert server.changes == [{"quality": 40}, {"quality": 90}]  # режим и так был нужный
+
+
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt, SystemExit])
+def test_puts_settings_back_when_run_is_interrupted(server, error):
+    with pytest.raises(error), prepared(server.url, server.url, WANTED):
+        raise error
+    assert server.settings["quality"] == 90
+
+
+def test_leaves_ready_camera_alone(server):
+    server.settings["quality"] = 40
+    with prepared(server.url, server.url, WANTED):
+        pass
+    assert server.changes == []
+
+
+def test_lost_camera_does_not_hide_test_result(server, capsys):
+    with prepared(server.url, server.url, WANTED):
+        server.broken = True
+    assert """curl -X POST -d '{"quality": 90}'""" in capsys.readouterr().out
