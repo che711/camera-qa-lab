@@ -1,8 +1,8 @@
-"""Показать на TestCard картинки с компьютера. На плате они не сохраняются, поэтому их может
-быть сколько угодно.
+"""Show pictures from the computer on the TestCard. They are not saved on the board, so there can be
+any number of them.
 
-    python -m stand.detection.show ml/data/coco              # вся папка по очереди
-    python -m stand.detection.show photo.jpg --interval 10   # сколько секунд стоит каждая
+    python -m stand.detection.show ml/data/coco              # the whole folder, one by one
+    python -m stand.detection.show photo.jpg --interval 10   # how many seconds each one stays
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ SUFFIXES = {".jpg", ".jpeg", ".png"}
 
 
 def find(paths: list[Path]) -> list[Path]:
-    """Файлы как есть, из папок — все картинки по алфавиту."""
+    """Files as they are; from folders, all the pictures in alphabetical order."""
     found: list[Path] = []
     for path in paths:
         if path.is_dir():
@@ -30,14 +30,14 @@ def find(paths: list[Path]) -> list[Path]:
 
 
 def screen_name(path: Path) -> str:
-    """Имя для платы: латинские буквы, цифры и дефис, до 31 символа."""
+    """A name for the board: Latin letters, digits and hyphens, up to 31 characters."""
     return re.sub(r"[^A-Za-z0-9]+", "-", path.stem)[:31]
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Показать на TestCard картинки с компьютера")
-    parser.add_argument("paths", nargs="+", type=Path, help="файлы и папки")
-    parser.add_argument("--interval", type=float, default=5, help="сколько секунд стоит каждая")
+    parser = argparse.ArgumentParser(description="Show pictures from the computer on the TestCard")
+    parser.add_argument("paths", nargs="+", type=Path, help="files and folders")
+    parser.add_argument("--interval", type=float, default=5, help="how many seconds each one stays")
     parser.add_argument("--testcard", default="http://tcard.local")
     args = parser.parse_args(argv)
     try:
@@ -51,14 +51,14 @@ def main(argv: list[str] | None = None) -> int:
             except RuntimeError as e:
                 raise RuntimeError(f"{path}: {e}") from e
             coco.show(args.testcard.rstrip("/"), name, picture)
-            print(f"{n} из {len(files)}: {name}", flush=True)
+            print(f"{n} of {len(files)}: {name}", flush=True)
     except (OSError, RuntimeError) as e:
-        print(f"не получилось: {e}", file=sys.stderr)
+        print(f"failed: {e}", file=sys.stderr)
         return 1
     except KeyboardInterrupt:
         return 130
     if not files:
-        print("картинок не нашлось", file=sys.stderr)
+        print("no pictures found", file=sys.stderr)
         return 1
     return 0
 

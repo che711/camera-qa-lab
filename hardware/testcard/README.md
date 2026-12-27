@@ -1,100 +1,100 @@
-# Корпус TestCard: как собрать
+# TestCard case: how to assemble it
 
-TestCard — экран, который снимает камера. Внутри корпуса стоят дисплей 3.5" ILI9488 и плата ESP32-S3 DevKitC-1. Плата лежит в отдельном лотке, лоток держится на магнитах изнутри задней крышки. Снаружи теми же магнитами корпус пристёгивается к [стенду](../stand/README.md) или к [накладке на стену](../extras/README.md).
+The TestCard is the screen that the camera films. Inside the case are a 3.5" ILI9488 display and an ESP32-S3 DevKitC-1 board. The board lies in a separate drawer, and the drawer is held by magnets to the inside of the back cover. On the outside the same magnets snap the case onto the [stand](../stand/README.md) or the [wall pad](../extras/README.md).
 
-![Детали корпуса друг над другом: снизу корпус лицом вниз, над ним лоток для платы, сверху задняя крышка с шестью гнёздами магнитов](../../images/testcard_exploded.png)
+![Parts of the case one above another: the case face down at the bottom, the drawer for the board above it, the back cover with six magnet pockets on top](../../images/testcard_exploded.png)
 
-*Корпус лежит экраном вниз, так его и собирают. Подписи латиницей — имена файлов без `.stl`.*
+*The case lies with its screen down, this is also how it is assembled. The labels are file names without `.stl`.*
 
-## Что напечатать
+## What to print
 
-Всё лежит на пластине 5 проекта [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) для Bambu Lab A1 mini. Пластина — это один заход печати.
+Everything is on plate 5 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) for the Bambu Lab A1 mini. A plate is one print job.
 
-| Деталь | Сколько | Что это |
+| Part | Quantity | What it is |
 |---|---|---|
-| `case_v2` | 1 | корпус с окном под экран, печатается лицом на стол |
-| `case_v2_letters` | 1 | буквы надписи TestCard, вставка для второго цвета |
-| `back_cover_v2` | 1 | задняя крышка |
-| `esp32_drawer` | 1 | лоток для платы |
+| `case_v2` | 1 | case with a window for the screen, printed face down |
+| `case_v2_letters` | 1 | letters of the TestCard label, an inlay for a second color |
+| `back_cover_v2` | 1 | back cover |
+| `esp32_drawer` | 1 | drawer for the board |
 
-Поддержки не нужны. Bambu Studio может предупредить о «floating regions», это нормально.
+No supports are needed. Bambu Studio may warn about "floating regions", that is normal.
 
-**Цвет.** В проекте корпус и буквы сейчас назначены на один пластик, поэтому надпись почти не видна. Чтобы её выделить, назначьте буквам другой. Лоток стоит на втором пластике, цвет ему не важен. Если принтер печатает одной катушкой, назначьте всем деталям один пластик.
+**Color.** In the project the case and the letters are now assigned to one filament, so the label can hardly be seen. To make it stand out, assign another one to the letters. The drawer is on the second filament, its color does not matter. If your printer has a single spool, assign one filament to all the parts.
 
-## Что купить
+## What to buy
 
-Втулка — латунная гайка с насечкой. Её вплавляют паяльником в отверстие детали, и винт держится в металле, а не в пластике.
+An insert is a knurled brass nut. It is melted into a hole in the part with a soldering iron, and the screw then holds in metal instead of plastic.
 
-| Что | Сколько | Куда |
+| What | Quantity | Where |
 |---|---|---|
-| Втулки M2 под отверстие Ø2.7 | 4 | стойки дисплея |
-| Винты M2, не длиннее 7.5 мм | 4 | плата дисплея. Более длинные выйдут на лицевую сторону |
-| Втулки M3 под отверстие Ø4.3 | 4 | угловые колонны |
-| Винты M3 × 10 | 4 | задняя крышка |
-| Магниты 6 × 2 мм | 15 | крышка 12, по 2 в гнездо; лоток 3, по одному |
+| M2 inserts for a Ø2.7 hole | 4 | posts of the display |
+| M2 screws, not longer than 7.5 mm | 4 | display board. Longer ones would come out on the front |
+| M3 inserts for a Ø4.3 hole | 4 | corner columns |
+| M3 × 10 screws | 4 | back cover |
+| Magnets 6 × 2 mm | 15 | cover 12, 2 per pocket; drawer 3, one each |
 
-Перед печатью сравните свои втулки M2 с отверстием: есть похожие под Ø3.2, они в Ø2.7 не войдут. Для них стойки можно рассверлить.
+Before printing, compare your M2 inserts with the hole: there are similar ones for Ø3.2, they will not go into Ø2.7. The posts can be drilled out for them.
 
-## Сборка
+## Assembly
 
-### 1. Проверьте электронику на столе
+### 1. Test the electronics on the table
 
-Спаяйте дисплей и плату по таблице и [залейте прошивку](../../README.md#прошивки). Провода припаивайте прямо к плате: со штырьковыми гребёнками она в лоток не встанет. Собирайте корпус, когда экран и тачскрин уже работают.
+Solder the display and the board together following the table and [flash the firmware](../../README.md#firmware). Solder the wires straight to the board: with pin headers it will not fit into the drawer. Assemble the case once the screen and touch already work.
 
-| Вывод модуля | ESP32-S3 | Примечание |
+| Module pin | ESP32-S3 | Note |
 |---|---|---|
-| VCC | **5V** | не 3V3 |
+| VCC | **5V** | not 3V3 |
 | GND | GND | |
 | CS | GPIO10 | |
 | RESET | GPIO14 | |
 | DC/RS | GPIO9 | |
-| SDI(MOSI) | GPIO11 | вместе с T_DIN |
-| SCK | GPIO12 | вместе с T_CLK |
-| LED | GPIO8 | подсветка |
-| SDO(MISO) | **не подключать** | иначе тачскрин выдаёт случайные значения |
-| T_CLK | GPIO12 | вместе с SCK |
+| SDI(MOSI) | GPIO11 | together with T_DIN |
+| SCK | GPIO12 | together with T_CLK |
+| LED | GPIO8 | backlight |
+| SDO(MISO) | **do not connect** | otherwise the touch screen gives random values |
+| T_CLK | GPIO12 | together with SCK |
 | T_CS | GPIO18 | |
-| T_DIN | GPIO11 | вместе с SDI(MOSI) |
+| T_DIN | GPIO11 | together with SDI(MOSI) |
 | T_DO | GPIO13 | |
 | T_IRQ | GPIO17 | |
 
-Четыре вывода с другой стороны модуля нужны только для карты microSD: SD_CS — GPIO42, SD_MOSI — GPIO41, SD_MISO — GPIO40, SD_SCK — GPIO39. Стенд работает и без карты.
+The four pins on the other side of the module are needed only for a microSD card: SD_CS to GPIO42, SD_MOSI to GPIO41, SD_MISO to GPIO40, SD_SCK to GPIO39. The stand works without a card too.
 
-- **Сверьтесь с надписями на своей плате:** у копий DevKitC-1 порядок выводов иногда другой.
-- **GPIO35, 36 и 37 не занимайте:** на плате N16R8 они заняты памятью.
-- Те же номера записаны в [`pins.h`](../../firmware/testcard/src/pins.h), там их можно поменять.
+- **Check the labels on your own board:** on DevKitC-1 copies the order of the pins sometimes differs.
+- **Do not use GPIO35, 36 and 37:** on the N16R8 board they are taken by the memory.
+- The same numbers are in [`pins.h`](../../firmware/testcard/src/pins.h), they can be changed there.
 
-### 2. Втулки
+### 2. Inserts
 
-Вплавьте втулки заподлицо: M2 — в четыре низкие стойки, M3 — в четыре угловые колонны.
+Melt the inserts in flush: M2 into the four low posts, M3 into the four corner columns.
 
-### 3. Магниты
+### 3. Magnets
 
-1. Вставьте в каждое гнездо крышки по два магнита, заподлицо с наружной стороной. Все шесть пар поверните наружу одним полюсом, как на корпусе камеры.
-2. Вставьте три магнита в лоток, по одному. Сначала приложите каждый к крышке изнутри и убедитесь, что он притягивается.
+1. Put two magnets into each pocket of the cover, flush with the outer side. Turn all six pairs outward with the same pole, as on the camera case.
+2. Put three magnets into the drawer, one in each place. First hold each one to the inside of the cover and make sure that it attracts.
 
-### 4. Дисплей
+### 4. Display
 
-Положите корпус лицом вниз. Опустите дисплей стеклом в окно, платой на четыре стойки, и закрепите винтами M2. Окно сдвинуто к одному краю, потому что стекло на модуле стоит не по центру. Если стекло не входит, разверните дисплей.
+Lay the case face down. Lower the display with its glass into the window and its board onto the four posts, and fix it with the M2 screws. The window is shifted toward one edge, because the glass is not centered on the module. If the glass does not go in, turn the display around.
 
-### 5. Плата ESP32-S3
+### 5. ESP32-S3 board
 
-1. Вдвиньте плату в лоток со стороны язычка: деталями к дну лотка, разъёмами USB-C вперёд. Когда она дойдёт до упора, язычок щёлкнет и закроет её сзади.
-2. Положите крышку наружной стороной вниз. Поставьте лоток на любой из двух рядов магнитов.
-3. Конец лотка без язычка должен смотреть к нижнему торцу корпуса. Наоборот лоток не встанет: упрётся в угловые колонны.
+1. Slide the board into the drawer from the side with the tab: components toward the bottom of the drawer, USB-C connectors first. When it reaches the stop, the tab clicks and locks it from behind.
+2. Lay the cover with its outer side down. Put the drawer on either of the two rows of magnets.
+3. The end of the drawer without the tab must point toward the bottom end of the case. The other way round the drawer will not fit: it runs into the corner columns.
 
-### 6. Кабель и крышка
+### 6. Cable and cover
 
-1. Выведите кабель USB через отверстие в нижнем торце, то есть в том, где **нет** надписи. На стенде именно там оставлено место для кабеля.
-2. Проверьте, как повёрнута крышка. Гнёзда магнитов стоят не посередине: они должны быть **ближе к нижнему торцу**. От края до центра ближнего гнезда там 32.5 мм, а у торца с надписью — 38.5 мм. Винты подойдут и в перевёрнутом положении, но тогда корпус не встанет на полочку адаптера на стенде: не хватит 6 мм.
-3. Закрепите крышку четырьмя винтами M3.
+1. Lead the USB cable out through the hole in the bottom end, that is the one **without** the label. This is where the stand leaves room for the cable.
+2. Check which way the cover is turned. The magnet pockets are not in the middle: they must be **closer to the bottom end**. There it is 32.5 mm from the edge to the center of the nearest pocket, at the end with the label it is 38.5 mm. The screws fit in the reversed position too, but then the case will not sit on the ledge of the adapter on the stand: it is 6 mm short.
+3. Fix the cover with four M3 screws.
 
-## Питание
+## Power
 
-Подключайте кабель к разъёму **COM** (на некоторых платах UART). От разъёма **USB** на этой плате дисплей питания не получает: подсветка горит, но экран серый. Если нужен именно разъём USB, подайте 5 В на выводы 5V и GND от отдельного источника. Площадку IN-OUT на плате при этом не запаивайте: 5 В попадут в USB-порт компьютера.
+Plug the cable into the **COM** connector (UART on some boards). On this board the display gets no power from the **USB** connector: the backlight is on, but the screen is gray. If you need the USB connector in particular, feed 5 V to the 5V and GND pins from a separate source. Do not solder the IN-OUT pad on the board closed in that case: 5 V would get into the USB port of the computer.
 
-## Подробнее
+## More
 
-В git лежат только файлы для печати. Исходник крышки `back_cover.sc` хранится на компьютере автора.
+Only the files for printing are in git. The source of the cover, `back_cover.sc`, is kept on the author's computer.
 
-Лицензия — [CC BY-SA 4.0](../LICENSE).
+License: [CC BY-SA 4.0](../LICENSE).

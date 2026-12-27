@@ -1,8 +1,8 @@
-"""Цепочка видео без железа: ``make demo``.
+"""The video chain without hardware: ``make demo``.
 
-Программа рисует экран TestCard, ``ffmpeg`` сжимает его в H.264, MediaMTX отдаёт по WebRTC, Chrome
-показывает, а стенд записывает кадры и читает в них метки. Код возврата 1 — цепочка не работает,
-тогда логи и кадры остаются в ``out/demo``.
+The program draws the TestCard screen, ``ffmpeg`` compresses it to H.264, MediaMTX serves it over
+WebRTC, Chrome shows it, and the stand records the frames and reads the tags in them. Exit code 1
+means that the chain does not work, then the logs and frames stay in ``out/demo``.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ from stand.video.analyze.tags import TagReading, read_jpeg
 from stand.video.mediamtx import PLAYER_URL, PUBLISH_URL, MediaMTX
 from stand.video.viewer.webrtc import Recording, record
 
-MIN_SHARE = 0.95  # доля кадров с прочитанной меткой и доля номеров, дошедших до зрителя
+MIN_SHARE = 0.95  # share of frames with a readable tag and share of numbers that reached the viewer
 STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
 SAVE_DIR = Path(__file__).resolve().parents[1] / "out" / "demo"
 
@@ -34,16 +34,16 @@ SAVE_DIR = Path(__file__).resolve().parents[1] / "out" / "demo"
 def find_problems(
     readings: Sequence[TagReading | None], order: OrderCheck, seconds: float
 ) -> list[str]:
-    """Что не так с записью длиной ``seconds``. Пустой список — цепочка работает."""
+    """What is wrong with a recording of ``seconds`` seconds. An empty list: the chain works."""
     problems = []
     read = sum(reading is not None for reading in readings)
     if read < MIN_SHARE * len(readings) or not read:
-        problems.append(f"метка прочиталась меньше чем в {MIN_SHARE:.0%} кадров")
+        problems.append(f"the tag was read in less than {MIN_SHARE:.0%} of the frames")
     if order.backwards:
-        problems.append("номера идут не по порядку")
-    # Без этого замершая картинка сошла бы за исправную: старые кадры читаются отлично.
+        problems.append("the numbers are out of order")
+    # Without this a frozen picture would pass for a good one: old frames read perfectly.
     if order.seen < MIN_SHARE * seconds * 1000 / PERIOD_MS:
-        problems.append(f"до зрителя дошло меньше {MIN_SHARE:.0%} номеров")
+        problems.append(f"less than {MIN_SHARE:.0%} of the numbers reached the viewer")
     return problems
 
 
@@ -54,26 +54,26 @@ def report(
     shown = round(seconds * 1000 / PERIOD_MS)
     stats = recording.stats[-1]
     lines = [
-        f"кадров записано: {len(readings)}, {len(readings) / seconds:.1f} к/с",
-        f"метка прочиталась: {read} из {len(readings)} ({read / len(readings):.1%})",
-        f"разных номеров: {order.seen} (источник показал {shown}), "
-        f"пропущено: {order.skipped}, шагов назад: {order.backwards}",
-        f"по данным Chrome {recording.browser} (getStats): {stats['codec']}, "
-        f"раскодировано кадров {stats['framesDecoded']}, выброшено {stats['framesDropped']}, "
-        f"потеряно пакетов {stats['packetsLost']}, замираний {stats['freezeCount']}",
+        f"frames recorded: {len(readings)}, {len(readings) / seconds:.1f} fps",
+        f"tag read: {read} of {len(readings)} ({read / len(readings):.1%})",
+        f"different numbers: {order.seen} (the source showed {shown}), "
+        f"skipped: {order.skipped}, steps back: {order.backwards}",
+        f"according to Chrome {recording.browser} (getStats): {stats['codec']}, "
+        f"frames decoded {stats['framesDecoded']}, dropped {stats['framesDropped']}, "
+        f"packets lost {stats['packetsLost']}, freezes {stats['freezeCount']}",
     ]
     if len(recording.stats) > 1:
-        lines.append(f"ВНИМАНИЕ: видео обрывалось, подключений: {len(recording.stats)}")
+        lines.append(f"WARNING: the video broke off, connections: {len(recording.stats)}")
     return "\n".join(lines)
 
 
 def _show(server: MediaMTX, source: Source, seconds: float) -> Recording:
     with server, source:
-        print(f"источник: {WIDTH}×{HEIGHT}, {FPS} к/с, новая метка каждые {PERIOD_MS} мс")
-        print(f"запись {seconds:g} с из плеера {PLAYER_URL}", flush=True)
+        print(f"source: {WIDTH}×{HEIGHT}, {FPS} fps, a new tag every {PERIOD_MS} ms")
+        print(f"recording {seconds:g} s from the player {PLAYER_URL}", flush=True)
         try:
             return record(PLAYER_URL, seconds)
-        finally:  # если упал источник или сервер, причина там, а не в браузере
+        finally:  # if the source or the server went down, the reason is there, not in the browser
             source.check()
             server.check()
 
@@ -85,7 +85,7 @@ def _save(
     readings: Sequence[TagReading | None],
     error: str,
 ) -> None:
-    """Складывает в ``SAVE_DIR`` то, по чему видно, на каком шаге цепочка сломалась."""
+    """Puts into ``SAVE_DIR`` whatever shows at which step the chain broke."""
     (SAVE_DIR / "frames").mkdir(parents=True)
     for name, text in {"mediamtx": server.log, "ffmpeg": source.log, "error": error}.items():
         (SAVE_DIR / f"{name}.log").write_text(text, encoding="utf-8")
@@ -106,7 +106,7 @@ def _save(
 
 
 def _stop(*_: object) -> NoReturn:
-    """Первый сигнал останавливает показ, следующие не должны сорвать уборку."""
+    """The first signal stops the show, the next ones must not disrupt the cleanup."""
     for number in STOP_SIGNALS:
         signal.signal(number, signal.SIG_IGN)
     raise KeyboardInterrupt
@@ -114,34 +114,34 @@ def _stop(*_: object) -> NoReturn:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m sim.demo")
-    parser.add_argument("--mediamtx", type=Path, required=True, help="программа MediaMTX")
-    parser.add_argument("--seconds", type=float, default=10, help="сколько записывать")
+    parser.add_argument("--mediamtx", type=Path, required=True, help="the MediaMTX program")
+    parser.add_argument("--seconds", type=float, default=10, help="how long to record")
     args = parser.parse_args(argv)
     for number in STOP_SIGNALS:
         signal.signal(number, _stop)
-    shutil.rmtree(SAVE_DIR, ignore_errors=True)  # осталось от прошлой неудачи
+    shutil.rmtree(SAVE_DIR, ignore_errors=True)  # left over from the last failure
     server, source = MediaMTX(args.mediamtx), Source(PUBLISH_URL)
     recording, readings, error = None, [], ""
     try:
         recording = _show(server, source, args.seconds)
-        # Кадры разбираются, когда всё уже остановлено: иначе разбор мешал бы показу.
+        # The frames are read when everything has stopped: otherwise reading would disturb the show.
         readings = [read_jpeg(frame.jpeg) for frame in recording.frames]
         order = check_order([reading.tag for reading in readings if reading is not None])
     except KeyboardInterrupt:
-        print("\nостановлено, всё убрано", file=sys.stderr)
+        print("\nstopped, everything is cleaned up", file=sys.stderr)
         code = 130
     except (OSError, RuntimeError) as e:
-        print(f"ошибка: {e}", file=sys.stderr)
+        print(f"error: {e}", file=sys.stderr)
         error = "".join(traceback.format_exception(e))
         code = 1
     else:
         print(report(recording, readings, order, args.seconds))
         problems = find_problems(readings, order, args.seconds)
-        print(f"\nНЕ РАБОТАЕТ: {'; '.join(problems)}" if problems else "\nцепочка работает")
+        print(f"\nNOT WORKING: {'; '.join(problems)}" if problems else "\nthe chain works")
         code = 1 if problems else 0
     if code:
         _save(server, source, recording, readings, error)
-        print(f"логи и кадры: {SAVE_DIR}")
+        print(f"logs and frames: {SAVE_DIR}")
     return code
 
 

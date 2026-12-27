@@ -1,7 +1,7 @@
 #pragma once
-// Граница между экраном (main.cpp) и сетью (net.cpp).
-// Дисплей трогает только основной цикл, а сервер HTTP живёт в своей задаче: он передаёт
-// циклу команды и читает состояние. Поэтому сеть отвечает, даже когда экран занят.
+// The boundary between the screen (main.cpp) and the network (net.cpp).
+// Only the main loop touches the display, while the HTTP server lives in its own task: it passes commands to the
+// loop and reads the state. So the network answers even when the screen is busy.
 #include <Arduino.h>
 #include <Preferences.h>
 
@@ -9,89 +9,89 @@
 
 extern Preferences prefs;
 
-// ---------------- экран: main.cpp ----------------
+// ---------------- screen: main.cpp: main.cpp ----------------
 
 enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate };
 static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate"};
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid"};
 static const int PICTURE_COUNT = sizeof PICTURES / sizeof PICTURES[0];
-static const int SENT_PICTURE = -1;  // номер картинки, присланной по сети (keepSent)
+static const int SENT_PICTURE = -1;  // number of the picture sent over the network (keepSent)
 
 enum class SdTest : uint8_t { None, Running, Ok, Failed };
 static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
 
 Screen screenNow();
-int pictureNow();                  // номер картинки, пока открыт Screen::Picture или Screen::Coco
-const char* pictureName(int i);    // до PICTURE_COUNT — из PICTURES, дальше — картинки COCO
-bool pictureOk();                  // последний JPEG удалось прочитать и нарисовать
+int pictureNow();                  // number of the picture while Screen::Picture or Screen::Coco is open
+const char* pictureName(int i);    // below PICTURE_COUNT from PICTURES, above it the COCO pictures
+bool pictureOk();                  // the last JPEG was read and drawn
 SdTest sdTestState();
-const char* sdTestReport();  // читать, только когда проверка не идёт
+const char* sdTestReport();  // read it only when no test is running
 
-// Команды из сети. false — цикл экрана занят (идёт проверка карты); команда выполнится, когда освободится.
+// Commands from the network. false: the screen loop is busy (a card test is running); the command is carried out when it is free.
 bool showScreen(Screen screen, int picture = 0);
 bool startSdTest();
 void requestRestart();
 
-void setBacklight(int percent);  // 1…100, действует сразу, запоминается сама
+void setBacklight(int percent);  // 1…100, takes effect right away, is remembered by itself
 int backlight();
 
-// Screen::Coco показывает картинки COCO по кругу, каждую столько секунд.
+// Screen::Coco shows the COCO pictures in a loop, each for this many seconds.
 static const int COCO_INTERVAL_MAX = 3600;
-void setCocoInterval(int seconds);  // 1…COCO_INTERVAL_MAX, действует сразу, запоминается сама
+void setCocoInterval(int seconds);  // 1…COCO_INTERVAL_MAX, takes effect right away, is remembered by itself
 int cocoInterval();
 
-// Лог экрана Measure: кольцо в PSRAM. Кадр n записан, когда shownNext > n.
+// Log of the Measure screen: a ring in PSRAM. Frame n has been written when shownNext > n.
 struct ShownFrame {
-  int64_t us;       // время показа: микросекунды Unix (UTC) по часам платы
-  uint32_t drawUs;  // сколько длилась перерисовка кадра
-  uint8_t synced;   // часы к этому моменту были сверены по NTP
+  int64_t us;       // time it was shown: Unix microseconds (UTC) by the board clock
+  uint32_t drawUs;  // how long the redraw of the frame took
+  uint8_t synced;   // the clock had been synced over NTP by that moment
 };
-static const uint32_t SHOWN_CAP = 131072;             // 2 МБ, около 1.8 ч при 20 кадрах/с
-static const uint32_t SHOWN_KEEP = SHOWN_CAP - 1024;  // запас, чтобы не затереть кадры во время отдачи
+static const uint32_t SHOWN_CAP = 131072;             // 2 MB, about 1.8 h at 20 frames/s
+static const uint32_t SHOWN_KEEP = SHOWN_CAP - 1024;  // a margin, so that frames are not overwritten while being sent
 extern ShownFrame* shown;
 extern std::atomic<uint32_t> shownNext;
-extern std::atomic<uint32_t> measureSession;  // новая при каждом входе на экран: номера кадров идут с нуля
+extern std::atomic<uint32_t> measureSession;  // a new one every time the screen is opened: frame numbers start from zero
 
-void otaBegin();                           // освободить дисплей и нарисовать шкалу
+void otaBegin();                           // free the display and draw the progress bar
 void otaProgress(int percent);
-void otaEnd(const char* error = nullptr);  // nullptr — успешно
+void otaEnd(const char* error = nullptr);  // nullptr: success
 
-// ---------------- картинки COCO: images.cpp ----------------
+// ---------------- COCO pictures COCO: images.cpp ----------------
 
 static const int IMAGE_NAME_SIZE = 32;
 void imagesBegin();
-int imageCount();                // мест в списке; у удалённой картинки имя пустое
+int imageCount();                // places in the list; a deleted picture has an empty name
 const char* imageName(int i);
 uint32_t imageBytes(int i);
-int findImage(const char* name);  // -1 — нет
+int findImage(const char* name);  // -1: none
 uint32_t imagesTotal();
 uint32_t imagesFree();
-bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h);  // false — не JPEG или плата такой не читает
-uint8_t* loadImage(int i, size_t& size);                          // nullptr — не вышло; память вернуть через free()
+bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h);  // false: not a JPEG, or one the board cannot read
+uint8_t* loadImage(int i, size_t& size);                          // nullptr: failed; return the memory with free()
 bool saveImage(const char* name, const uint8_t* data, size_t size);
 bool removeImage(int i);
 
-// Картинка, присланная для показа: лежит в PSRAM, во flash не пишется. Хранится только последняя.
-void keepSent(const char* name, uint8_t* jpg, size_t size);  // память jpg забирает себе
-uint8_t* loadSent(size_t& size);                             // копия, как у loadImage()
+// A picture sent to be shown: it is in PSRAM and is not written to flash. Only the last one is kept.
+void keepSent(const char* name, uint8_t* jpg, size_t size);  // takes over the memory of jpg
+uint8_t* loadSent(size_t& size);                             // a copy, as with loadImage()
 const char* sentName();
-uint32_t sentId();  // какая по счёту с запуска, 0 — ещё не присылали
+uint32_t sentId();  // its number counting from startup, 0: nothing sent yet
 
-// ---------------- плата: board.cpp ----------------
+// ---------------- board: board.cpp ----------------
 
-extern const char FIRMWARE_VERSION[];  // «1.0.0»
-extern const char FIRMWARE_BUILT[];    // «26.12.2026 10:12», время компьютера, на котором собирали
+extern const char FIRMWARE_VERSION[];  // "1.0.0"
+extern const char FIRMWARE_BUILT[];    // "26.12.2026 10:12", the time of the computer it was built on
 void boardBegin();
-int cpuLoad(int core);      // проценты за последнюю секунду
-float chipTemp();           // °C кристалла; NAN — датчик не ответил
-const char* resetReason();  // из-за чего плата запустилась
-uint32_t appSize();         // байт во flash
+int cpuLoad(int core);      // percent over the last second
+float chipTemp();           // °C of the die; NAN: the sensor did not answer
+const char* resetReason();  // what made the board start
+uint32_t appSize();         // bytes in flash
 
-// ---------------- сеть и часы: net.cpp ----------------
+// ---------------- network and clock: net.cpp ----------------
 
 void netBegin();
-void netLoop();  // звать из основного цикла: приём прошивки идёт внутри
+void netLoop();  // call it from the main loop: receiving firmware happens inside
 String netStatus();
 String netDetails();
 String clockDetails();

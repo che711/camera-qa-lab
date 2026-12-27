@@ -9,11 +9,11 @@ from stand.video.analyze import tags
 from stand.video.analyze.tags import TAG_COUNT, match_cells, read_jpeg, read_tag, tag_cells
 
 ROOT = Path(__file__).resolve().parents[2]
-CELL = 28  # как на экране TestCard 480 × 320: квадрат метки от (48, 48) до (272, 272)
+CELL = 28  # as on the 480 × 320 TestCard screen: the tag square is from (48, 48) to (272, 272)
 
 
 def screen(cells: np.ndarray) -> np.ndarray:
-    """Экран TestCard с меткой; клетки от 0 (чёрная) до 1 (белая)."""
+    """The TestCard screen with a tag; cells from 0 (black) to 1 (white)."""
     image = np.full((320, 480), 255, np.uint8)
     image[48:272, 48:272] = 0
     data = np.kron(cells, np.ones((CELL, CELL)))
@@ -22,7 +22,7 @@ def screen(cells: np.ndarray) -> np.ndarray:
 
 
 def shot(cells: np.ndarray, turns: int = 0) -> np.ndarray:
-    """Тот же экран глазами камеры: перспектива, тёмный фон, размытие, шум, JPEG."""
+    """The same screen as the camera sees it: perspective, dark background, blur, noise, JPEG."""
     source = np.float32([[0, 0], [480, 0], [480, 320], [0, 320]])
     target = np.float32([[90, 160], [700, 140], [715, 560], [80, 545]])
     m = cv2.getPerspectiveTransform(source, target)
@@ -52,7 +52,7 @@ def test_every_tag_matches_itself():
     assert [match_cells(cells.astype(float)).tag for cells in tag_cells()] == list(range(TAG_COUNT))
 
 
-@pytest.mark.parametrize("first", [5, 300, 586])  # после 586 идёт 0
+@pytest.mark.parametrize("first", [5, 300, 586])  # 0 comes after 586
 @pytest.mark.parametrize("share", [0.2, 0.4, 0.6, 0.8])
 def test_reads_two_neighbour_tags(first, share):
     reading = read_tag(shot(mix(first, share)))
@@ -64,7 +64,7 @@ def test_reads_two_neighbour_tags(first, share):
 
 
 def test_reads_tags_split_by_draw_order():
-    # Первые 18 клеток TestCard уже перерисовал, остальные ещё почти прежние.
+    # The TestCard has already redrawn the first 18 cells, the rest are still almost as before.
     share = np.where(tags._DRAW_ORDER < 18, 0.9, 0.3)
     reading = read_tag(shot(mix(100, 0) * (1 - share) + mix(101, 0) * share))
     assert reading is not None
@@ -72,7 +72,7 @@ def test_reads_tags_split_by_draw_order():
 
 
 def test_reads_real_frame_with_two_tags():
-    # Кадр камеры P4; номера подтверждены логом TestCard. Детектор OpenCV его не читает.
+    # A frame from the P4 camera; the numbers match the TestCard log. OpenCV's detector fails on it.
     reading = read_jpeg((ROOT / "tests/video/data/two_tags_68_69.jpg").read_bytes())
     assert reading is not None
     assert reading.first == 68
@@ -108,6 +108,6 @@ def test_codes_and_draw_order_match_firmware():
         row, col = y - min(ys), x - min(xs)
         order[row, col] = i
         drawn[:, row, col] = [code >> (35 - i) & 1 for code in codes]
-    # Прошивка рисует метку повёрнутой на 180° относительно OpenCV.
+    # The firmware draws the tag rotated 180° relative to OpenCV.
     assert np.array_equal(np.rot90(drawn, 2, axes=(1, 2)), tag_cells())
     assert np.array_equal(np.rot90(order, 2), tags._DRAW_ORDER)

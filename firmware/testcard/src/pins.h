@@ -1,10 +1,10 @@
 #pragma once
-// Распиновка ESP32-S3 DevKitC-1 (N16R8) ↔ модуль 3.5" ILI9488 + XPT2046 + microSD.
-// Любое значение можно переопределить через build_flags: -DPIN_TFT_BL=4 и т. п.
-// Не использовать: GPIO35–37 (Octal PSRAM), 19/20 (USB), 43/44 (UART0, лог),
-// 0/3/45/46 (выводы загрузки).
+// Pinout of the ESP32-S3 DevKitC-1 (N16R8) ↔ 3.5" ILI9488 + XPT2046 + microSD module.
+// Any value can be overridden with build_flags: -DPIN_TFT_BL=4 and so on.
+// Do not use: GPIO35–37 (Octal PSRAM), 19/20 (USB), 43/44 (UART0, log),
+// 0/3/45/46 (strapping pins).
 
-// ---------- Дисплей ILI9488: шина SPI2 (FSPI), родные выводы IO_MUX ----------
+// ---------- ILI9488 display: bus SPI2 (FSPI), native IO_MUX pins ----------
 #ifndef PIN_TFT_SCK
 #define PIN_TFT_SCK   12   // SCK
 #endif
@@ -12,7 +12,7 @@
 #define PIN_TFT_MOSI  11   // SDI(MOSI)
 #endif
 #ifndef PIN_TFT_MISO
-#define PIN_TFT_MISO  13   // только T_DO тачскрина! SDO(MISO) дисплея не подключать
+#define PIN_TFT_MISO  13   // only T_DO of the touch screen! Do not connect SDO(MISO) of the display
 #endif
 #ifndef PIN_TFT_CS
 #define PIN_TFT_CS    10   // CS
@@ -24,18 +24,18 @@
 #define PIN_TFT_RST   14   // RESET
 #endif
 #ifndef PIN_TFT_BL
-#define PIN_TFT_BL     8   // LED (подсветка, ШИМ)
+#define PIN_TFT_BL     8   // LED (backlight, PWM)
 #endif
 
-// ---------- Тачскрин XPT2046: та же шина SPI2 ----------
+// ---------- XPT2046 touch screen: the same SPI2 bus ----------
 #ifndef PIN_TOUCH_CS
 #define PIN_TOUCH_CS  18   // T_CS
 #endif
 #ifndef PIN_TOUCH_IRQ
-#define PIN_TOUCH_IRQ 17   // T_IRQ; -1, если не подключён
+#define PIN_TOUCH_IRQ 17   // T_IRQ; -1 if not connected
 #endif
 
-// ---------- microSD: отдельная шина SPI3 (HSPI) ----------
+// ---------- microSD: a separate SPI3 (HSPI) bus ----------
 #ifndef PIN_SD_CS
 #define PIN_SD_CS     42   // SD_CS
 #endif
@@ -49,33 +49,33 @@
 #define PIN_SD_SCK    39   // SD_SCK
 #endif
 
-// ---------- Настройки ----------
+// ---------- Settings ----------
 #ifndef LCD_SPI_FREQ
-#define LCD_SPI_FREQ  27000000  // 27 МГц надёжно на проводах «дюпон»; на коротких — 40000000
+#define LCD_SPI_FREQ  27000000  // 27 MHz is reliable on Dupont wires; on short ones 40000000
 #endif
 #ifndef LCD_ROTATION
-#define LCD_ROTATION  1         // 1 или 3 — горизонтально 480×320, 0 или 2 — вертикально
+#define LCD_ROTATION  1         // 1 or 3: horizontal 480×320, 0 or 2: vertical
 #endif
 #ifndef LCD_INVERT
-#define LCD_INVERT    false     // true, если цвета негативные (белый фон чёрный)
+#define LCD_INVERT    false     // true if the colors are negative (a white background is black)
 #endif
 #ifndef LCD_RGB_ORDER
-#define LCD_RGB_ORDER false     // true, если красный и синий перепутаны
+#define LCD_RGB_ORDER false     // true if red and blue are swapped
 #endif
 #ifndef LCD_BRIGHTNESS
-#define LCD_BRIGHTNESS 80       // 1–100 %, пока яркость не меняли на экране или по HTTP
+#define LCD_BRIGHTNESS 80       // 1–100 %, until the brightness is changed on the screen or over HTTP
 #endif
 #ifndef COCO_INTERVAL_S
-#define COCO_INTERVAL_S 5       // секунд на картинку COCO, пока интервал не меняли по HTTP
+#define COCO_INTERVAL_S 5       // seconds per COCO picture, until the interval is changed over HTTP
 #endif
 #ifndef TIME_ZONE
-#define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // часы веб-страницы: Europe/Warsaw (POSIX TZ)
+#define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // clock of the web page: Europe/Warsaw (POSIX TZ)
 #endif
 #ifndef MEASURE_PERIOD_MS
-#define MEASURE_PERIOD_MS 50    // кадр измерительного экрана: 20 в секунду, реже кадров камеры (30),
-#endif                          // чтобы каждый номер попал в съёмку
+#define MEASURE_PERIOD_MS 50    // frame of the measuring screen: 20 a second, fewer than camera frames (30),
+#endif                          // so that every number gets into the recording
 #ifndef OTA_HOSTNAME
-#define OTA_HOSTNAME  "tcard"   // адрес tcard.local; сеть — в src/secrets.h
+#define OTA_HOSTNAME  "tcard"   // address tcard.local; the network is in src/secrets.h
 #endif
 #ifndef SD_SPI_FREQ
 #define SD_SPI_FREQ   20000000

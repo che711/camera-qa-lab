@@ -1,78 +1,78 @@
-# Дополнительные детали
+# Extra parts
 
-В этой папке две независимые вещи. Для обычной сборки [стенда](../stand/README.md) они не нужны.
+This folder holds two independent things. The ordinary assembly of the [stand](../stand/README.md) does not need them.
 
-- **Накладка на стену** `wall_pad_v3` — чтобы повесить камеру или TestCard на стену.
-- **Держатель фотодиода** `photodiode_clip`, `photodiode_pad`, `photodiode_cap` — чтобы измерить задержку видео осциллографом.
+- **Wall pad** `wall_pad_v3`: to hang the camera or the TestCard on a wall.
+- **Photodiode holder** `photodiode_clip`, `photodiode_pad`, `photodiode_cap`: to measure the video latency with an oscilloscope.
 
-![Слева накладка на стену, в середине корпус TestCard с надетой скобой фотодиода, справа площадка для монитора; рядом две крышки](../../images/extras_parts.png)
+![On the left the wall pad, in the middle the TestCard case wearing the photodiode clip, on the right the pad for the monitor; two caps next to them](../../images/extras_parts.png)
 
-*Подписи латиницей — имена файлов без `.stl`. Серый корпус TestCard показан для примера, он лежит в [своей папке](../testcard/README.md).*
+*The labels are file names without `.stl`. The gray TestCard case is shown as an example, it is in [its own folder](../testcard/README.md).*
 
-## Накладка на стену
+## Wall pad
 
-Пластина 32 × 73 × 6 мм с шестью гнёздами под магниты. Подходит и к [корпусу камеры](../p4-camera/README.md), и к [корпусу TestCard](../testcard/README.md).
+A plate of 32 × 73 × 6 mm with six pockets for magnets. It fits both the [camera case](../p4-camera/README.md) and the [TestCard case](../testcard/README.md).
 
-**Напечатать:** одну `wall_pad_v3` на каждое устройство, ровной стороной на стол, без поддержек. Одна уже есть на пластине 2 проекта [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf).
+**Print:** one `wall_pad_v3` per device, flat side on the bed, without supports. One is already on plate 2 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf).
 
-**Купить:** 12 магнитов 6 × 2 мм, два шурупа около 4 мм с потайной головкой и дюбели под них.
+**Buy:** 12 magnets 6 × 2 mm, two countersunk wood screws of about 4 mm and wall plugs for them.
 
-**Собрать:**
+**Assemble:**
 
-1. Вставьте в каждое гнездо по два магнита. Сначала приложите их к крышке корпуса: они должны притягиваться.
-2. Привинтите накладку к стене двумя шурупами, гнёздами **от стены**.
-3. Пристегните корпус. От поворота его держат два ряда магнитов.
+1. Put two magnets into each pocket. First hold them to the cover of the case: they must attract.
+2. Screw the pad to the wall with the two screws, pockets facing **away from the wall**.
+3. Snap the case on. Two rows of magnets keep it from turning.
 
-## Держатель фотодиода
+## Photodiode holder
 
-Фотодиод — датчик, который выдаёт ток, когда на него падает свет. Один смотрит на экран TestCard, второй — на монитор, где показывается видео с камеры. Осциллограф показывает, на сколько второй сигнал отстаёт от первого. Это и есть полная задержка видео.
+A photodiode is a sensor that gives a current when light falls on it. One looks at the TestCard screen, the other at the monitor that shows the camera video. The oscilloscope shows how far the second signal is behind the first. That is the full latency of the video.
 
-> Пока это заготовка: в прошивке TestCard ещё нет мигающего квадрата, на который должен смотреть фотодиод.
+> For now this is a preparation: the TestCard firmware does not have the blinking square yet that the photodiode should look at.
 
-### Что напечатать
+### What to print
 
-Пластина 7 проекта [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf), чёрным пластиком, без поддержек.
+Plate 7 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf), in black plastic, without supports.
 
-| Деталь | Сколько | Что это |
+| Part | Quantity | What it is |
 |---|---|---|
-| `photodiode_clip` | 1 | скоба, надевается сбоку на корпус TestCard. Лучше из PETG: она должна пружинить |
-| `photodiode_pad` | 1 | площадка для монитора |
-| `photodiode_cap` | 2 | крышки, закрывают фотодиоды от света сзади |
+| `photodiode_clip` | 1 | clip, goes onto the TestCard case from the side. Better in PETG: it has to be springy |
+| `photodiode_pad` | 1 | pad for the monitor |
+| `photodiode_cap` | 2 | caps, shield the photodiodes from light from behind |
 
-### Что купить
+### What to buy
 
-| Что | Сколько |
+| What | Quantity |
 |---|---|
-| Фотодиод BPW34, **прозрачный**. Версии BPW34F, FA и FS не подходят: они почти не видят обычный свет | 2 и один запасной |
-| Резистор 100 кОм | 2 |
-| Чёрный мягкий поролон 3–4 мм | кусочек |
-| Тонкий экранированный кабель | 2 отрезка |
-| Резинка или липучка | 1, крепить площадку к монитору |
+| BPW34 photodiode, **clear**. The BPW34F, FA and FS versions do not fit: they hardly see ordinary light | 2 and one spare |
+| 100 kOhm resistor | 2 |
+| Soft black foam, 3–4 mm | a small piece |
+| Thin shielded cable | 2 lengths |
+| Rubber band or hook-and-loop strap | 1, to hold the pad on the monitor |
 
-Перед печатью измерьте фотодиод. Гнездо рассчитано на корпус 4.8 × 5.6 × 2.2 мм, у разных продавцов размеры отличаются.
+Measure the photodiode before printing. The socket is made for a 4.8 × 5.6 × 2.2 mm body, the size varies between sellers.
 
-### Как собрать
+### How to assemble
 
-1. Припаяйте кабель к фотодиоду. Найдите катод мультиметром в режиме проверки диодов.
-2. Вложите фотодиод в гнездо прозрачной стороной к круглому отверстию. Кабель выведите через боковое окно.
-3. Закройте гнездо крышкой `photodiode_cap`. Закрепите её каплей термоклея или чёрной лентой.
-4. Наклейте поролон с отверстием Ø4 мм на сторону, которая прижимается к экрану: на скобу кусочек 9 × 9 мм, на площадку — по её размеру, но не закрывая прорези.
-5. Если будете притягивать кабель скобы стяжкой, вложите стяжку в канавку сейчас, до установки на корпус.
-6. Наденьте скобу сбоку на корпус TestCard у любого угла экрана. Площадку прижмите к монитору резинкой или липучкой через прорези.
+1. Solder the cable to the photodiode. Find the cathode with a multimeter in diode test mode.
+2. Put the photodiode into the socket, clear side toward the round hole. Lead the cable out through the side window.
+3. Close the socket with the cap `photodiode_cap`. Fix it with a drop of hot glue or black tape.
+4. Stick foam with a Ø4 mm hole to the side that presses against the screen: a 9 × 9 mm piece on the clip, a piece the size of the pad on the pad, leaving the slots free.
+5. If you are going to hold the clip's cable with a zip tie, put the tie into the groove now, before the clip goes onto the case.
+6. Put the clip onto the TestCard case from the side, at any corner of the screen. Press the pad to the monitor with a rubber band or a hook-and-loop strap through the slots.
 
-### Как подключить
+### How to connect it
 
-Схема одинаковая для обоих фотодиодов:
+The circuit is the same for both photodiodes:
 
-- **катод** — к +5 В;
-- **анод** — ко входу осциллографа и через резистор 100 кОм на землю.
+- the **cathode** goes to +5 V;
+- the **anode** goes to the oscilloscope input and through the 100 kOhm resistor to ground.
 
-Поставьте яркость TestCard на 100 %. На меньшей яркости подсветка быстро мигает, и это будет видно в сигнале.
+Set the TestCard brightness to 100 %. At a lower brightness the backlight blinks fast, and that would show in the signal.
 
-После измерения снимите скобу: она закрывает угол экрана и мешает обычным тестам.
+Take the clip off after the measurement: it covers a corner of the screen and gets in the way of the ordinary tests.
 
-## Подробнее
+## More
 
-Исходники `photodiode_holder.sc` и `wall_pad_v3.sc` хранятся только на компьютере автора: файлы `*.sc` не попадают в git.
+The sources `photodiode_holder.sc` and `wall_pad_v3.sc` are kept only on the author's computer: `*.sc` files are not in git.
 
-Лицензия — [CC BY-SA 4.0](../LICENSE).
+License: [CC BY-SA 4.0](../LICENSE).

@@ -1,4 +1,4 @@
-"""Экран Measure на TestCard: открыть и прочитать лог, какой кадр когда показан."""
+"""The Measure screen on the TestCard: open it and read the log of which frame was shown when."""
 
 from __future__ import annotations
 
@@ -16,16 +16,16 @@ OPEN_S = 5
 
 @dataclass(frozen=True)
 class ShownFrame:
-    frame: int  # номер кадра с начала сессии
-    tag: int  # номер метки: frame % 587
-    shown_us: int  # время показа по часам TestCard, Unix
-    synced: bool  # часы были сверены по NTP
+    frame: int  # frame number since the start of the session
+    tag: int  # tag number: frame % 587
+    shown_us: int  # time it was shown by the TestCard clock, Unix
+    synced: bool  # the clock had been set over NTP
 
 
 @dataclass(frozen=True)
 class ShownLog:
-    session: str  # меняется при каждом входе на экран Measure
-    next: int  # номер кадра, который будет показан следующим
+    session: str  # changes every time the Measure screen is opened
+    next: int  # number of the frame that will be shown next
     period_ms: int
     frames: list[ShownFrame]
 
@@ -40,26 +40,26 @@ def _get(testcard_url: str, start: int, limit: int) -> dict[str, Any]:
             if attempt == ATTEMPTS:
                 raise
             time.sleep(0.5)
-    raise AssertionError("недостижимо")
+    raise AssertionError("unreachable")
 
 
 def open_measure(testcard_url: str) -> None:
-    """Открывает экран Measure и ждёт первого кадра в логе."""
+    """Opens the Measure screen and waits for the first frame in the log."""
     url = f"{testcard_url}/api/screen?name=measure"
     with urllib.request.urlopen(url, b"", timeout=TIMEOUT_S):
         pass
     deadline = time.monotonic() + OPEN_S
     while not _get(testcard_url, 0, 1)["running"]:
         if time.monotonic() > deadline:
-            raise RuntimeError("на TestCard не открылся экран Measure")
+            raise RuntimeError("the Measure screen did not open on the TestCard")
         time.sleep(0.2)
 
 
 def read_log(testcard_url: str, start: int = 0, limit: int | None = None) -> ShownLog:
-    """Кадры от ``start`` до последнего на момент запроса, но не больше ``limit``."""
+    """Frames from ``start`` to the last one at the time of the request, at most ``limit``."""
     page = _get(testcard_url, start, min(limit or PAGE, PAGE))
     if not page["running"]:
-        raise RuntimeError("на TestCard не открыт экран Measure")
+        raise RuntimeError("the Measure screen is not open on the TestCard")
     session, end = page["session"], page["next"]
     if limit is not None:
         end = min(end, start + limit)
@@ -67,7 +67,7 @@ def read_log(testcard_url: str, start: int = 0, limit: int | None = None) -> Sho
     while rows and rows[-1][0] + 1 < end:
         page = _get(testcard_url, rows[-1][0] + 1, min(end - rows[-1][0] - 1, PAGE))
         if page["session"] != session or not page["frames"]:
-            raise RuntimeError("экран Measure на TestCard перезапустили, пока читался лог")
+            raise RuntimeError("the Measure screen was restarted while its log was being read")
         rows += page["frames"]
     return ShownLog(
         session=session,

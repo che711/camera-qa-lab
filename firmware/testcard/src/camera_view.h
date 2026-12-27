@@ -1,14 +1,15 @@
 #pragma once
-// Поправка на угол обзора дисплея. Камера стенда стоит близко и видит левый и правый край экрана под
-// разными углами, а у этого дисплея от угла зависят полутона: без поправки один и тот же серый 64 она
-// видит слева как 111, справа как 16. Белый, чёрный и чистые цвета от угла не зависят.
+// Correction for the viewing angle of the display. The stand's camera is close and sees the left and right edges of the
+// screen at different angles, and on this display the halftones depend on the angle: without the correction it sees the
+// same gray 64 as 111 on the left and as 16 on the right. White, black and pure colors do not depend on the angle.
 //
-// Таблица измерена камерой P4 на стенде, экран горизонтально (LCD_ROTATION 1), яркость 100 %. После неё камера
-// видит нужный уровень с ошибкой около 2 из 255. Для другого расстояния до камеры или другого дисплея её
-// нужно снять заново. Глазами, прямо перед экраном, картинка с поправкой слева темнее, а справа светлее.
+// The table was measured by the P4 camera on the stand, screen horizontal (LCD_ROTATION 1), brightness 100 %. With it the
+// camera sees the wanted level with an error of about 2 out of 255. For another distance to the camera or another display
+// it has to be measured again. To the eye, right in front of the screen, a corrected picture is darker on the left and
+// lighter on the right.
 #include <Arduino.h>
 
-// [канал R, G, B][место по ширине, через 60 точек][нужный уровень, через 16] -> уровень для дисплея.
+// [channel R, G, B][place across the width, every 60 pixels][wanted level, every 16] -> level for the display.
 static const uint8_t CAMERA_VIEW[3][9][17] = {
     {
         {0, 12, 20, 26, 37, 46, 58, 75, 95, 111, 128, 146, 169, 190, 208, 225, 255},
@@ -45,13 +46,13 @@ static const uint8_t CAMERA_VIEW[3][9][17] = {
     },
 };
 
-// Цвет для столбца x, при котором камера увидит (r, g, b).
+// The color for column x at which the camera will see (r, g, b).
 static inline uint32_t cameraColor(int x, uint8_t r, uint8_t g, uint8_t b) {
   const uint8_t want[3] = {r, g, b};
   const int i = min(x / 60, 7), fx = min(x - i * 60, 60);
   uint32_t color = 0;
   for (int c = 0; c < 3; c++) {
-    const int level = want[c] + (want[c] == 255);  // 255 — последний узел, 256
+    const int level = want[c] + (want[c] == 255);  // 255 is the last node, 256
     const int k = min(level / 16, 15), fl = level - k * 16;
     const uint8_t *a = &CAMERA_VIEW[c][i][k], *n = &CAMERA_VIEW[c][i + 1][k];
     const int left = a[0] * (16 - fl) + a[1] * fl, right = n[0] * (16 - fl) + n[1] * fl;

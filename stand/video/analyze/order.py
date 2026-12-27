@@ -1,4 +1,4 @@
-"""Идут ли номера меток по порядку. Нужна только запись: лог TestCard не требуется."""
+"""Whether the tag numbers are in order. Needs only the recording, not the TestCard log."""
 
 from __future__ import annotations
 
@@ -11,14 +11,14 @@ from stand.video.analyze.tags import TAG_COUNT
 
 @dataclass(frozen=True)
 class OrderCheck:
-    seen: int  # сколько номеров увидел зритель; один номер в нескольких кадрах — это один
-    skipped: int  # сколько номеров между ними не увидел
-    backwards: int  # сколько раз следующий номер оказался меньше
+    seen: int  # how many numbers the viewer saw; one number in several frames counts as one
+    skipped: int  # how many numbers between them it did not see
+    backwards: int  # how many times the next number was smaller
 
 
 def check_order(tags: Sequence[int]) -> OrderCheck:
-    """``tags`` — номера меток в порядке прихода кадров."""
-    # Номера идут по кругу: после 586 снова 0. Поэтому шаг больше полкруга — это шаг назад.
+    """``tags`` are the tag numbers in the order the frames arrived."""
+    # The numbers go in a circle: 0 comes after 586. So a step of over half a circle is a step back.
     steps = [(after - before) % TAG_COUNT for before, after in pairwise(tags)]
     forward = [step for step in steps if 0 < step <= TAG_COUNT // 2]
     backwards = sum(step > TAG_COUNT // 2 for step in steps)

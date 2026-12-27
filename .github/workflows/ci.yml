@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   stand:
-    name: Стенд (Python)
+    name: Stand (Python)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -26,21 +26,21 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      - name: Зависимости
+      - name: Dependencies
         run: pip install -e ".[dev]"
 
-      - name: Стиль
+      - name: Style
         run: |
           ruff check --output-format=github .
           ruff format --check .
 
-      - name: Тесты
+      - name: Tests
         run: pytest --junitxml=out/junit.xml
 
-      - name: Формат results/
+      - name: Format of results/
         run: python -m stand.common.results check results
 
-      - name: Отчёт тестов
+      - name: Test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -48,9 +48,9 @@ jobs:
           path: out/junit.xml
           if-no-files-found: ignore
 
-  # Видео от нарисованного экрана TestCard до браузера, без камеры и платы.
+  # Video from a drawn TestCard screen to the browser, without the camera and the board.
   demo:
-    name: Видео до браузера (make demo)
+    name: Video to the browser (make demo)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -62,16 +62,16 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
 
-      # Google Chrome на машине GitHub уже стоит, ffmpeg — нет.
+      # Google Chrome is already on the GitHub machine, ffmpeg is not.
       - name: ffmpeg
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - name: Зависимости
+      - name: Dependencies
         run: make install
 
-      # Ключ считается от Makefile, а версия MediaMTX записана в нём: новая версия — новый ключ.
+      # The key is computed from the Makefile, which holds the MediaMTX version: a new version gives a new key.
       - uses: actions/cache@v4
         with:
           path: .tools
@@ -80,18 +80,18 @@ jobs:
       - name: MediaMTX
         run: make mediamtx
 
-      # Chrome и сама машина меняются без нашего ведома: числа без них не сравнить.
-      - name: Машина и версии
+      # Chrome and the machine itself change without our knowledge: numbers cannot be compared without them.
+      - name: Machine and versions
         run: |
           lscpu | grep -E '^(CPU\(s\)|Model name)'
           google-chrome --version
           ffmpeg -version | head -n 1
 
-      # timeout просит зависшую команду завершиться, и она успевает сохранить логи.
+      # timeout asks a hung command to finish, and it has time to save the logs.
       - name: make demo
         run: timeout --kill-after=20s 3m make demo
 
-      - name: Логи и кадры неудачи
+      - name: Logs and frames of the failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
@@ -101,7 +101,7 @@ jobs:
           retention-days: 14
 
   firmware-testcard:
-    name: Прошивка testcard
+    name: testcard firmware
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -118,6 +118,6 @@ jobs:
       - name: PlatformIO
         run: pip install platformio
 
-      # Без secrets.h прошивка собирается без Wi-Fi и OTA — как раз то, что есть в CI.
-      - name: Сборка
+      # Without secrets.h the firmware builds without Wi-Fi and OTA, which is exactly what CI has.
+      - name: Build
         run: pio run -d firmware/testcard -e s3

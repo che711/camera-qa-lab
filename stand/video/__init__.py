@@ -1,1 +1,1 @@
-"""Компонент 1: видео при плохой сети. Описание — в README.md, «Как устроено»."""
+"""Component 1: video over a bad network. Described in README.md, "How it works"."""

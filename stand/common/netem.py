@@ -1,14 +1,14 @@
-"""Профили плохой сети и управление ``tc netem``.
+"""Bad network profiles and control of ``tc netem``.
 
-Профили лежат в ``scenarios/network/profiles.yaml``. Здесь — их загрузка и
-команды ``tc``, которые эти профили включают.
+The profiles live in ``scenarios/network/profiles.yaml``. This module loads them and builds
+the ``tc`` commands that turn them on.
 
-netem работает только на исходящем трафике интерфейса. Поток камеры для
-компьютера входящий, поэтому с ``ingress=True`` входящий трафик заворачивается
-на виртуальный интерфейс IFB, и netem стоит на его выходе. С ``src`` — только
-трафик с этого IP: остальная сеть компьютера работает как обычно.
+netem only works on the outgoing traffic of an interface. For the computer the camera stream is
+incoming, so with ``ingress=True`` the incoming traffic is redirected to a virtual IFB interface,
+and netem sits on its output. With ``src`` only the traffic from that IP is affected: the rest of
+the computer's network works as usual.
 
-Посмотреть команды без root::
+See the commands without root::
 
     python -m stand.common.netem list
     python -m stand.common.netem show tunnel --dev enx0 --ingress --src 192.168.1.129
@@ -49,7 +49,7 @@ def _is_number(x: object) -> bool:
 
 @dataclass(frozen=True)
 class Impairment:
-    """Правила netem на один отрезок времени. Нули — без искажений."""
+    """The netem rules for one stretch of time. Zeros mean no impairment."""
 
     delay_ms: float = 0
     jitter_ms: float = 0
@@ -60,20 +60,20 @@ class Impairment:
         for name in ("delay_ms", "jitter_ms", "loss_pct"):
             value = getattr(self, name)
             if not _is_number(value) or value < 0:
-                raise ValueError(f"{name}: ожидается число >= 0, получено {value!r}")
+                raise ValueError(f"{name}: expected a number >= 0, got {value!r}")
         if self.jitter_ms > self.delay_ms:
             raise ValueError(
-                f"jitter_ms ({self.jitter_ms}) больше delay_ms ({self.delay_ms}): "
-                "задержка ушла бы в минус"
+                f"jitter_ms ({self.jitter_ms}) is greater than delay_ms ({self.delay_ms}): "
+                "the delay would go below zero"
             )
         if self.loss_pct > 100:
-            raise ValueError(f"loss_pct: ожидается 0–100, получено {self.loss_pct!r}")
+            raise ValueError(f"loss_pct: expected 0–100, got {self.loss_pct!r}")
         if self.rate_kbit is not None and (
             not isinstance(self.rate_kbit, int)
             or isinstance(self.rate_kbit, bool)
             or self.rate_kbit <= 0
         ):
-            raise ValueError(f"rate_kbit: ожидается целое > 0, получено {self.rate_kbit!r}")
+            raise ValueError(f"rate_kbit: expected an integer > 0, got {self.rate_kbit!r}")
 
     def netem_args(self) -> list[str]:
         args: list[str] = []
@@ -91,17 +91,17 @@ class Impairment:
         parts = []
         if self.delay_ms:
             jitter = f" ± {_num(self.jitter_ms)}" if self.jitter_ms else ""
-            parts.append(f"{_num(self.delay_ms)}{jitter} мс")
+            parts.append(f"{_num(self.delay_ms)}{jitter} ms")
         if self.loss_pct:
-            parts.append(f"потери {_num(self.loss_pct)}%")
+            parts.append(f"loss {_num(self.loss_pct)}%")
         if self.rate_kbit is not None:
-            parts.append(f"{self.rate_kbit} кбит/с")
-        return ", ".join(parts) or "без искажений"
+            parts.append(f"{self.rate_kbit} kbit/s")
+        return ", ".join(parts) or "no impairment"
 
 
 @dataclass(frozen=True)
 class Step:
-    duration_s: float | None  # None — до конца теста
+    duration_s: float | None  # None: until the end of the test
     impairment: Impairment
 
 
@@ -117,7 +117,7 @@ class Profile:
 
     @property
     def duration_s(self) -> float | None:
-        """Длительность профиля из шагов; у постоянного профиля — None."""
+        """Length of a profile made of steps; None for a constant profile."""
         if self.is_static:
             return None
         return sum(s.duration_s or 0 for s in self.steps)
@@ -129,7 +129,7 @@ _IMPAIRMENT_KEYS = frozenset(Impairment.__dataclass_fields__)
 def _impairment(params: dict[str, Any], where: str) -> Impairment:
     unknown = sorted(set(params) - _IMPAIRMENT_KEYS)
     if unknown:
-        raise ValueError(f"{where}: неизвестные поля {unknown}")
+        raise ValueError(f"{where}: unknown fields {unknown}")
     try:
         return Impairment(**params)
     except ValueError as e:
@@ -137,48 +137,48 @@ def _impairment(params: dict[str, Any], where: str) -> Impairment:
 
 
 def load_profiles(path: Path | str = DEFAULT_PROFILES) -> dict[str, Profile]:
-    """Загружает профили из YAML. Опечатка в имени поля — ошибка, а не тихий ноль."""
+    """Loads the profiles from YAML. A typo in a field name is an error, not a silent zero."""
     raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or not isinstance(raw.get("profiles"), dict):
-        raise ValueError(f"{path}: ожидается ключ profiles со словарём профилей")
+        raise ValueError(f"{path}: expected a profiles key with a mapping of profiles")
 
     profiles: dict[str, Profile] = {}
     stepped: dict[str, tuple[str, list[Any]]] = {}
 
     for name, body in raw["profiles"].items():
         if not isinstance(name, str) or not _NAME_RE.match(name):
-            raise ValueError(f"профиль {name!r}: имя — snake_case латиницей")
+            raise ValueError(f"profile {name!r}: the name must be snake_case in Latin letters")
         if not isinstance(body, dict):
-            raise ValueError(f"профиль {name}: ожидается словарь")
+            raise ValueError(f"profile {name}: expected a mapping")
         body = dict(body)
         title = str(body.pop("title", name))
         if "steps" in body:
             steps = body.pop("steps")
             if body:
-                raise ValueError(f"профиль {name}: рядом со steps лишние поля {sorted(body)}")
+                raise ValueError(f"profile {name}: extra fields next to steps: {sorted(body)}")
             if not isinstance(steps, list) or not steps:
-                raise ValueError(f"профиль {name}: steps — непустой список")
+                raise ValueError(f"profile {name}: steps must be a non-empty list")
             stepped[name] = (title, steps)
         else:
-            imp = _impairment(body, f"профиль {name}")
+            imp = _impairment(body, f"profile {name}")
             profiles[name] = Profile(name, title, (Step(None, imp),))
 
-    # Шаги ссылаются только на постоянные профили, поэтому порядок в файле не важен.
+    # Steps refer only to constant profiles, so the order in the file does not matter.
     for name, (title, raw_steps) in stepped.items():
         steps = []
         for i, raw_step in enumerate(raw_steps, start=1):
-            where = f"профиль {name}, шаг {i}"
+            where = f"profile {name}, step {i}"
             if not isinstance(raw_step, dict):
-                raise ValueError(f"{where}: ожидается словарь")
+                raise ValueError(f"{where}: expected a mapping")
             params = dict(raw_step)
             duration = params.pop("duration_s", None)
             if not _is_number(duration) or duration <= 0:
-                raise ValueError(f"{where}: duration_s — число > 0, получено {duration!r}")
+                raise ValueError(f"{where}: duration_s must be a number > 0, got {duration!r}")
             base: dict[str, Any] = {}
             if "use" in params:
                 ref = params.pop("use")
                 if ref not in profiles or not profiles[ref].is_static:
-                    raise ValueError(f"{where}: use: {ref!r} — нет такого профиля без шагов")
+                    raise ValueError(f"{where}: use: {ref!r}: no such profile without steps")
                 base = asdict(profiles[ref].steps[0].impairment)
             steps.append(Step(float(duration), _impairment({**base, **params}, where)))
         profiles[name] = Profile(name, title, tuple(steps))
@@ -186,18 +186,18 @@ def load_profiles(path: Path | str = DEFAULT_PROFILES) -> dict[str, Profile]:
     return profiles
 
 
-# --- команды tc --------------------------------------------------------------
+# --- tc commands -------------------------------------------------------------
 
 
 def setup_commands(
     dev: str, *, ingress: bool = False, ifb: str = "ifb0", src: str | None = None
 ) -> list[Command]:
-    """Подготовка интерфейса. Для исходящего трафика ничего не нужно."""
+    """Prepares the interface. Outgoing traffic needs no preparation."""
     if not ingress:
         return []
     match = ["protocol", "ip", "flower", "src_ip", src] if src else ["matchall"]
     return [
-        # GRO склеивает входящие пакеты в один большой, и netem терял бы их пачками.
+        # GRO merges incoming packets into one big packet, and netem would drop them in batches.
         ["ethtool", "-K", dev, "gro", "off"],
         ["ip", "link", "add", ifb, "type", "ifb"],
         ["ip", "link", "set", ifb, "up"],
@@ -210,21 +210,21 @@ def setup_commands(
 def apply_commands(
     dev: str, imp: Impairment, *, ingress: bool = False, ifb: str = "ifb0"
 ) -> list[Command]:
-    """Включить правила. ``replace`` меняет их на лету, без обрыва трафика."""
+    """Turns the rules on. ``replace`` changes them on the fly, without breaking the traffic."""
     target = ifb if ingress else dev
     args = imp.netem_args()
     if imp.rate_kbit is None:
-        # Скорость, в отличие от задержки и потерь, без явного нуля осталась бы от прошлых правил.
+        # Unlike delay and loss, the old rate would stay in force without an explicit zero.
         args += ["rate", "0kbit"]
     return [["tc", "qdisc", "replace", "dev", target, "root", "netem", *args]]
 
 
 def teardown_commands(dev: str, *, ingress: bool = False, ifb: str = "ifb0") -> list[Command]:
-    """Вернуть интерфейс в исходное состояние."""
+    """Puts the interface back into its original state."""
     if not ingress:
         return [["tc", "qdisc", "del", "dev", dev, "root"]]
     return [
-        ["ethtool", "-K", dev, "gro", "on"],  # как в Linux по умолчанию
+        ["ethtool", "-K", dev, "gro", "on"],  # the Linux default
         ["tc", "qdisc", "del", "dev", dev, "ingress"],
         ["ip", "link", "del", ifb],
     ]
@@ -235,7 +235,7 @@ def run_command(cmd: Command) -> None:
 
 
 class Netem:
-    """Включает профили на интерфейсе; при выходе из ``with`` убирает за собой.
+    """Turns profiles on for an interface; cleans up after itself on leaving ``with``.
 
     ::
 
@@ -254,7 +254,7 @@ class Netem:
         run: Runner = run_command,
     ) -> None:
         if src and not ingress:
-            raise ValueError("src: отбор по IP есть только для входящего трафика (ingress=True)")
+            raise ValueError("src: filtering by IP works only for incoming traffic (ingress=True)")
         self.dev = dev
         self.ingress = ingress
         self.ifb = ifb
@@ -267,7 +267,7 @@ class Netem:
             self._run(self._prefix + cmd)
 
     def setup(self) -> None:
-        # Прошлый прогон мог упасть и оставить свои правила.
+        # The previous run may have crashed and left its rules behind.
         self.teardown()
         self._exec(setup_commands(self.dev, ingress=self.ingress, ifb=self.ifb, src=self.src))
 
@@ -275,7 +275,7 @@ class Netem:
         self._exec(apply_commands(self.dev, imp, ingress=self.ingress, ifb=self.ifb))
 
     def teardown(self) -> None:
-        """Убирает правила. Чего нет — пропускает: команда может упасть, это нормально."""
+        """Removes the rules. Skips what is not there: a command may fail, that is fine."""
         for cmd in teardown_commands(self.dev, ingress=self.ingress, ifb=self.ifb):
             with contextlib.suppress(subprocess.CalledProcessError):
                 self._run(self._prefix + cmd)
@@ -287,7 +287,7 @@ class Netem:
         sleep: Callable[[float], None] = time.sleep,
         on_step: Callable[[int, Step], None] | None = None,
     ) -> None:
-        """Включает шаги профиля по очереди. Постоянный профиль просто включается."""
+        """Turns on the steps of a profile one by one. A constant profile is simply turned on."""
         for i, step in enumerate(profile.steps):
             self.apply(step.impairment)
             if on_step:
@@ -315,13 +315,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m stand.common.netem")
     parser.add_argument("--profiles", type=Path, default=DEFAULT_PROFILES)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("list", help="список профилей")
-    show = sub.add_parser("show", help="команды tc для профиля, без запуска")
+    sub.add_parser("list", help="list the profiles")
+    show = sub.add_parser("show", help="tc commands for a profile, without running them")
     show.add_argument("name")
-    show.add_argument("--dev", required=True, help="интерфейс, например enx0 или eth1")
-    show.add_argument("--ingress", action="store_true", help="портить входящий трафик (через IFB)")
+    show.add_argument("--dev", required=True, help="interface, for example enx0 or eth1")
+    show.add_argument("--ingress", action="store_true", help="impair incoming traffic (via IFB)")
     show.add_argument("--ifb", default="ifb0")
-    show.add_argument("--src", help="только трафик с этого IP (вместе с --ingress)")
+    show.add_argument("--src", help="only traffic from this IP (together with --ingress)")
     args = parser.parse_args(argv)
 
     profiles = load_profiles(args.profiles)
@@ -331,12 +331,12 @@ def main(argv: list[str] | None = None) -> int:
             if p.is_static:
                 summary = p.steps[0].impairment.describe()
             else:
-                summary = f"шагов: {len(p.steps)}, всего {_num(p.duration_s or 0)} с"
+                summary = f"steps: {len(p.steps)}, {_num(p.duration_s or 0)} s in total"
             print(f"{p.name:<12} {p.title}: {summary}")
         return 0
 
     if args.name not in profiles:
-        print(f"нет профиля {args.name!r}; есть: {', '.join(profiles)}", file=sys.stderr)
+        print(f"no profile {args.name!r}; available: {', '.join(profiles)}", file=sys.stderr)
         return 2
     profile = profiles[args.name]
     opts = {"ingress": args.ingress, "ifb": args.ifb}
@@ -345,13 +345,13 @@ def main(argv: list[str] | None = None) -> int:
         for cmd in cmds:
             print(" ".join(cmd))
 
-    print("# подготовка")
+    print("# setup")
     show_cmds(setup_commands(args.dev, src=args.src, **opts))
     for i, step in enumerate(profile.steps, start=1):
-        length = "до конца теста" if step.duration_s is None else f"{_num(step.duration_s)} с"
-        print(f"# шаг {i}: {step.impairment.describe()}, {length}")
+        length = "until the test ends" if step.duration_s is None else f"{_num(step.duration_s)} s"
+        print(f"# step {i}: {step.impairment.describe()}, {length}")
         show_cmds(apply_commands(args.dev, step.impairment, **opts))
-    print("# уборка")
+    print("# cleanup")
     show_cmds(teardown_commands(args.dev, **opts))
     return 0
 

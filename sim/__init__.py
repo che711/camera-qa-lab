@@ -1,1 +1,1 @@
-"""Режим без железа: программные замены устройств. Описание — в README.md, «Как устроено»."""
+"""The mode without hardware: software stand-ins for the devices. See README.md, "How it works"."""

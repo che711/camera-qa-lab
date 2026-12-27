@@ -1,12 +1,12 @@
 /*
- * p4-camera: камера стенда на ESP32-P4.
+ * p4-camera: the camera of the stand on an ESP32-P4.
  *
- * Плата Waveshare ESP32-P4-WIFI6-DEV-KIT, камера Waveshare RPi Camera (B), OV5647.
- * Камера в разъёме CSI (J4): MIPI CSI-2, 2 линии; управление по I2C SCL (GPIO8), SDA (GPIO7).
+ * Board: Waveshare ESP32-P4-WIFI6-DEV-KIT, camera: Waveshare RPi Camera (B), OV5647.
+ * The camera is in the CSI connector (J4): MIPI CSI-2, 2 lanes; control over I2C, SCL (GPIO8), SDA (GPIO7).
  *
- * Сейчас: проверка камеры при старте, просмотр в браузере (MJPEG) по Ethernet или Wi-Fi,
- * настройки изображения с сохранением в NVS; проверка динамика, микрофона, microSD и антенны
- * Wi-Fi через /api/test/... Сборка — README.md, «Прошивки».
+ * It does: a camera check at startup, viewing in the browser (MJPEG) over Ethernet or Wi-Fi, picture
+ * settings saved in NVS; tests of the speaker, the microphone, the microSD card and the Wi-Fi antenna
+ * via /api/test/... How to build: README.md, "Firmware".
  */
 #include <inttypes.h>
 
@@ -26,8 +26,8 @@
 #include "web.h"
 
 #define CAM_I2C_PORT 0
-#define CAM_I2C_SCL  8  /* разъём CSI, контакт 13 */
-#define CAM_I2C_SDA  7  /* разъём CSI, контакт 14 */
+#define CAM_I2C_SCL  8  /* CSI connector, pin 13 */
+#define CAM_I2C_SDA  7  /* CSI connector, pin 14 */
 #define CAM_I2C_FREQ 100000
 #define OV5647_ADDR  0x36
 #define OV5647_PID   0x5647
@@ -40,19 +40,19 @@ static bool read_reg16(i2c_master_dev_handle_t dev, uint16_t reg, uint8_t *val)
     return i2c_master_transmit_receive(dev, addr, sizeof(addr), val, 1, 100) == ESP_OK;
 }
 
-/* Скан шины и chip ID сенсора. Возвращает PID или 0. */
+/* Bus scan and the sensor's chip ID. Returns the PID or 0. */
 static uint16_t check_i2c(i2c_master_bus_handle_t bus)
 {
     bool has_cam = false;
     for (uint8_t a = 0x08; a < 0x78; a++) {
         if (i2c_master_probe(bus, a, 50) == ESP_OK) {
             ESP_LOGI(TAG, "I2C 0x%02x%s", a,
-                     a == OV5647_ADDR ? "  OV5647" : a == 0x18 ? "  ES8311 (аудиокодек)" : "");
+                     a == OV5647_ADDR ? "  OV5647" : a == 0x18 ? "  ES8311 (audio codec)" : "");
             has_cam |= (a == OV5647_ADDR);
         }
     }
     if (!has_cam) {
-        ESP_LOGE(TAG, "CHECK I2C: FAIL, OV5647 (0x36) не отвечает: шлейф, его сторона или защёлка");
+        ESP_LOGE(TAG, "CHECK I2C: FAIL, OV5647 (0x36) does not answer: the cable, its side or the latch");
         return 0;
     }
     i2c_device_config_t dev_cfg = {
@@ -67,7 +67,7 @@ static uint16_t check_i2c(i2c_master_bus_handle_t bus)
     i2c_master_bus_rm_device(dev);
     uint16_t pid = (hi << 8) | lo;
     if (!ok || pid != OV5647_PID) {
-        ESP_LOGE(TAG, "CHECK I2C: FAIL, chip ID 0x%04x, ждали 0x%04x", pid, OV5647_PID);
+        ESP_LOGE(TAG, "CHECK I2C: FAIL, chip ID 0x%04x, expected 0x%04x", pid, OV5647_PID);
         return 0;
     }
     ESP_LOGI(TAG, "CHECK I2C: OK, chip ID 0x%04x (OV5647)", pid);
@@ -89,12 +89,12 @@ void app_main(void)
         .sda_io_num = CAM_I2C_SDA,
         .clk_source = I2C_CLK_SRC_DEFAULT,
         .glitch_ignore_cnt = 7,
-        .flags.enable_internal_pullup = false, /* на плате подтяжки 2.2K */
+        .flags.enable_internal_pullup = false, /* the board has 2.2K pull-ups */
     };
     i2c_master_bus_handle_t bus;
     ESP_ERROR_CHECK(i2c_new_master_bus(&bus_cfg, &bus));
 
-    /* Сеть и страница поднимаются и без камеры: в /api/status будет видно, что сенсора нет. */
+    /* The network and the page come up without the camera too: /api/status will show that there is no sensor. */
     ESP_ERROR_CHECK(net_start());
 
     uint16_t pid = check_i2c(bus);
@@ -102,11 +102,11 @@ void app_main(void)
     settings_load(&s);
     bool cam_ok = pid && camera_start(bus, pid, &s) == ESP_OK;
     if (cam_ok) {
-        ESP_LOGI(TAG, "CHECK CSI: камера запущена");
+        ESP_LOGI(TAG, "CHECK CSI: camera started");
     } else {
-        ESP_LOGE(TAG, "CHECK CSI: FAIL, камера не запустилась");
+        ESP_LOGE(TAG, "CHECK CSI: FAIL, the camera did not start");
     }
-    /* Звук и карта не обязательны: без них камера работает, ошибка только в логе и в /api/status. */
+    /* Sound and the card are optional: the camera works without them, the error is only in the log and in /api/status. */
     audio_init(bus);
     sdcard_mount();
     board_start();

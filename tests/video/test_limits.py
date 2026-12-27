@@ -1,4 +1,4 @@
-"""Правило теста ``make hil`` на записанных прогонах: старая прошивка плохая, новая хорошая."""
+"""The rule of the ``make hil`` test on recorded runs: the old firmware is bad, the new one good."""
 
 from itertools import combinations
 
@@ -18,7 +18,7 @@ def recorded(name: str) -> list[float]:
 def test_rule_on_recorded_runs(name, count, ok):
     pauses = recorded(name)
     assert len(pauses) == count
-    # Какие три прогона ни возьми, ответ один и тот же.
+    # Whichever three runs you take, the answer is the same.
     assert {pauses_ok(three) for three in combinations(pauses, 3)} == {ok}
 
 
@@ -34,7 +34,7 @@ def test_limit_itself_passes():
 
 
 def test_needs_exactly_three_runs():
-    with pytest.raises(ValueError, match="нужно прогонов: 3"):
+    with pytest.raises(ValueError, match="runs needed: 3"):
         pauses_ok([800, 900])
 
 

@@ -1,18 +1,19 @@
 #pragma once
-// LovyanGFX: ILI9488 (SPI, 18 бит на пиксель) + XPT2046 на общей шине SPI2 + ШИМ подсветки.
+// LovyanGFX: ILI9488 (SPI, 18 bits per pixel) + XPT2046 on the shared SPI2 bus + backlight PWM.
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 #include "pins.h"
 
-// Библиотека не задаёт гамму ILI9488, а с заводской средние тона в 2–2.5 раза темнее нужного. Эти значения
-// подобраны по снимкам камеры: в центре экрана яркость идёт как уровень в степени 2.2.
+// The library does not set the gamma of the ILI9488, and with the factory one the midtones are 2–2.5 times darker than they
+// should be. These values were tuned on camera shots: at the center of the screen the brightness follows the level to the
+// power of 2.2.
 struct Panel : lgfx::Panel_ILI9488 {
  protected:
   const uint8_t* getInitCommands(uint8_t listno) const override {
     static constexpr uint8_t gamma[] = {
         CMD_GMCTRP1, 15, 0, 3,  9,  12, 29, 15, 67, 203, 77, 8, 11, 15, 26, 31, 15,
         CMD_GMCTRN1, 15, 0, 15, 21, 3,  15, 9,  49, 53,  67, 0, 7,  11, 63, 55, 15,
-        0xFF, 0xFF,  // конец списка
+        0xFF, 0xFF,  // end of the list
     };
     return listno == 1 ? gamma : Panel_ILI9488::getInitCommands(listno);
   }
@@ -52,11 +53,11 @@ class LGFX : public lgfx::LGFX_Device {
       cfg.offset_x = 0;
       cfg.offset_y = 0;
       cfg.offset_rotation = 0;
-      cfg.readable = false;  // SDO дисплея не подключён: ILI9488 не отпускает MISO
+      cfg.readable = false;  // SDO of the display is not connected: the ILI9488 does not release MISO
       cfg.invert = LCD_INVERT;
       cfg.rgb_order = LCD_RGB_ORDER;
       cfg.dlen_16bit = false;
-      cfg.bus_shared = true;  // на шине ещё тачскрин
+      cfg.bus_shared = true;  // the touch screen is on the bus too
       _panel.config(cfg);
     }
     {
@@ -70,7 +71,7 @@ class LGFX : public lgfx::LGFX_Device {
     }
     {
       auto cfg = _touch.config();
-      // Грубые пределы до калибровки; после калибровки они не используются.
+      // Rough limits before the calibration; they are not used after it.
       cfg.x_min = 300;
       cfg.x_max = 3800;
       cfg.y_min = 300;

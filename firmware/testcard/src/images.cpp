@@ -1,7 +1,7 @@
-// Картинки COCO для проверки модели: JPEG во flash платы. Раздел «spiffs» на 3,4 МБ прошивка раньше не
-// занимала, поэтому карта памяти не нужна, а обновление прошивки по сети картинки не трогает.
-// Загружает их с компьютера `make coco`, показывает main.cpp.
-// Картинки, которых на плате нет, компьютер присылает по одной прямо на показ: см. keepSent().
+// COCO pictures for checking the model: JPEG files in the board's flash. The firmware did not use the 3.4 MB "spiffs"
+// partition before, so no memory card is needed, and a firmware update over the network does not touch the pictures.
+// `make coco` uploads them from the computer, main.cpp shows them.
+// Pictures that are not on the board are sent by the computer one by one, straight to the screen: see keepSent().
 #include <LittleFS.h>
 
 #include "app.h"
@@ -9,8 +9,8 @@
 static const int MAX_IMAGES = 200;
 static const char TEMP_FILE[] = "/upload.tmp";
 
-// Меняет список только задача сервера HTTP. Картинка не переезжает на другой номер, пока плата включена:
-// у удалённой пустое имя, её место займёт новая.
+// Only the HTTP server task changes the list. A picture never moves to another number while the board is on:
+// a deleted one has an empty name, and a new one takes its place.
 static struct {
   char name[IMAGE_NAME_SIZE];
   uint32_t bytes;
@@ -18,7 +18,7 @@ static struct {
 static std::atomic<int> count{0};
 static bool ready = false;
 
-// Пишет задача сервера HTTP, читает и цикл экрана: если он был занят, картинку могли уже сменить.
+// Written by the HTTP server task, read by the screen loop too: if the loop was busy, the picture may have been replaced.
 static SemaphoreHandle_t sentLock;
 static struct {
   char name[IMAGE_NAME_SIZE];
@@ -53,7 +53,7 @@ static bool addImage(const char* name, uint32_t bytes) {
 
 void imagesBegin() {
   sentLock = xSemaphoreCreateMutex();
-  ready = LittleFS.begin(true);  // в первый раз разметит раздел
+  ready = LittleFS.begin(true);  // formats the partition the first time
   if (!ready) {
     Serial.println("images: no storage");
     return;
@@ -75,7 +75,7 @@ uint32_t imagesFree() { return ready ? LittleFS.totalBytes() - LittleFS.usedByte
 bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h) {
   if (size < 4 || jpg[0] != 0xFF || jpg[1] != 0xD8) return false;
   for (size_t i = 2; i + 9 < size && jpg[i] == 0xFF;) {
-    if (jpg[i + 1] == 0xC0) {  // начало кадра обычного JPEG; у «прогрессивного» C2, такой плата не читает
+    if (jpg[i + 1] == 0xC0) {  // start of frame of an ordinary JPEG; a "progressive" one has C2, the board cannot read those
       h = jpg[i + 5] << 8 | jpg[i + 6];
       w = jpg[i + 7] << 8 | jpg[i + 8];
       return w > 0 && h > 0;
@@ -100,7 +100,7 @@ uint8_t* loadImage(int i, size_t& size) {
 
 bool saveImage(const char* name, const uint8_t* data, size_t size) {
   if (!ready || (findImage(name) < 0 && imageCount() >= MAX_IMAGES && *imageName(MAX_IMAGES - 1))) return false;
-  File f = LittleFS.open(TEMP_FILE, FILE_WRITE);  // сразу под своим именем нельзя: обрыв испортил бы прежнюю
+  File f = LittleFS.open(TEMP_FILE, FILE_WRITE);  // not under its own name right away: a break would spoil the previous one
   const bool written = f && f.write(data, size) == size;
   f.close();
   if (written && LittleFS.rename(TEMP_FILE, pathOf(name)) && addImage(name, size)) return true;

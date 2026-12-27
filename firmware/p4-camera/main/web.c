@@ -1,30 +1,30 @@
 /*
- * HTTP API камеры.
+ * HTTP API of the camera.
  *
- *   GET  /              страница просмотра
- *   GET  /stream        MJPEG (multipart/x-mixed-replace), до STREAM_MAX_CLIENTS зрителей
- *   GET  /capture       один кадр JPEG; ?dl=1 — скачать файлом
- *   GET  /api/status    состояние: поток, сеть, память, загрузка ядер, температура чипа
- *   GET  /api/settings  настройки и что можно менять (режимы, диапазоны)
- *   POST /api/settings  JSON с любыми полями из GET; применяется сразу и сохраняется в NVS;
- *                       {"fixed_color":false} — выключить режим замеров (постоянные выдержка и цвета, см. camera.c)
- *   POST /api/defaults  настройки по умолчанию
- *   POST /api/restart   перезагрузка
- *   POST /api/ota       обновление прошивки: тело — p4-camera.bin, заголовок X-OTA-Password
+ *   GET  /              the viewing page
+ *   GET  /stream        MJPEG (multipart/x-mixed-replace), up to STREAM_MAX_CLIENTS viewers
+ *   GET  /capture       one JPEG frame; ?dl=1 downloads it as a file
+ *   GET  /api/status    state: stream, network, memory, core load, chip temperature
+ *   GET  /api/settings  the settings and what can be changed (modes, ranges)
+ *   POST /api/settings  JSON with any fields from GET; applied right away and saved in NVS;
+ *                       {"fixed_color":false} turns off the measuring mode (fixed exposure and colors, see camera.c)
+ *   POST /api/defaults  default settings
+ *   POST /api/restart   restart
+ *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password
  *
- * Проверка периферии в корпусе:
- *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} или свип {"freq":200,"freq_to":8000,"ms":4000}
- *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: уровень микрофона, потом запись в динамик
- *   POST /api/test/sd     {"mb":8}: запись, чтение и сверка файла на microSD
- *   GET  /api/test/wifi   RSSI своей точки (20 замеров за 2 с) и скан эфира
+ * Testing the peripherals in the case:
+ *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
+ *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: microphone level, then the recording on the speaker
+ *   POST /api/test/sd     {"mb":8}: write, read and compare a file on the microSD card
+ *   GET  /api/test/wifi   RSSI of our access point (20 readings in 2 s) and a scan of the air
  *
- * Запись на microSD:
- *   GET  /api/record          идёт ли запись, файл, кадры, размер
- *   POST /api/record          {"on":true} — начать, {"on":false} — остановить
- *   GET  /api/files           файлы на карте и свободное место
- *   DELETE /api/files?name=X  удалить файл
- *   GET  /sd/<имя>            скачать файл
- *   GET  /play/<имя>          проиграть AVI с карты как MJPEG (для <img>), с записанной скоростью
+ * Recording to the microSD card:
+ *   GET  /api/record          whether it is recording, file, frames, size
+ *   POST /api/record          {"on":true} starts, {"on":false} stops
+ *   GET  /api/files           files on the card and free space
+ *   DELETE /api/files?name=X  delete a file
+ *   GET  /sd/<name>           download a file
+ *   GET  /play/<name>         play an AVI from the card as MJPEG (for <img>), at the recorded speed
  */
 #include "web.h"
 
@@ -58,7 +58,7 @@
 #include "settings.h"
 
 #define STREAM_MAX_CLIENTS 3
-#define STALE_FRAME_US     (200 * 1000) /* кадр старше — остался от прошлого просмотра */
+#define STALE_FRAME_US     (200 * 1000) /* an older frame is left over from the previous viewing */
 #define BOUNDARY           "p4camframe"
 
 static const char *TAG = "web";
@@ -67,9 +67,9 @@ extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char index_html_end[] asm("_binary_index_html_end");
 
 static atomic_int s_stream_clients;
-static atomic_int s_replays; /* сколько записей сейчас проигрывается через /play */
+static atomic_int s_replays; /* how many recordings are being played via /play right now */
 
-/* ---------- помощники ---------- */
+/* ---------- helpers ---------- */
 
 static esp_err_t send_json(httpd_req_t *req, cJSON *root)
 {
@@ -162,7 +162,7 @@ static cJSON *settings_json(void)
     return root;
 }
 
-/* ---------- страница ---------- */
+/* ---------- page ---------- */
 
 static esp_err_t index_handler(httpd_req_t *req)
 {
@@ -177,7 +177,7 @@ static esp_err_t favicon_handler(httpd_req_t *req)
     return httpd_resp_send(req, NULL, 0);
 }
 
-/* ---------- видео ---------- */
+/* ---------- video ---------- */
 
 static void stream_task(void *arg)
 {
@@ -199,7 +199,7 @@ static void stream_task(void *arg)
             }
             continue;
         }
-        /* Без зрителей камера не кодирует, и первым лежит последний кадр прошлого просмотра: ждём новый. */
+        /* Without viewers the camera does not encode, and the last frame of the previous viewing comes first: wait for a new one. */
         if (seq == 0 && esp_timer_get_time() - f.ts_us > STALE_FRAME_US) {
             seq = f.seq;
             camera_frame_put(&f);
@@ -217,7 +217,7 @@ static void stream_task(void *arg)
         seq = f.seq;
         camera_frame_put(&f);
         if (err != ESP_OK) {
-            break;  /* зритель ушёл */
+            break;  /* the viewer has left */
         }
     }
     httpd_req_async_handler_complete(req);
@@ -253,7 +253,7 @@ static esp_err_t capture_handler(httpd_req_t *req)
         httpd_resp_set_status(req, "503 Service Unavailable");
         return httpd_resp_sendstr(req, "no frame");
     }
-    /* Первый кадр после простоя может быть старым: берём следующий за ним. */
+    /* The first frame after a quiet time may be old: take the one after it. */
     if (esp_timer_get_time() - f.ts_us > STALE_FRAME_US) {
         uint32_t seq = f.seq;
         camera_frame_put(&f);
@@ -455,7 +455,7 @@ static esp_err_t settings_post_handler(httpd_req_t *req)
     cJSON *ctrls = cJSON_GetObjectItem(j, "controls");
     for (int i = 0; i < CAM_CTRL_COUNT; i++) {
         const cam_ctrl_info_t *ci = camera_ctrl_info(i);
-        /* и {"controls":{"contrast":40}}, и {"contrast":40}; null — вернуть по умолчанию */
+        /* both {"controls":{"contrast":40}} and {"contrast":40}; null goes back to the default */
         cJSON *v = cJSON_IsObject(ctrls) ? cJSON_GetObjectItem(ctrls, ci->key) : NULL;
         if (!v) {
             v = cJSON_GetObjectItem(j, ci->key);
@@ -482,7 +482,7 @@ static void restart_cb(void *arg)
     esp_restart();
 }
 
-/* Через полсекунды: ответ успевает уйти. */
+/* In half a second: the answer has time to go out. */
 static void restart_soon(void)
 {
     static esp_timer_handle_t t;
@@ -501,7 +501,7 @@ static esp_err_t restart_handler(httpd_req_t *req)
     return ESP_OK;
 }
 
-/* ---------- проверка периферии ---------- */
+/* ---------- testing the peripherals ---------- */
 
 static int json_int(cJSON *j, const char *key, int def)
 {
@@ -538,8 +538,8 @@ static esp_err_t tone_handler(httpd_req_t *req)
     return send_json(req, root);
 }
 
-/* Долгие проверки (секунды) идут в своей задаче, как /stream: сервер тем временем отвечает
- * на /api/status. Тело запроса читается до передачи в задачу. */
+/* Long tests (seconds) run in their own task, like /stream: the server answers /api/status meanwhile.
+ * The request body is read before it is handed over to the task. */
 typedef esp_err_t (*slow_fn_t)(httpd_req_t *req, cJSON *body);
 
 typedef struct {
@@ -598,11 +598,11 @@ static esp_err_t sd_job(httpd_req_t *req, cJSON *body)
 {
     sdcard_bench_t b;
     if (recorder_active()) {
-        return send_err(req, ESP_ERR_INVALID_STATE, "sd (идёт запись)");
+        return send_err(req, ESP_ERR_INVALID_STATE, "sd (recording)");
     }
     esp_err_t err = sdcard_bench(json_int(body, "mb", 8) * 1024 * 1024, &b);
     if (err != ESP_OK) {
-        return send_err(req, err, err == ESP_ERR_INVALID_ARG ? "sd" : "sd (нет карты, не FAT или не отвечает)");
+        return send_err(req, err, err == ESP_ERR_INVALID_ARG ? "sd" : "sd (no card, not FAT or it does not answer)");
     }
     sdcard_info_t info;
     sdcard_get_info(&info);
@@ -678,7 +678,7 @@ static esp_err_t wifi_test_handler(httpd_req_t *req)
     return run_slow(req, wifi_job);
 }
 
-/* ---------- запись и файлы на карте ---------- */
+/* ---------- recording and files on the card ---------- */
 
 static esp_err_t record_get_handler(httpd_req_t *req)
 {
@@ -697,10 +697,10 @@ static esp_err_t record_post_handler(httpd_req_t *req)
     cJSON_Delete(j);
     esp_err_t err = start ? recorder_start() : recorder_stop();
     if (err == ESP_ERR_NOT_FOUND) {
-        return send_err(req, err, "record (нет карты, не FAT32 или не читается)");
+        return send_err(req, err, "record (no card, not FAT32 or it cannot be read)");
     }
     if (err == ESP_ERR_NO_MEM && start) {
-        return send_err(req, ESP_ERR_INVALID_STATE, "record (на карте меньше 64 МБ)");
+        return send_err(req, ESP_ERR_INVALID_STATE, "record (less than 64 MB free on the card)");
     }
     if (err != ESP_OK && err != ESP_ERR_INVALID_STATE) {
         return send_err(req, err, "record");
@@ -708,7 +708,7 @@ static esp_err_t record_post_handler(httpd_req_t *req)
     return send_json(req, record_json());
 }
 
-/* Имя файла в корне карты: без путей и скрытых файлов. */
+/* The name of a file in the root of the card: no paths and no hidden files. */
 static bool valid_name(const char *n)
 {
     size_t len = strlen(n);
@@ -736,7 +736,7 @@ static esp_err_t files_get_handler(httpd_req_t *req)
     cJSON *arr = cJSON_AddArrayToObject(root, "files");
     DIR *d = info.mounted ? opendir(SDCARD_MOUNT) : NULL;
     if (info.mounted && !d && !recorder_active() && sdcard_remount() == ESP_OK) {
-        d = opendir(SDCARD_MOUNT); /* карта перестала отвечать после сбоя: переподключили */
+        d = opendir(SDCARD_MOUNT); /* the card stopped answering after a failure: it has been reconnected */
     }
     if (d) {
         struct dirent *e;
@@ -770,7 +770,7 @@ static esp_err_t files_delete_handler(httpd_req_t *req)
     recorder_state_t r;
     recorder_get_state(&r);
     if (r.recording && strcasecmp(r.file, name) == 0) {
-        return send_err(req, ESP_ERR_INVALID_STATE, "delete (файл пишется)");
+        return send_err(req, ESP_ERR_INVALID_STATE, "delete (the file is being written)");
     }
     char path[96];
     snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", name);
@@ -781,7 +781,7 @@ static esp_err_t files_delete_handler(httpd_req_t *req)
     return files_get_handler(req);
 }
 
-/* Скачивание идёт в своей задаче: большой файл по Wi-Fi тянется минутами. */
+/* A download runs in its own task: a big file takes minutes over Wi-Fi. */
 static esp_err_t download_job(httpd_req_t *req, cJSON *body)
 {
     const char *name = req->uri + strlen("/sd/");
@@ -828,10 +828,10 @@ static esp_err_t download_handler(httpd_req_t *req)
     return run_slow(req, download_job);
 }
 
-/* Проигрывание AVI с карты: кадры '00dc' по порядку, без индекса (так играются и оборванные
- * записи), паузы между кадрами — по dwMicroSecPerFrame из заголовка. Если сеть не успевает
- * (по Wi-Fi через C6 это 1–2 МБ/с, а запись идёт 3–5 МБ/с), кадры пропускаются: запись
- * идёт со своей длительностью, просто реже. */
+/* Playing an AVI from the card: the '00dc' frames in order, without the index (so recordings that broke off
+ * play too), with pauses between frames from dwMicroSecPerFrame in the header. If the network cannot keep up
+ * (over Wi-Fi via the C6 it is 1–2 MB/s, while a recording is 3–5 MB/s), frames are skipped: the recording
+ * keeps its length, just with fewer frames. */
 static esp_err_t play_job(httpd_req_t *req, cJSON *body)
 {
     const char *name = req->uri + strlen("/play/");
@@ -860,7 +860,7 @@ static esp_err_t play_job(httpd_req_t *req, cJSON *body)
     }
     uint32_t us_per_frame = h[32] | h[33] << 8 | h[34] << 16 | (uint32_t)h[35] << 24;
     if (us_per_frame == 0 || us_per_frame > 1000000) {
-        us_per_frame = 100000; /* запись оборвалась, заголовок не дописан: 10 к/с */
+        us_per_frame = 100000; /* the recording broke off and the header was not finished: 10 fps */
     }
 
     httpd_resp_set_type(req, "multipart/x-mixed-replace;boundary=" BOUNDARY);
@@ -878,10 +878,10 @@ static esp_err_t play_job(httpd_req_t *req, cJSON *body)
         }
         uint32_t len = ck[4] | ck[5] << 8 | ck[6] << 16 | (uint32_t)ck[7] << 24;
         if (memcmp(ck, "00dc", 4) != 0) {
-            break; /* idx1 или мусор в конце оборванного файла */
+            break; /* idx1 or garbage at the end of a file that broke off */
         }
         if (frames > 0 && esp_timer_get_time() > next + us_per_frame) {
-            lseek(fd, len + (len & 1), SEEK_CUR); /* отстаём больше чем на кадр */
+            lseek(fd, len + (len & 1), SEEK_CUR); /* more than a frame behind */
             next += us_per_frame;
             skipped++;
             continue;
@@ -917,7 +917,7 @@ static esp_err_t play_job(httpd_req_t *req, cJSON *body)
     s_replays--;
     close(fd);
     free(buf);
-    ESP_LOGI(TAG, "play %s: показано %u кадров, пропущено %u", clean, (unsigned)frames, (unsigned)skipped);
+    ESP_LOGI(TAG, "play %s: %u frames shown, %u skipped", clean, (unsigned)frames, (unsigned)skipped);
     if (err == ESP_OK) {
         httpd_resp_send_chunk(req, NULL, 0);
     }
@@ -929,9 +929,9 @@ static esp_err_t play_handler(httpd_req_t *req)
     return run_slow(req, play_job);
 }
 
-/* ---------- обновление прошивки ---------- */
+/* ---------- firmware update ---------- */
 
-/* Сначала дочитываем файл до конца: иначе соединение оборвётся, и причина отказа до клиента не дойдёт. */
+/* First read the file to the end: otherwise the connection breaks, and the client never gets the reason for the refusal. */
 static esp_err_t ota_refuse(httpd_req_t *req, const char *status, const char *msg)
 {
     char skip[512];
@@ -948,21 +948,21 @@ static esp_err_t ota_job(httpd_req_t *req, cJSON *body)
 {
     static atomic_bool busy;
     if (!ota_enabled()) {
-        return ota_refuse(req, "403 Forbidden", "обновление по сети выключено: нет OTA_PASSWORD в secrets.h");
+        return ota_refuse(req, "403 Forbidden", "network update is off: no OTA_PASSWORD in secrets.h");
     }
     if (atomic_exchange(&busy, true)) {
-        return ota_refuse(req, "409 Conflict", "обновление уже идёт");
+        return ota_refuse(req, "409 Conflict", "an update is already running");
     }
     char password[65] = "", version[33] = "";
     const char *msg = NULL, *status = NULL;
     httpd_req_get_hdr_value_str(req, "X-OTA-Password", password, sizeof(password));
     if (!ota_password_ok(password)) {
-        vTaskDelay(pdMS_TO_TICKS(1000));  /* не больше одной попытки в секунду: busy ещё занят */
+        vTaskDelay(pdMS_TO_TICKS(1000));  /* at most one attempt per second: busy is still taken */
         status = "403 Forbidden";
-        msg = "неверный пароль";
+        msg = "wrong password";
     } else if (recorder_active()) {
         status = "409 Conflict";
-        msg = "идёт запись на карту, сначала остановите её";
+        msg = "recording to the card, stop it first";
     } else {
         esp_err_t err = ota_receive(req, version, sizeof(version), &msg);
         status = err == ESP_OK ? NULL : err == ESP_ERR_INVALID_ARG ? "400 Bad Request" : "500 Internal Server Error";
@@ -989,7 +989,7 @@ esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.max_uri_handlers = 24;
-    cfg.uri_match_fn = httpd_uri_match_wildcard; /* для скачивания с карты: /sd/<имя> */
+    cfg.uri_match_fn = httpd_uri_match_wildcard; /* for downloads from the card: /sd/<name> */
     cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
     cfg.stack_size = 8192;

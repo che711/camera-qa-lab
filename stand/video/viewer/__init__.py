@@ -1,1 +1,1 @@
-"""Зритель: получает видео и отмечает время прихода каждого кадра."""
+"""The viewer: receives the video and notes the arrival time of every frame."""

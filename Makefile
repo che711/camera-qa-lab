@@ -1,11 +1,11 @@
-# camera-qa-lab. `make help` — список целей.
+# camera-qa-lab. `make help` lists the targets.
 
 PYTHON ?= python3
 VENV   := .venv
 BIN    := $(VENV)/bin
 
-# Новая версия: поменять номер и взять сумму mediamtx_v…_linux_amd64.tar.gz из checksums.sha256
-# на странице релиза, https://github.com/bluenviron/mediamtx/releases
+# For a new version: change the number and take the checksum of mediamtx_v…_linux_amd64.tar.gz from checksums.sha256
+# on the release page, https://github.com/bluenviron/mediamtx/releases
 MEDIAMTX_VERSION := 1.22.1
 MEDIAMTX_SHA256  := 654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c31d13
 MEDIAMTX         := .tools/mediamtx-$(MEDIAMTX_VERSION)/mediamtx
@@ -13,7 +13,7 @@ MEDIAMTX         := .tools/mediamtx-$(MEDIAMTX_VERSION)/mediamtx
 .DEFAULT_GOAL := help
 .PHONY: help install lint fmt test check mediamtx demo hil coco data firmware clean
 
-help:  ## показать цели
+help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 $(VENV)/.installed: pyproject.toml
@@ -22,23 +22,23 @@ $(VENV)/.installed: pyproject.toml
 	$(BIN)/pip install -q -e ".[dev]"
 	@touch $@
 
-install: $(VENV)/.installed  ## окружение Python для стенда (.venv)
+install: $(VENV)/.installed  ## Python environment for the stand (.venv)
 
-lint: install  ## проверить стиль
+lint: install  ## check the style
 	$(BIN)/ruff check .
 	$(BIN)/ruff format --check .
 
-fmt: install  ## поправить стиль
+fmt: install  ## fix the style
 	$(BIN)/ruff check --fix .
 	$(BIN)/ruff format .
 
-test: install  ## тесты стенда, отчёт в out/junit.xml
+test: install  ## tests of the stand, report in out/junit.xml
 	$(BIN)/pytest --junitxml=out/junit.xml
 
-check: lint test  ## всё, что проверяет CI для Python
+check: lint test  ## everything that CI checks for Python
 	$(BIN)/python -m stand.common.results check results
 
-mediamtx: $(MEDIAMTX)  ## скачать видеосервер MediaMTX для make demo (Linux x86-64)
+mediamtx: $(MEDIAMTX)  ## download the MediaMTX video server for make demo (Linux x86-64)
 
 $(MEDIAMTX):
 	@mkdir -p $(@D)
@@ -47,22 +47,22 @@ $(MEDIAMTX):
 	tar -xzf $@.tar.gz -C $(@D) mediamtx LICENSE
 	@rm $@.tar.gz
 
-demo: install  ## видео до браузера без железа, около 15 секунд; один раз до этого: make mediamtx
+demo: install  ## video to the browser without hardware, about 15 seconds; once before it: make mediamtx
 	@$(BIN)/python -m sim.demo --mediamtx $(MEDIAMTX)
 
-hil: install  ## тест прошивки на камере: нужны камера и TestCard, около 3 минут
+hil: install  ## firmware test on the camera: needs the camera and the TestCard, about 3 minutes
 	sudo -v
 	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml stand/video/test_loss_only.py
 
-coco: install  ## загрузить картинки COCO на TestCard
+coco: install  ## upload the COCO pictures to the TestCard
 	$(BIN)/python -m stand.detection.coco
 
-data: install  ## скачать картинки COCO с рамками в datasets/coco, 1,2 ГБ, около 7 минут
+data: install  ## download COCO pictures with boxes to datasets/coco, 1.2 GB, about 7 minutes
 	$(BIN)/python -m stand.detection.dataset
 
-firmware:  ## собрать прошивку testcard (нужен PlatformIO)
+firmware:  ## build the testcard firmware (needs PlatformIO)
 	pio run -d firmware/testcard -e s3
 
-clean:  ## удалить временные файлы
+clean:  ## delete temporary files
 	rm -rf out .pytest_cache .ruff_cache
 	find . -name __pycache__ -type d -prune -not -path './.venv/*' -exec rm -rf {} +

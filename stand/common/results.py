@@ -1,17 +1,17 @@
-"""Единый формат результатов: metrics.jsonl, одна строка на измерение.
+"""The common results format: metrics.jsonl, one line per measurement.
 
-Каждый прогон любого компонента оставляет два файла:
+Every run of any component leaves two files:
 
-* ``junit.xml`` — какие тесты прошли и какие упали; его пишет pytest (``--junitxml``);
-* ``metrics.jsonl`` — все измеренные числа; его пишет :class:`MetricsWriter`.
+* ``junit.xml``: which tests passed and which failed; written by pytest (``--junitxml``);
+* ``metrics.jsonl``: all the measured numbers; written by :class:`MetricsWriter`.
 
-Строка ``metrics.jsonl``::
+A line of ``metrics.jsonl``::
 
     {"component": "video", "version": "p4-camera-0.3.0", "commit": "a1b2c3d",
      "scenario": "lte_rural", "metric": "latency_p95_ms", "value": 412,
      "run_id": "2027-01-10T21:04:11Z"}
 
-Проверить файлы: ``python -m stand.common.results check results/``.
+Check the files: ``python -m stand.common.results check results/``.
 """
 
 from __future__ import annotations
@@ -38,13 +38,13 @@ _RUN_ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
 
 
 def new_run_id(now: datetime | None = None) -> str:
-    """Идентификатор прогона: время старта в UTC с точностью до секунды."""
+    """Run identifier: the start time in UTC, to the second."""
     now = now or datetime.now(UTC)
     return now.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def stand_commit(repo: Path | None = None) -> str:
-    """Короткий коммит стенда: из окружения CI или из git, иначе ``unknown``."""
+    """Short commit of the stand: from the CI environment or from git, otherwise ``unknown``."""
     for var in ("STAND_COMMIT", "GITHUB_SHA"):
         if value := os.environ.get(var):
             return value[:7]
@@ -64,32 +64,32 @@ def stand_commit(repo: Path | None = None) -> str:
 
 @dataclass(frozen=True)
 class Metric:
-    """Одно измерение. Поля — ровно те, что в строке ``metrics.jsonl``."""
+    """One measurement. The fields are exactly those of a ``metrics.jsonl`` line."""
 
-    component: str  # компонент стенда: video, ota, agent, power, ...
-    version: str  # версия проверяемого устройства, например p4-camera-0.3.0
-    commit: str  # коммит стенда
-    scenario: str  # сценарий или профиль сети, например lte_rural
-    metric: str  # что измеряли, с единицей в имени: latency_p95_ms
+    component: str  # component of the stand: video, ota, agent, power, ...
+    version: str  # version of the device under test, for example p4-camera-0.3.0
+    commit: str  # commit of the stand
+    scenario: str  # scenario or network profile, for example lte_rural
+    metric: str  # what was measured, with the unit in the name: latency_p95_ms
     value: int | float
-    run_id: str  # в каком прогоне
+    run_id: str  # which run it belongs to
 
     def __post_init__(self) -> None:
         for name in ("component", "scenario", "metric"):
             value = getattr(self, name)
             if not isinstance(value, str) or not _NAME_RE.match(value):
-                raise ValueError(f"{name}: ожидается snake_case латиницей, получено {value!r}")
+                raise ValueError(f"{name}: expected snake_case in Latin letters, got {value!r}")
         for name in ("version", "commit"):
             value = getattr(self, name)
             if not isinstance(value, str) or not value.strip():
-                raise ValueError(f"{name}: ожидается непустая строка, получено {value!r}")
+                raise ValueError(f"{name}: expected a non-empty string, got {value!r}")
         if not isinstance(self.run_id, str) or not _RUN_ID_RE.match(self.run_id):
-            raise ValueError(f"run_id: ожидается YYYY-MM-DDTHH:MM:SSZ, получено {self.run_id!r}")
-        # bool — подкласс int, но как значение метрики это ошибка.
+            raise ValueError(f"run_id: expected YYYY-MM-DDTHH:MM:SSZ, got {self.run_id!r}")
+        # bool is a subclass of int, but as a metric value it is an error.
         if isinstance(self.value, bool) or not isinstance(self.value, int | float):
-            raise ValueError(f"value: ожидается число, получено {self.value!r}")
+            raise ValueError(f"value: expected a number, got {self.value!r}")
         if not math.isfinite(self.value):
-            raise ValueError(f"value: ожидается конечное число, получено {self.value!r}")
+            raise ValueError(f"value: expected a finite number, got {self.value!r}")
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -99,14 +99,14 @@ class Metric:
         missing = [f for f in FIELDS if f not in data]
         extra = sorted(set(data) - set(FIELDS))
         if missing or extra:
-            raise ValueError(f"поля: нет {missing}, лишние {extra}")
+            raise ValueError(f"fields: missing {missing}, extra {extra}")
         return cls(**data)
 
 
 class MetricsWriter:
-    """Дописывает измерения одного прогона в ``metrics.jsonl``.
+    """Appends the measurements of one run to ``metrics.jsonl``.
 
-    Общие поля (компонент, версия, коммит, прогон) задаются один раз::
+    The common fields (component, version, commit, run) are set once::
 
         with MetricsWriter(out_dir / "metrics.jsonl", component="video",
                            version="webcam-0") as m:
@@ -127,7 +127,7 @@ class MetricsWriter:
         self.version = version
         self.commit = commit or stand_commit()
         self.run_id = run_id or new_run_id()
-        # Проверяем общие поля сразу, а не на первом write().
+        # Check the common fields right away, not on the first write().
         Metric(component, version, self.commit, "check", "check", 0, self.run_id)
         self._file: IO[str] | None = None
 
@@ -135,7 +135,7 @@ class MetricsWriter:
         m = Metric(self.component, self.version, self.commit, scenario, metric, value, self.run_id)
         if self._file is None:
             self.path.parent.mkdir(parents=True, exist_ok=True)
-            # Построчная буферизация: при падении прогона записанное не теряется.
+            # Line buffering: if the run crashes, what has been written is not lost.
             self._file = self.path.open("a", encoding="utf-8", buffering=1)
         self._file.write(m.to_json() + "\n")
         return m
@@ -158,7 +158,7 @@ class MetricsWriter:
 
 
 def read_metrics(path: Path | str) -> list[Metric]:
-    """Читает и проверяет ``metrics.jsonl``. Ошибка называет номер строки."""
+    """Reads and checks ``metrics.jsonl``. An error names the line number."""
     metrics = []
     with Path(path).open(encoding="utf-8") as f:
         for lineno, line in enumerate(f, start=1):
@@ -167,9 +167,9 @@ def read_metrics(path: Path | str) -> list[Metric]:
             try:
                 data = json.loads(line)
                 if not isinstance(data, dict):
-                    raise ValueError("ожидается объект JSON")
+                    raise ValueError("expected a JSON object")
                 metrics.append(Metric.from_dict(data))
-            except ValueError as e:  # json.JSONDecodeError — тоже ValueError
+            except ValueError as e:  # json.JSONDecodeError is a ValueError too
                 raise ValueError(f"{path}:{lineno}: {e}") from e
     return metrics
 
@@ -185,8 +185,8 @@ def _find_metrics_files(paths: list[Path]) -> Iterator[Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m stand.common.results")
     sub = parser.add_subparsers(dest="cmd", required=True)
-    check = sub.add_parser("check", help="проверить формат metrics.jsonl")
-    check.add_argument("paths", nargs="+", type=Path, help="файлы или папки (ищет metrics.jsonl)")
+    check = sub.add_parser("check", help="check the format of metrics.jsonl")
+    check.add_argument("paths", nargs="+", type=Path, help="files or folders (finds metrics.jsonl)")
     args = parser.parse_args(argv)
 
     errors = 0
@@ -199,8 +199,8 @@ def main(argv: list[str] | None = None) -> int:
             errors += 1
             print(f"FAIL {e}", file=sys.stderr)
         else:
-            print(f"ok   {path}: {n} измерений")
-    print(f"файлов: {files}, с ошибками: {errors}")
+            print(f"ok   {path}: {n} measurements")
+    print(f"files: {files}, with errors: {errors}")
     return 1 if errors else 0
 
 

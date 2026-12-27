@@ -1,4 +1,4 @@
-"""Готовит платы к тесту на железе и возвращает настройки камеры, какими они были."""
+"""Prepares the boards for a hardware test and puts the camera settings back as they were."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ ATTEMPTS = 3
 
 
 def _settings(camera: str, change: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """Настройки камеры; с ``change`` — сначала меняет их."""
+    """The camera settings; with ``change``, changes them first."""
     body = None if change is None else json.dumps(change).encode()
     with urllib.request.urlopen(f"{camera}/api/settings", body, timeout=TIMEOUT_S) as response:
         return json.load(response)
@@ -30,25 +30,25 @@ def _restore(camera: str, before: Mapping[str, Any]) -> None:
         except (OSError, HTTPException):
             time.sleep(attempt + 1)
         else:
-            print(f"настройки камеры возвращены: {json.dumps(before)}")
+            print(f"camera settings restored: {json.dumps(before)}")
             return
-    # Не ошибка: ответ теста уже есть, терять его нельзя.
+    # Not an error: the test already has its answer, and it must not be lost.
     command = f"curl -X POST -d '{json.dumps(before)}' {camera}/api/settings"
-    print(f"ВНИМАНИЕ: настройки камеры не вернулись, сделайте это сами: {command}")
+    print(f"WARNING: the camera settings were not restored, do it yourself: {command}")
 
 
 @contextmanager
 def prepared(camera: str, testcard: str, wanted: Mapping[str, Any]) -> Iterator[None]:
-    """Внутри ``with`` у камеры настройки ``wanted``, а на TestCard открыт экран Measure."""
+    """Inside ``with`` the camera has the ``wanted`` settings and the TestCard shows Measure."""
     now = _settings(camera)
     before = {name: now[name] for name, value in wanted.items() if now[name] != value}
     try:
         if before:
             change = {name: wanted[name] for name in before}
-            print(f"\nкамера на время теста: {json.dumps(before)} → {json.dumps(change)}")
+            print(f"\ncamera for the time of the test: {json.dumps(before)} → {json.dumps(change)}")
             applied = _settings(camera, change)
             if any(applied[name] != value for name, value in change.items()):
-                raise RuntimeError(f"камера не приняла настройки {json.dumps(change)}")
+                raise RuntimeError(f"the camera did not accept the settings {json.dumps(change)}")
         open_measure(testcard)
         yield
     finally:

@@ -1,226 +1,226 @@
 # camera-qa-lab
 
-Автоматизированный стенд hardware-in-the-loop для IP-камеры на ESP32-P4: как камера ведёт себя при плохой сети и сетевых сбоях, а позже — при сбоях обновления и питания. Есть режим без железа и CI.
+An automated hardware-in-the-loop stand for an ESP32-P4 IP camera: how the camera behaves on a bad network and during network failures, and later during update and power failures. There is a mode without hardware, and CI.
 
-Следующий этап — проверка ML-моделей: стенд будет решать, можно ли выпускать новую версию модели на камеру. Обучать модели будет отдельный проект, `camera-ml-pipeline`.
+The next stage is checking ML models: the stand will decide whether a new version of the model may be released to the camera. The models will be trained in a separate project, `camera-ml-pipeline`.
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Статус:** v0.1 готов, дальше v0.2 — проверка модели на компьютере. Готовы основа стенда (общий формат результатов, профили плохой сети, CI), экран TestCard — источник картинки для камеры, корпуса экрана и камеры на ESP32-P4, направляющая, на которой они стоят; камера показывает картинку в браузере (MJPEG) и обновляется по сети с откатом. Стенд читает метки с камеры и прогоняет её через плохую сеть, есть [первые результаты](#результаты) и автоматический тест прошивки `make hil`. Видео доходит до браузера через MediaMTX, пока без камеры: `make demo`. Эту же цепочку проверяет CI.
+**Status:** v0.1 is ready, v0.2 comes next: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
 
-![Стенд внутри закрытого корпуса: камера на ESP32-P4 и экран TestCard стоят друг напротив друга на направляющей, на TestCard надет держатель фотодиода](images/stand.png)
+![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
-*3D-модель стенда, детали выделены цветом. Передняя стенка и крыша корпуса сняты, чтобы было видно, что внутри.*
+*A 3D model of the stand, the parts are highlighted with color. The front wall and the roof of the enclosure are removed to show what is inside.*
 
-## Компоненты
+## Components
 
-| № | Компонент | Что проверяет | Релиз |
+| No. | Component | What it checks | Release |
 |---|---|---|---|
-| 1 | Видео при плохой сети | отставание, замирания и пропуски кадров по профилям сети | v0.1 |
-| 7 | Проверка ML-моделей | сколько объектов модель находит, сколько пропускает и как часто ошибается: на компьютере, на ESP32-P4 и через объектив | v0.2, v0.3 |
-| 6 | Отчёт и решение о выпуске | стала ли новая версия модели хуже и можно ли её выпускать; история версий — в MLflow | v0.4 |
-| 3 | AI-агент на железе | агент на самом деле выполняет задачи на устройствах и не делает опасного | v0.5 |
-| 4 | Камера на ESP32-P4 | своя прошивка. Готовы захват, MJPEG, HTTP API и обновление по сети с откатом; впереди H.264 и поток на MediaMTX | после v0.5 |
-| 2 | OTA при сбоях | обновление не превращает устройство в кирпич при обрыве питания и сети | после v0.5 |
-| 5 | Питание камеры | поведение при разряде, просадке и обрыве питания | после v0.5 |
-| 8 | AI-агент правит код | тесты проекта отсекают плохой код, написанный агентом | после v0.5 |
+| 1 | Video over a bad network | lag, freezes and skipped frames for each network profile | v0.1 |
+| 7 | Checking ML models | how many objects the model finds, how many it misses and how often it is wrong: on the computer, on the ESP32-P4 and through the lens | v0.2, v0.3 |
+| 6 | Report and release decision | whether the new version of the model got worse and whether it may be released; the version history is in MLflow | v0.4 |
+| 3 | AI agent on hardware | the agent really carries out tasks on the devices and does nothing dangerous | v0.5 |
+| 4 | ESP32-P4 camera | its own firmware. Capture, MJPEG, the HTTP API and network updates with rollback are ready; H.264 and a stream to MediaMTX are ahead | after v0.5 |
+| 2 | OTA under failures | an update does not brick the device when the power or the network goes down | after v0.5 |
+| 5 | Camera power | behavior when the battery runs down, the voltage sags or the power is cut | after v0.5 |
+| 8 | AI agent edits the code | the project's tests reject bad code written by the agent | after v0.5 |
 
-### План релизов
+### Release plan
 
-| Релиз | Готов, если |
+| Release | Ready when |
 |---|---|
-| **v0.1** Видео при плохой сети | есть прогоны по всем профилям сети и сравнение двух прошивок, `make hil` сам решает, годится ли прошивка, `make demo` работает в CI |
-| **v0.2** Модель на компьютере | CI не пропускает намеренно испорченные модели и 10 раз из 10 пропускает исправную |
-| **v0.3** Модель на камере | есть таблица четырёх замеров: картинка из файла и через объектив, модель на компьютере и на плате. По ней видно, где теряется качество |
-| **v0.4** Отчёт и решение о выпуске | в HTML-отчёте есть решение, его причина и худшие картинки; история версий лежит в MLflow |
-| **v0.5** AI-агент на железе | для каждой задачи есть доля успеха минимум по 10 попыткам; результат проверяет датчик, а не слова агента |
+| **v0.1** Video over a bad network | there are runs for all network profiles and a comparison of two firmware versions, `make hil` decides by itself whether the firmware is good enough, `make demo` works in CI |
+| **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 |
+| **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost |
+| **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow |
+| **v0.5** AI agent on hardware | every task has a success rate over at least 10 attempts; the result is checked by a sensor, not by what the agent says |
 
-## Как устроено
+## How it works
 
 ```text
-На железе, make hil и прогоны по профилям:
-TestCard ──снимает──▶ камера P4 ──MJPEG──▶ роутер ──▶ компьютер: netem ─▶ зритель ─▶ анализ меток
+On hardware, make hil and runs over the profiles:
+TestCard ──filmed by──▶ P4 camera ──MJPEG──▶ router ──▶ computer: netem ─▶ viewer ─▶ tag analysis
 
-Без железа, make demo:
-программа рисует TestCard ─▶ ffmpeg (H.264) ─▶ MediaMTX ─▶ Chrome (WebRTC) ─▶ анализ меток
+Without hardware, make demo:
+a program draws the TestCard ─▶ ffmpeg (H.264) ─▶ MediaMTX ─▶ Chrome (WebRTC) ─▶ tag analysis
 ```
 
-- **Картинка.** Камера снимает только экран TestCard: оба устройства стоят друг напротив друга на печатной [направляющей](hardware/stand/README.md), поэтому расстояние и угол не меняются. [Закрытый корпус](hardware/enclosure-v5/README.md) от внешнего света спроектирован, но ещё не напечатан.
-- **Метка.** TestCard 20 раз в секунду меняет AprilTag, похожую на QR-код метку с номером кадра. По номерам видно, какие кадры пропали и где видео замерло.
-- **Плохая сеть.** Её имитирует `netem`, часть ядра Linux: задерживает и теряет пакеты. Портится только трафик камеры, остальная сеть компьютера работает как обычно. Профили лежат в [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
+- **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-v5/README.md) against outside light has been designed but not printed yet.
+- **Tag.** 20 times a second the TestCard changes an AprilTag, a tag similar to a QR code that holds the frame number. The numbers show which frames were lost and where the video froze.
+- **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
 
-**Железо для v0.1:** плата Waveshare ESP32-P4-WIFI6-DEV-KIT с камерой OV5647, TestCard на ESP32-S3 N16R8 с экраном 3.5" ILI9488, роутер и компьютер с Linux, подключённый к нему кабелем. Как собрать корпуса и крепления — в README папок [hardware/](hardware/).
+**Hardware for v0.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
 
-**Почему так:**
+**Why it is done this way:**
 
-- **Экран вместо живой сцены.** Правильный ответ известен заранее, и каждый прогон одинаковый.
-- **Пока MJPEG, а не H.264.** Потока H.264 у камеры ещё нет. Цифры двух форматов между собой не сравниваются: MJPEG идёт по TCP и при потерях замирает, а не портится.
-- **Обучение моделей — отдельно.** Стенд не зависит от того, кто обучал модель. На проверочных картинках не обучают, иначе оценка будет завышена.
-- **Решение о выпуске стенд будет считать без сервера,** чтобы оно работало и в CI. MLflow только хранит историю версий.
+- **A screen instead of a live scene.** The right answer is known in advance, and every run is the same.
+- **MJPEG for now, not H.264.** The camera has no H.264 stream yet. The numbers of the two formats cannot be compared: MJPEG runs over TCP, and with losses it freezes instead of breaking up.
+- **Models are trained elsewhere.** The stand does not depend on who trained the model. The checking pictures are never used for training, otherwise the score would be too high.
+- **The stand will work out the release decision without a server,** so that it works in CI too. MLflow only keeps the version history.
 
-## Структура
+## Structure
 
 ```text
-README.md        что это, схема, как запустить, результаты
-images/          картинки для README
-Makefile         make help — все команды
-firmware/        testcard/, p4-camera/; позже fleet/, lamp/, light-sensor/
-hardware/        корпуса и крепления для печати:
-  p4-camera/             корпус камеры на ESP32-P4
-  testcard/              корпус экрана TestCard
-  stand/                 направляющая с упорами, лапы, каретки, стойки, адаптеры; full_stand_v5.3mf: весь стенд готовым проектом для печати
-  enclosure-v5/          закрытый корпус стенда
-  enclosure-camera-lab/  закрытый корпус стенда, компактный, со своим проектом для печати
-  extras/                держатель фотодиода и накладка на стену
-stand/common/    общий код: формат результатов, профили netem
-stand/video/     компонент 1: чтение меток, прогон через плохую сеть, видеосервер и зритель в браузере, тест на железе
-stand/detection/ компонент 7: проверка моделей, пока только картинки COCO и их показ на TestCard
-                 позже рядом появятся agent/, ota/, power/
-sim/             режим без железа: программа вместо камеры и TestCard, make demo
-scenarios/       сценарии и профили в YAML: network/profiles.yaml
-results/         результаты всех прогонов камеры
-tests/           тесты самого стенда
+README.md        what this is, the scheme, how to run it, results
+images/          pictures for the README files
+Makefile         make help lists all commands
+firmware/        testcard/, p4-camera/; later fleet/, lamp/, light-sensor/
+hardware/        cases and mounts for printing:
+  p4-camera/             case of the ESP32-P4 camera
+  testcard/              case of the TestCard screen
+  stand/                 rail with end stops, feet, carriages, uprights, adapters; full_stand_v5.3mf: the whole stand as a ready project for printing
+  enclosure-v5/          closed enclosure of the stand
+  enclosure-camera-lab/  closed enclosure of the stand, compact, with its own project for printing
+  extras/                photodiode holder and wall pad
+stand/common/    shared code: results format, netem profiles
+stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware test
+stand/detection/ component 7: checking the models, for now only COCO pictures and showing them on the TestCard
+                 later agent/, ota/, power/ will appear next to it
+sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
+scenarios/       scenarios and profiles in YAML: network/profiles.yaml
+results/         results of all camera runs
+tests/           tests of the stand itself
 .github/         CI
-datasets/        картинки COCO с рамками: появится после make data, в git не попадает
+datasets/        COCO pictures with boxes: appears after make data, not in git
 ```
 
-<!-- НАПОМИНАНИЕ: обновить вместе с кодом v0.2, потом удалить. Добавить в структуру scenarios/detection/ и поправить строку про stand/detection/. -->
+<!-- REMINDER: update together with the v0.2 code, then delete. Add scenarios/detection/ to the structure and correct the line about stand/detection/. -->
 
-## Результаты
+## Results
 
-**Камеру ломают потери и разброс задержки. Узкий канал мешает, только когда кадр для него слишком большой.** Серия 2026-12-27, прошивка 1.1.1, MJPEG 800×800. Качество JPEG 40 — кадр около 34 КБ, 90 — около 145 КБ:
+**What breaks the camera is packet loss and jitter. A narrow channel gets in the way only when the frame is too big for it.** Series of 2026-12-27, firmware 1.1.1, MJPEG 800×800. At JPEG quality 40 a frame is about 34 KB, at 90 about 145 KB:
 
-| Сеть | Кадров/с: 40 → 90 | Картинка стоит: 40 → 90 |
+| Network | Frames/s: 40 → 90 | Picture frozen: 40 → 90 |
 |---|---|---|
-| без искажений | 34 → 25 | 0 → 11 % |
-| узкий канал: 2 Мбит/с, потери 0.1 %, задержка 20 мс | 7 → 1.6 | 7 → 100 % |
-| LTE за городом: 2 Мбит/с, потери 1 %, задержка 80 ± 40 мс | 4 → 1.1 | 70 → 100 % |
-| перегруженный Wi-Fi: потери 2 %, задержка 50 ± 30 мс, скорость не ограничена | 3 → 0.6 | 98 → 100 % |
+| no impairment | 34 → 25 | 0 → 11 % |
+| narrow channel: 2 Mbit/s, loss 0.1 %, delay 20 ms | 7 → 1.6 | 7 → 100 % |
+| LTE in the countryside: 2 Mbit/s, loss 1 %, delay 80 ± 40 ms | 4 → 1.1 | 70 → 100 % |
+| overloaded Wi-Fi: loss 2 %, delay 50 ± 30 ms, no rate limit | 3 → 0.6 | 98 → 100 % |
 
-**Стенд нашёл слабое место прошивки.** После потери пакета камера слишком долго ждала, прежде чем отправить его снова, и видео стояло. Таймер TCP ускорили в пять раз и сравнили версии при потерях 2 %, 2026-12-25:
+**The stand found a weak spot in the firmware.** After losing a packet the camera waited too long before sending it again, and the video stood still. The TCP timer was made five times faster, and the versions were compared at 2 % loss, 2026-12-25:
 
-| Среднее по прогонам | Старая прошивка, 8 прогонов | Новая, 6 прогонов |
+| Average over the runs | Old firmware, 8 runs | New, 6 runs |
 |---|---|---|
-| самая долгая пауза | 3.3 с | 1.0 с |
-| время в паузах дольше 1 с | 32 % | 2 % |
-| кадров/с | 4.0 | 5.1 |
+| longest pause | 3.3 s | 1.0 s |
+| time in pauses longer than 1 s | 32 % | 2 % |
+| frames/s | 4.0 | 5.1 |
 
-Долгие паузы стали редкими, но видео при таких потерях всё ещё плохое. В серии 2026-12-27 пауза дольше 1.5 с случилась в 2 прогонах из 10. Теперь `make hil` не пропустит прошивку, в которой они вернутся. Числа — в папках `*_loss_only_old` и `*_loss_only_new` в [results/video/](results/video/).
+Long pauses became rare, but the video is still bad at such losses. In the series of 2026-12-27 a pause longer than 1.5 s happened in 2 runs out of 10. Now `make hil` will not let through a firmware that brings them back. The numbers are in the folders `*_loss_only_old` and `*_loss_only_new` in [results/video/](results/video/).
 
-Обрыв на 5 с камера переживает сама: видео возвращается через 1–4.6 с, чаще всего через 4.5.
+The camera gets over a 5 s outage by itself: the video comes back in 1–4.6 s, most often in 4.5.
 
-**Как читать эти числа:**
+**How to read these numbers:**
 
-- «Картинка стоит» — новый кадр не появляется дольше 200 мс. Показана доля времени.
-- Камера на Wi-Fi 2.4 ГГц, компьютер на 5 ГГц того же роутера, других зрителей нет.
-- В первой таблице середина (медиана) по прогонам на 30 с, у узкого канала — на 20 с: 10 с качеством 40 и 9 с качеством 90. Все профили — в папках `*_profiles_q40` и `*_profiles_q90` в [results/video/](results/video/).
+- "Picture frozen" means that no new frame appears for longer than 200 ms. The share of the time is shown.
+- The camera is on 2.4 GHz Wi-Fi, the computer on 5 GHz of the same router, there are no other viewers.
+- The first table shows the middle value (median) over runs of 30 s, for the narrow channel of 20 s: 10 with quality 40 and 9 with quality 90. All profiles are in the folders `*_profiles_q40` and `*_profiles_q90` in [results/video/](results/video/).
 
-<!-- НАПОМИНАНИЕ: обновить вместе с кодом v0.3, потом удалить. Добавить таблицу четырёх замеров модели (A, B, C, D) и вывод, где теряется качество. -->
+<!-- REMINDER: update together with the v0.3 code, then delete. Add the table of the four model measurements (A, B, C, D) and the conclusion about where quality is lost. -->
 
-### Что стенд не проверяет
+### What the stand does not check
 
-Стенд проверяет камеру и то, как она переживает плохую связь. Всё работает в одной локальной сети, а плохой интернет имитирует `netem`, поэтому здесь не видно:
+The stand checks the camera and how it copes with a bad connection. Everything runs in one local network, and a bad internet connection is simulated by `netem`, so you will not see here:
 
-- сбоев и перегрузки облачного сервера, тысяч камер одновременно;
-- подключения через NAT и чужие сети;
-- аккаунтов, уведомлений и хранения записей.
+- failures and overload of a cloud server, thousands of cameras at once;
+- connections through NAT and other people's networks;
+- accounts, notifications and storage of recordings.
 
-### Формат
+### Format
 
-Каждый прогон оставляет `metrics.jsonl`, по одной строке на измерение. Прогоны `make hil` добавляют `junit.xml` с ответом, прошла ли прошивка:
+Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs add a `junit.xml` that says whether the firmware passed:
 
 ```json
 {"component": "video", "version": "p4-camera-4b5b34b", "commit": "5c776d6", "scenario": "lte_rural", "metric": "fps_mean", "value": 3.7, "run_id": "2026-12-25T19:17:48Z"}
 ```
 
-| Поле | Что это |
+| Field | What it is |
 |---|---|
-| `component` | компонент стенда: `video`, `detection` |
-| `version` | версия того, что проверяли |
-| `commit` | коммит стенда |
-| `scenario` | сценарий или профиль сети |
-| `metric`, `value` | что измеряли, с единицей в имени, и сколько получилось |
-| `run_id` | время старта прогона в UTC |
+| `component` | component of the stand: `video`, `detection` |
+| `version` | version of what was checked |
+| `commit` | commit of the stand |
+| `scenario` | scenario or network profile |
+| `metric`, `value` | what was measured, with the unit in the name, and the result |
+| `run_id` | start time of the run in UTC |
 
-Лишнее или пропущенное поле — ошибка: CI проверяет все файлы в `results/`.
+An extra or missing field is an error: CI checks all the files in `results/`.
 
-## Быстрый старт
+## Quick start
 
-Стенд (Python 3.11+):
+The stand (Python 3.11+):
 
 ```bash
-make check                               # окружение .venv, стиль, тесты
-.venv/bin/python -m stand.common.netem list                          # профили сети
-.venv/bin/python -m stand.common.netem show tunnel --dev enx0 --ingress  # команды tc, без запуска
+make check                               # .venv environment, style, tests
+.venv/bin/python -m stand.common.netem list                          # network profiles
+.venv/bin/python -m stand.common.netem show tunnel --dev enx0 --ingress  # tc commands, without running them
 ```
 
-Без камеры и TestCard — провести видео через сервер до браузера и проверить, что оно дошло (около 15 секунд). Команда ответит, что цепочка работает, если прочитано не меньше 95 % меток, до браузера дошло не меньше 95 % номеров и они идут по порядку. Нужны Linux x86-64, `ffmpeg` и Google Chrome:
+Without the camera and the TestCard you can send video through the server to the browser and check that it got there (about 15 seconds). The command answers that the chain works if at least 95 % of the tags were read, at least 95 % of the numbers reached the browser and they are in order. Needs Linux x86-64, `ffmpeg` and Google Chrome:
 
 ```bash
-make mediamtx                            # один раз: скачать видеосервер
+make mediamtx                            # once: download the video server
 make demo
 ```
 
-**Дальше нужно железо.** Включите обе платы и закройте страницу камеры в браузере: второй зритель забирает часть канала.
+**From here on you need the hardware.** Turn on both boards and close the camera page in the browser: a second viewer takes a part of the bandwidth.
 
-Открыть на TestCard экран Measure и проверить, что камера читает метки:
+Open the Measure screen on the TestCard and check that the camera reads the tags:
 
 ```bash
 curl -X POST "http://tcard.local/api/screen?name=measure"
 .venv/bin/python -m stand.video.analyze --seconds 10
 ```
 
-Прогнать камеру через плохую сеть (около 8 минут, портится только трафик камеры):
+Run the camera over a bad network (about 8 minutes, only the camera's traffic is impaired):
 
 ```bash
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Проверить, годится ли прошивка камеры: тест сам ответит, прошла она или нет (около 3 минут):
+Check whether the camera firmware is good enough: the test itself says whether it passed (about 3 minutes):
 
 ```bash
 make hil
 ```
 
-Тест три раза прогоняет профиль с потерями 2 %, в каждом находит самую долгую паузу и берёт среднюю по величине из трёх. Больше 1.5 с — прошивка не прошла. Качество JPEG 40 и экран Measure тест ставит сам, а потом возвращает прежние настройки камеры. Ответ `error` вместо `failed` значит, что измерить не удалось: например, плата не отвечает или открыта страница камеры.
+The test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
-Загрузить на TestCard 120 фотографий COCO, на которых проверяют модель. Плата хранит их сама и показывает без компьютера:
+Upload to the TestCard the 120 COCO photos that the model is checked on. The board keeps them itself and shows them without the computer:
 
 ```bash
 make coco
 ```
 
-Показать на TestCard картинки с компьютера, не сохраняя их на плате: так их может быть сколько угодно:
+Show pictures from the computer on the TestCard without saving them on the board, so there can be any number of them:
 
 ```bash
-.venv/bin/python -m stand.detection.show ml/data/coco    # папка или файлы
+.venv/bin/python -m stand.detection.show ml/data/coco    # a folder or files
 ```
 
-Скачать картинки COCO с рамками, 1.2 ГБ: 4000 в `train` для дообучения модели и 2133 в `val` только для проверки:
+Download COCO pictures with boxes, 1.2 GB: 4000 in `train` for fine-tuning the model and 2133 in `val` only for checking it:
 
 ```bash
 make data
 ```
 
-Созданный `datasets/coco/data.yaml` для обучения не берите: `val` указана в нём как проверка при обучении, и по ней выбиралась бы лучшая версия модели. Отрежьте для этого часть `train`.
+Do not use the created `datasets/coco/data.yaml` for training: `val` is listed in it as the validation set, and the best version of the model would be chosen by it. Set aside a part of `train` for that.
 
-<!-- НАПОМИНАНИЕ: обновить вместе с кодом v0.2, потом удалить. Добавить make model-pc: проверка модели на компьютере, без железа. -->
-<!-- НАПОМИНАНИЕ: обновить вместе с кодом v0.3, потом удалить. Добавить make model-chip (модель на плате, картинка из файла) и make model-camera (экран, объектив, модель). -->
+<!-- REMINDER: update together with the v0.2 code, then delete. Add make model-pc: checking the model on the computer, without hardware. -->
+<!-- REMINDER: update together with the v0.3 code, then delete. Add make model-chip (the model on the board, the picture from a file) and make model-camera (screen, lens, model). -->
 
-## Прошивки
+## Firmware
 
-Сеть Wi-Fi задаётся в `secrets.h`, в git он не попадает. Скопируйте образец и впишите свои данные.
+The Wi-Fi network is set in `secrets.h`, which is not in git. Copy the template and put in your own data.
 
-**TestCard**, нужен PlatformIO. Кабель — в разъём COM (UART): от разъёма USB дисплей питания не получает.
+**TestCard**, needs PlatformIO. Plug the cable into the COM (UART) connector: the display gets no power from the USB connector.
 
 ```bash
 cd firmware/testcard
 cp src/secrets.example.h src/secrets.h
-pio run -e s3 -t upload        # первый раз по кабелю
-pio run -e s3_ota -t upload    # дальше по Wi-Fi
+pio run -e s3 -t upload        # the first time by cable
+pio run -e s3_ota -t upload    # after that over Wi-Fi
 ```
 
-**Камера**, нужен ESP-IDF v6.1.1. Кабель — в разъём «USB TO UART».
+**Camera**, needs ESP-IDF v6.1.1. Plug the cable into the "USB TO UART" connector.
 
 ```bash
 cd firmware/p4-camera
@@ -229,22 +229,22 @@ idf.py build
 idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 ```
 
-Дальше камеру можно обновлять по сети, на её странице. Для этого задайте `OTA_PASSWORD` в `secrets.h`. Если новая прошивка за 3 минуты не вышла в сеть, камера сама вернёт прежнюю.
+After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
 
-| Плата | Страница | Состояние для скриптов |
+| Board | Page | State for scripts |
 |---|---|---|
-| камера | <http://p4cam.local/> | `/api/status` |
+| camera | <http://p4cam.local/> | `/api/status` |
 | TestCard | <http://tcard.local/> | `/api/status` |
 
-На обеих страницах есть блок «Команды для терминала» с готовыми строками `curl`.
+Both pages have a "Commands for the terminal" block with ready-made `curl` lines.
 
-В VS Code открывайте `camera-qa-lab.code-workspace`: PlatformIO найдёт проект в `firmware/testcard`.
+In VS Code open `camera-qa-lab.code-workspace`: PlatformIO will find the project in `firmware/testcard`.
 
-## Лицензии
+## Licenses
 
 Copyright © 2026 che711.
 
-- Код — [AGPL-3.0](LICENSE): можно использовать, менять и продавать. Если вы передаёте программу другим или даёте пользоваться своей изменённой версией по сети, откройте её код под той же лицензией. Стенд будет проверять модель YOLO11n, а Ultralytics требует AGPL-3.0 от проектов со своими моделями.
-- Версии, которые раньше вышли под MIT, остаются под MIT.
-- `hardware/` — [CC BY-SA 4.0](hardware/LICENSE): можно использовать и переделывать, указывая автора; переделки — под той же лицензией.
-- Сторонние библиотеки и компоненты прошивок — под своими лицензиями.
+- Code: [AGPL-3.0](LICENSE). You may use, change and sell it. If you pass the program on to others or let them use your modified version over a network, publish its code under the same license. The stand will check the YOLO11n model, and Ultralytics requires AGPL-3.0 from projects with its models.
+- Versions released under MIT earlier stay under MIT.
+- `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
+- Third-party libraries and firmware components are under their own licenses.

@@ -1,4 +1,4 @@
-"""Общий код всех компонентов: формат результатов, профили netem.
+"""Code shared by all components: the results format and the netem profiles.
 
-Новый компонент берёт отсюда обвязку, а не копирует её к себе.
+A new component takes its plumbing from here instead of copying it.
 """

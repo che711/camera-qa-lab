@@ -1,11 +1,12 @@
-"""Чтение метки AprilTag (tag36h11) с экрана TestCard.
+"""Reading the AprilTag (tag36h11) from the TestCard screen.
 
-Метка меняется 20 раз в секунду, и за одну выдержку камера часто захватывает две соседние:
-часть клеток выходит полупрозрачной. Обычный детектор такие кадры не читает. Но порядок меток
-известен, после ``n`` идёт ``n + 1``, поэтому кадр сравнивается сразу с парами соседних меток.
+The tag changes 20 times a second, and the camera often catches two neighboring tags in one
+exposure: some of the cells come out half-transparent. An ordinary detector does not read such
+frames. But the order of the tags is known, ``n + 1`` comes after ``n``, so a frame is compared with
+pairs of neighboring tags right away.
 
-TestCard перерисовывает клетки по очереди, а матрица обновляется по-своему, поэтому клетки,
-нарисованные раньше, могли попасть в более раннее обновление. Доля новой метки у них тогда больше.
+The TestCard redraws the cells one after another, while the panel refreshes in its own way, so the
+cells drawn earlier may have made it into an earlier refresh. They then show more of the new tag.
 """
 
 from __future__ import annotations
@@ -17,14 +18,14 @@ import cv2
 import numpy as np
 
 TAG_COUNT = 587
-TAG_CELLS = 6  # клеток с данными по стороне
+TAG_CELLS = 6  # data cells per side
 
-_GRID = TAG_CELLS + 4  # данные, чёрная рамка и белое поле вокруг неё
+_GRID = TAG_CELLS + 4  # the data, the black border and the white margin around it
 _CELL_PX = 16
-_MIN_SIDE_PX = 40  # меньше — на клетку приходится меньше 5 пикселей
-_MIN_CONTRAST = 30  # белое минус чёрное, из 255
-# В каком порядке TestCard рисует клетки (TAG_BIT_X, TAG_BIT_Y в tag36h11.h прошивки). Метки
-# в OpenCV повёрнуты на 180° относительно прошивки, здесь — ориентация OpenCV.
+_MIN_SIDE_PX = 40  # anything smaller leaves less than 5 pixels per cell
+_MIN_CONTRAST = 30  # white minus black, out of 255
+# The order in which the TestCard draws the cells (TAG_BIT_X, TAG_BIT_Y in the firmware's
+# tag36h11.h). Tags in OpenCV are rotated 180° relative to the firmware, this is the OpenCV way.
 _DRAW_ORDER = np.array(
     [
         [18, 19, 20, 21, 22, 27],
@@ -35,25 +36,25 @@ _DRAW_ORDER = np.array(
         [9, 4, 3, 2, 1, 0],
     ]
 )
-_DRAWN = np.argsort(_DRAW_ORDER, axis=None)  # клетки в порядке рисования
-# Среднеквадратичное отклонение клеток от модели, доля контраста. На записях с камеры верная
-# метка даёт до 0.14, лучшая из неверных — от 0.28.
+_DRAWN = np.argsort(_DRAW_ORDER, axis=None)  # the cells in drawing order
+# Root mean square deviation of the cells from the model, as a share of the contrast. In camera
+# recordings the right tag gives up to 0.14, the best of the wrong ones 0.28 or more.
 _MAX_ERROR = 0.16
-# Во столько раз следующая по качеству метка должна подходить хуже.
+# The next best tag must fit this many times worse.
 _MIN_MARGIN = 1.5
 
 
 @dataclass(frozen=True)
 class TagReading:
-    """Что видно в кадре: метка ``first`` и, если кадр смешанный, следующая за ней."""
+    """What the frame shows: the tag ``first`` and, if the frame is mixed, the tag after it."""
 
     first: int
-    share: float  # доля следующей метки: 0 — видна только first, 1 — только следующая
-    error: float  # отклонение клеток от модели, доля контраста
+    share: float  # share of the next tag: 0 means only first is visible, 1 only the next one
+    error: float  # deviation of the cells from the model, as a share of the contrast
 
     @property
     def tag(self) -> int:
-        """Метка, которой в кадре больше."""
+        """The tag that takes up more of the frame."""
         return (self.first + (self.share >= 0.5)) % TAG_COUNT
 
     @property
@@ -63,7 +64,7 @@ class TagReading:
 
 @cache
 def tag_cells() -> np.ndarray:
-    """Клетки всех меток, форма (587, 6, 6), True — белая."""
+    """The cells of all tags, shape (587, 6, 6), True is white."""
     family = cv2.aruco.getPredefinedDictionary(cv2.aruco.DICT_APRILTAG_36h11)
     side = TAG_CELLS + 2
     images = [cv2.aruco.generateImageMarker(family, i, side) for i in range(TAG_COUNT)]
@@ -72,14 +73,14 @@ def tag_cells() -> np.ndarray:
 
 @cache
 def _pairs() -> tuple[np.ndarray, np.ndarray]:
-    """Для пар (n, n + 1), клетки в порядке рисования: белые в n + 1 и меняющиеся."""
+    """For pairs (n, n + 1), cells in drawing order: those white in n + 1 and those that change."""
     old = tag_cells().reshape(TAG_COUNT, -1)[:, _DRAWN]
     new = np.roll(old, -1, axis=0)
     return new, old != new
 
 
 def _order_corners(quad: np.ndarray) -> np.ndarray:
-    """По часовой стрелке от угла, ближайшего к началу координат."""
+    """Clockwise from the corner closest to the origin."""
     center = quad.mean(axis=0)
     angles = np.arctan2(quad[:, 1] - center[1], quad[:, 0] - center[0])
     quad = quad[np.argsort(angles)]
@@ -87,7 +88,7 @@ def _order_corners(quad: np.ndarray) -> np.ndarray:
 
 
 def _find_quads(gray: np.ndarray) -> list[np.ndarray]:
-    """Четырёхугольники, похожие на рамку метки, от большего к меньшему."""
+    """Quadrilaterals that look like the border of a tag, from the largest to the smallest."""
     _, dark = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)
     contours = cv2.findContours(dark, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)[0]
     found = []
@@ -103,7 +104,7 @@ def _find_quads(gray: np.ndarray) -> list[np.ndarray]:
 
 
 def _sample_cells(gray: np.ndarray, quad: np.ndarray) -> np.ndarray | None:
-    """Яркость клеток 6 × 6: 0 — чёрная рамка, 1 — белое поле. None — это не метка."""
+    """Brightness of the 6 × 6 cells: 0 is the black border, 1 the white margin. None: not a tag."""
     lo, hi = _CELL_PX, (_GRID - 1) * _CELL_PX
     target = np.array([[lo, lo], [hi, lo], [hi, hi], [lo, hi]], dtype=np.float32)
     size = _GRID * _CELL_PX
@@ -113,7 +114,7 @@ def _sample_cells(gray: np.ndarray, quad: np.ndarray) -> np.ndarray | None:
         (size, size),
         borderMode=cv2.BORDER_REPLICATE,
     )
-    # Края клетки не берём: там размытие и неточность углов.
+    # Leave out the edges of a cell: they are blurred, and the corners are not exact.
     edge = _CELL_PX // 4
     cells = flat.reshape(_GRID, _CELL_PX, _GRID, _CELL_PX)[:, edge:-edge, :, edge:-edge]
     means = cells.mean(axis=(1, 3))
@@ -128,18 +129,18 @@ def _sample_cells(gray: np.ndarray, quad: np.ndarray) -> np.ndarray | None:
 
 
 def _fit_pairs(cells: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Ошибка и доля новой метки для каждого поворота и каждой пары, форма (4, 587).
+    """Error and share of the new tag for each rotation and each pair, shape (4, 587).
 
-    Клетки, одинаковые в обеих метках, должны быть чисто белыми или чёрными. У остальных доля
-    новой метки одна на всех или со скачком вниз: до него — клетки, нарисованные раньше.
+    Cells that are the same in both tags must be pure white or black. The rest have one common share
+    of the new tag, or a share with a step down: before the step are the cells drawn earlier.
     """
     new, changed = _pairs()
-    # Камера может стоять боком или вверх ногами.
+    # The camera may stand on its side or upside down.
     x = np.stack([np.rot90(cells, turns).reshape(-1)[_DRAWN] for turns in range(4)])[:, None, :]
-    share = np.where(new, x, 1 - x)  # у неизменной клетки это 1, если она нужного цвета
+    share = np.where(new, x, 1 - x)  # for an unchanged cell this is 1 if it has the right color
     steady_error = np.where(changed, 0, (1 - share) ** 2).sum(axis=-1)
 
-    # Сколько меняющихся клеток до скачка, сумма их долей и сумма квадратов — для всех мест скачка.
+    # Changing cells before the step, the sum of their shares and of the squares, for every step.
     def before(values: np.ndarray) -> np.ndarray:
         return np.cumsum(np.where(changed, values, 0), axis=-1)
 
@@ -148,7 +149,7 @@ def _fit_pairs(cells: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     early = total / np.maximum(count, 1)
     late = (all_total - total) / np.maximum(all_count - count, 1)
     step_error = all_squares - count * early**2 - (all_count - count) * late**2
-    # Скачок вверх невозможен. Последнее место — скачка нет, оно подходит всегда.
+    # A step up is impossible. The last place means no step, it always fits.
     step_error[..., :-1][early[..., :-1] < late[..., :-1]] = np.inf
 
     error = steady_error + np.maximum(step_error.min(axis=-1), 0)
@@ -156,11 +157,11 @@ def _fit_pairs(cells: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def match_cells(cells: np.ndarray) -> TagReading | None:
-    """Подбирает пару соседних меток под яркость клеток 6 × 6. None — ни одна не подходит."""
+    """Finds the pair of neighboring tags that fits the 6 × 6 cell brightness. None: none fits."""
     error, share = _fit_pairs(cells)
     turn, first = np.unravel_index(int(np.argmin(error)), error.shape)
     best = float(error[turn, first])
-    # Чистую метку n одинаково описывают пары (n − 1, n) и (n, n + 1): соседи — не соперники.
+    # Pairs (n − 1, n) and (n, n + 1) describe a clean tag n equally well: neighbors are not rivals.
     rivals = error.copy()
     rivals[turn, [(first + d) % TAG_COUNT for d in (-1, 0, 1)]] = np.inf
     if best > _MAX_ERROR or rivals.min() < best * _MIN_MARGIN:
@@ -169,7 +170,7 @@ def match_cells(cells: np.ndarray) -> TagReading | None:
 
 
 def read_tag(image: np.ndarray) -> TagReading | None:
-    """Читает метку в кадре (BGR или оттенки серого). None — метки нет или она не читается."""
+    """Reads the tag in a frame (BGR or grayscale). None: there is no tag or it is unreadable."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     for quad in _find_quads(gray):
         cells = _sample_cells(gray, quad)
@@ -179,6 +180,6 @@ def read_tag(image: np.ndarray) -> TagReading | None:
 
 
 def read_jpeg(jpeg: bytes) -> TagReading | None:
-    """То же для кадра JPEG. Битый кадр — тоже None."""
+    """The same for a JPEG frame. A broken frame gives None too."""
     image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
     return None if image is None else read_tag(image)

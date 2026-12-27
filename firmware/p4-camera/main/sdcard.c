@@ -1,12 +1,12 @@
 /*
- * microSD по схеме Waveshare ESP32-P4-WIFI6-DEV-KIT:
+ * microSD, from the Waveshare ESP32-P4-WIFI6-DEV-KIT schematic:
  *   SDMMC slot 0 (IOMUX): CLK GPIO43, CMD GPIO44, D0 GPIO39, D1 GPIO40, D2 GPIO41, D3 GPIO42,
- *   подтяжки 51K на плате.
- *   Питание карты: внутренний LDO_VO4 P4 -> ключ AO3401 -> SD1_VDD. Ключ открыт низким уровнем
- *   на GPIO45 (на плате подтяжка 10K к GND). GPIO45 выведен и на гребёнку: не занимайте его.
- *   Ножка CD слота подтянута к питанию карты и к P4 не идёт: вставку карты не видно.
- * Слот 1 того же контроллера SDMMC занят ESP32-C6 (Wi-Fi, esp_hosted): в IDF 6.1 оба слота
- * работают с одним контроллером, sdmmc_host_init() второй раз возвращает тот же.
+ *   51K pull-ups on the board.
+ *   Card power: the internal LDO_VO4 of the P4 -> the AO3401 switch -> SD1_VDD. A low level on GPIO45 opens
+ *   the switch (the board has a 10K pull-down to GND). GPIO45 is on the pin header too: do not use it.
+ *   The CD pin of the slot is pulled up to the card power and does not go to the P4: card insertion is not seen.
+ * Slot 1 of the same SDMMC controller is taken by the ESP32-C6 (Wi-Fi, esp_hosted): in IDF 6.1 both slots
+ * work with one controller, a second sdmmc_host_init() returns the same one.
  */
 #include "sdcard.h"
 
@@ -28,7 +28,7 @@
 #include "sd_protocol_defs.h"
 #include "sdmmc_cmd.h"
 
-#define SD_PWR_GPIO  45 /* низкий — питание карты включено */
+#define SD_PWR_GPIO  45 /* low: the card is powered */
 #define SD_LDO_CHAN  4  /* ESP_LDO_VO4 */
 #define BENCH_BUF    (32 * 1024)
 
@@ -65,7 +65,7 @@ static esp_err_t mount_locked(void)
 
     sdmmc_host_t host = SDMMC_HOST_DEFAULT();
     host.slot = SDMMC_HOST_SLOT_0;
-    host.max_freq_khz = SDMMC_FREQ_HIGHSPEED; /* 40 МГц */
+    host.max_freq_khz = SDMMC_FREQ_HIGHSPEED; /* 40 MHz */
     host.pwr_ctrl_handle = s_pwr;
 
     sdmmc_slot_config_t slot = SDMMC_SLOT_CONFIG_DEFAULT();
@@ -79,7 +79,7 @@ static esp_err_t mount_locked(void)
     slot.flags |= SDMMC_SLOT_FLAG_INTERNAL_PULLUP;
 
     esp_vfs_fat_sdmmc_mount_config_t mc = {
-        .format_if_mount_failed = false, /* чужую карту не форматируем */
+        .format_if_mount_failed = false, /* never format somebody's card */
         .max_files = 4,
         .allocation_unit_size = 16 * 1024,
     };
@@ -87,15 +87,15 @@ static esp_err_t mount_locked(void)
     if (err != ESP_OK) {
         s_card = NULL;
         if (err == ESP_FAIL) {
-            ESP_LOGE(TAG, "CHECK SD: FAIL, карта есть, но не FAT32 (exFAT не поддерживается): отформатируйте в FAT32");
+            ESP_LOGE(TAG, "CHECK SD: FAIL, there is a card, but not FAT32 (exFAT is not supported): format it as FAT32");
         } else {
-            ESP_LOGW(TAG, "CHECK SD: карты нет или не отвечает (%s)", esp_err_to_name(err));
+            ESP_LOGW(TAG, "CHECK SD: no card or it does not answer (%s)", esp_err_to_name(err));
         }
         return err;
     }
     sdcard_info_t info;
     sdcard_get_info(&info);
-    ESP_LOGI(TAG, "CHECK SD: OK, %s %s, %.1f ГБ, свободно %.1f ГБ, %d кГц, %d бит", info.type, info.name,
+    ESP_LOGI(TAG, "CHECK SD: OK, %s %s, %.1f GB, %.1f GB free, %d kHz, %d bit", info.type, info.name,
              info.size_bytes / 1e9, info.free_bytes / 1e9, info.freq_khz, info.bus_width);
     return ESP_OK;
 }
@@ -117,7 +117,7 @@ esp_err_t sdcard_remount(void)
         s_lock = xSemaphoreCreateMutex();
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    ESP_LOGW(TAG, "переподключаю карту");
+    ESP_LOGW(TAG, "reconnecting the card");
     unmount();
     esp_err_t err = mount_locked();
     xSemaphoreGive(s_lock);
@@ -172,7 +172,7 @@ esp_err_t sdcard_bench(uint32_t bytes, sdcard_bench_t *out)
     int64_t t0 = esp_timer_get_time();
     for (uint32_t off = 0; off < bytes; off += BENCH_BUF) {
         for (int i = 0; i < words; i++) {
-            buf[i] = (off / 4 + i) * 2654435761u; /* у каждого блока своё содержимое */
+            buf[i] = (off / 4 + i) * 2654435761u; /* every block has its own content */
         }
         if (fwrite(buf, 1, BENCH_BUF, f) != BENCH_BUF) {
             err = ESP_FAIL;
@@ -206,7 +206,7 @@ esp_err_t sdcard_bench(uint32_t bytes, sdcard_bench_t *out)
     }
     fclose(f);
     int64_t t2 = esp_timer_get_time();
-    out->write_mbs = bytes / (float)(t1 - t0); /* байт/мкс = МБ/с */
+    out->write_mbs = bytes / (float)(t1 - t0); /* bytes/us = MB/s */
     out->read_mbs = bytes / (float)(t2 - t1);
     ESP_LOGI(TAG, "bench %" PRIu32 " B: write %.2f MB/s, read %.2f MB/s, verify %s", bytes, out->write_mbs,
              out->read_mbs, out->verify_ok ? "OK" : "FAIL");
@@ -215,8 +215,8 @@ done:
     unlink(path);
     free(buf);
     if (err != ESP_OK && err != ESP_ERR_NO_MEM) {
-        ESP_LOGW(TAG, "карта не отвечает, размонтирована");
-        unmount(); /* карту вынули: в следующий раз смонтируем заново */
+        ESP_LOGW(TAG, "the card does not answer, unmounted");
+        unmount(); /* the card was taken out: it gets mounted again next time */
     }
     xSemaphoreGive(s_lock);
     return err;

@@ -1,4 +1,4 @@
-"""Тесты камеры на железе: ``make hil``. ``make test`` и CI сюда не заходят (``testpaths``)."""
+"""Camera tests on hardware: ``make hil``. ``make test`` and CI do not go here (``testpaths``)."""
 
 from __future__ import annotations
 
@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-RUN_DIR = pytest.StashKey[Path]()  # тест кладёт сюда папку своего прогона
+RUN_DIR = pytest.StashKey[Path]()  # the test puts the folder of its run here
 
 
 def pytest_unconfigure(config: pytest.Config) -> None:
-    """Копирует отчёт к ``metrics.jsonl``.
+    """Copies the report next to ``metrics.jsonl``.
 
-    Сразу туда pytest писать не может: путь он узнаёт на старте, а папка появляется в ходе теста.
+    pytest cannot write there directly: it needs the path at the start, the folder appears later.
     """
     run_dir = config.stash.get(RUN_DIR, None)
     report = config.getoption("--junitxml")

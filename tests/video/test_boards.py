@@ -11,7 +11,7 @@ WANTED = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
 
 
 class Boards(BaseHTTPRequestHandler):
-    """Камера и TestCard на одном адресе."""
+    """The camera and the TestCard at one address."""
 
     def log_message(self, *_):
         pass
@@ -61,7 +61,7 @@ def test_sets_what_differs_and_puts_it_back(server):
         assert server.settings["quality"] == 40
         assert server.screen == "measure"
     assert server.settings["quality"] == 90
-    assert server.changes == [{"quality": 40}, {"quality": 90}]  # режим и так был нужный
+    assert server.changes == [{"quality": 40}, {"quality": 90}]  # the mode was already right
 
 
 @pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt, SystemExit])

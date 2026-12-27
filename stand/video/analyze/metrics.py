@@ -1,4 +1,4 @@
-"""Что увидел зритель: кадры в секунду, замирания и на сколько отстала картинка."""
+"""What the viewer saw: frames per second, freezes and how far the picture lagged behind."""
 
 from __future__ import annotations
 
@@ -10,13 +10,13 @@ import numpy as np
 
 from stand.video.analyze.tags import TagReading
 
-FREEZE_MS = 200  # номер в метке не меняется дольше — это замирание
+FREEZE_MS = 200  # the number in the tag does not change for longer than this: a freeze
 
 
 @dataclass(frozen=True)
 class ViewedFrame:
-    camera_us: int  # когда кадр пришёл с сенсора, часы камеры
-    arrived_us: int  # когда дошёл до зрителя, часы компьютера
+    camera_us: int  # when the frame came from the sensor, camera clock
+    arrived_us: int  # when it reached the viewer, computer clock
     reading: TagReading | None
 
 
@@ -25,10 +25,10 @@ class ViewStats:
     seconds: float
     fps: float
     freezes: int
-    frozen_ms: float  # сколько всего простояла картинка
+    frozen_ms: float  # how long the picture stood still in total
     longest_freeze_ms: float
-    # Время прихода минус время кадра у камеры. Часы разные, поэтому само число ничего не
-    # значит, смысл имеет только разница с прогоном по чистой сети. None — кадров не было.
+    # Arrival time minus the frame time at the camera. The clocks differ, so the number itself means
+    # nothing, only the difference from a run over a clean network does. None: there were no frames.
     lag_p50_ms: float | None
     lag_p95_ms: float | None
 
@@ -42,7 +42,7 @@ class ViewStats:
 
 
 def changes(frames: Sequence[ViewedFrame]) -> list[int]:
-    """Когда зритель видел новый номер. Непрочитанный кадр новым не считается."""
+    """When the viewer saw a new number. A frame that was not read does not count as new."""
     moments, last = [], None
     for frame in frames:
         if frame.reading is not None and frame.reading.tag != last:
@@ -52,9 +52,9 @@ def changes(frames: Sequence[ViewedFrame]) -> list[int]:
 
 
 def measure(frames: Sequence[ViewedFrame], start_us: int, end_us: int) -> ViewStats:
-    """Статистика за отрезок. ``frames`` — вся запись: замирание может начаться до отрезка."""
+    """Statistics for a stretch. ``frames`` is the whole recording: a freeze may start before it."""
     moments = changes(frames)
-    # Если до конца отрезка ничего не пришло, картинка простояла до самого конца.
+    # If nothing arrived before the end of the stretch, the picture stood still until the very end.
     edges = [min([start_us, *moments]), *moments, max([end_us, *moments])]
     frozen = []
     for begin, end in pairwise(edges):
@@ -76,6 +76,6 @@ def measure(frames: Sequence[ViewedFrame], start_us: int, end_us: int) -> ViewSt
 
 
 def recovery_ms(frames: Sequence[ViewedFrame], outage_end_us: int) -> float | None:
-    """От конца обрыва до первого нового номера. None — видео так и не вернулось."""
+    """From the end of the outage to the first new number. None: the video never came back."""
     after = [moment for moment in changes(frames) if moment >= outage_end_us]
     return (after[0] - outage_end_us) / 1000 if after else None

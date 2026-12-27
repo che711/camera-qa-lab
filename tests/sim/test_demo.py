@@ -15,7 +15,7 @@ def judge(tags: list[int | None], seconds: float = 1) -> list[str]:
     return find_problems(readings, order, seconds)
 
 
-GOOD = [tag for tag in range(20) for _ in range(2)]  # 1 с: 20 номеров, каждый в двух кадрах
+GOOD = [tag for tag in range(20) for _ in range(2)]  # 1 s: 20 numbers, each in two frames
 
 
 def test_accepts_good_recording():
@@ -28,20 +28,20 @@ def test_accepts_up_to_five_percent_unread():
 
 
 def test_rejects_wrong_order():
-    assert judge([*GOOD[:10], 3, *GOOD[10:]]) == ["номера идут не по порядку"]
+    assert judge([*GOOD[:10], 3, *GOOD[10:]]) == ["the numbers are out of order"]
 
 
 @pytest.mark.parametrize("tags", [GOOD[:20], [7] * 40, [None] * 40, []])
 def test_rejects_when_video_stops_or_never_starts(tags):
-    # Половина записи, застывший кадр, ни одной метки, ни одного кадра.
+    # Half of the recording, a frozen frame, not a single tag, not a single frame.
     assert judge(tags) != []
 
 
 @pytest.fixture
 def run_demo(tmp_path, monkeypatch):
-    """``make demo`` без видео: вместо показа — ``show``. Возвращает код и папку с логами."""
+    """``make demo`` without video: ``show`` runs instead. Returns the code and the log folder."""
     monkeypatch.setattr(demo, "SAVE_DIR", tmp_path / "demo")
-    monkeypatch.setattr(demo, "STOP_SIGNALS", ())  # Ctrl+C остаётся у pytest
+    monkeypatch.setattr(demo, "STOP_SIGNALS", ())  # Ctrl+C stays with pytest
 
     def run(show):
         monkeypatch.setattr(demo, "_show", show)
@@ -59,7 +59,7 @@ def recorded(tags: list[int]) -> Recording:
 
 
 def test_failure_leaves_logs_and_frames_until_next_run(run_demo):
-    code, saved = run_demo(lambda *_: recorded([7] * 40))  # картинка замерла
+    code, saved = run_demo(lambda *_: recorded([7] * 40))  # the picture froze
     assert code == 1
     assert len(list((saved / "frames").glob("*.jpg"))) == 40
     assert (saved / "frames.csv").read_text().splitlines()[:2] == ["frame,arrived_us,tag", "0,0,7"]
@@ -71,7 +71,7 @@ def test_failure_leaves_logs_and_frames_until_next_run(run_demo):
 
 
 @pytest.mark.parametrize(
-    ("error", "code"), [(RuntimeError("нет видео"), 1), (KeyboardInterrupt, 130)]
+    ("error", "code"), [(RuntimeError("no video"), 1), (KeyboardInterrupt, 130)]
 )
 def test_failure_without_recording_leaves_logs(run_demo, error, code):
     def show(*_):
@@ -80,4 +80,4 @@ def test_failure_without_recording_leaves_logs(run_demo, error, code):
     got, saved = run_demo(show)
     assert got == code
     assert (saved / "source.csv").exists()
-    assert ("нет видео" in (saved / "error.log").read_text(encoding="utf-8")) == (code == 1)
+    assert ("no video" in (saved / "error.log").read_text(encoding="utf-8")) == (code == 1)

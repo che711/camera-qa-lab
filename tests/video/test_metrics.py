@@ -8,17 +8,17 @@ from stand.video.analyze.tags import TagReading
 from stand.video.run import CLEAN, ProfileRun, main, report, result_dir, write_metrics
 
 MS = 1000
-START = 1_798_000_000_000_000  # часы компьютера, Unix
+START = 1_798_000_000_000_000  # computer clock, Unix
 
 
 def frame(at_ms: float, tag: int | None, lag_ms: float = 30) -> ViewedFrame:
-    """Кадр пришёл через ``at_ms`` после начала, снят на ``lag_ms`` раньше."""
+    """The frame arrived ``at_ms`` after the start and was taken ``lag_ms`` earlier."""
     reading = None if tag is None else TagReading(tag, 0.0, 0.0)
     return ViewedFrame(int((at_ms - lag_ms) * MS), START + int(at_ms * MS), reading)
 
 
 def smooth(begin_ms: int, end_ms: int, first_tag: int = 0, lag_ms: float = 30):
-    """Новая метка каждые 50 мс."""
+    """A new tag every 50 ms."""
     times = range(begin_ms, end_ms, 50)
     return [frame(t, first_tag + i, lag_ms) for i, t in enumerate(times)]
 
@@ -29,12 +29,12 @@ def test_smooth_video_has_no_freezes():
 
 
 def test_freeze_is_when_tag_stays_the_same():
-    # Кадры идут, но в них одна и та же метка; нечитаемый кадр картинку не «оживляет».
+    # Frames arrive with the same tag in them; an unreadable frame does not "revive" the picture.
     stuck = [frame(t, 19) for t in range(1000, 1500, 50)] + [frame(1500, None)]
     frames = smooth(0, 1000) + stuck + smooth(1550, 3000, first_tag=30)
     stats = measure(frames, START, START + 3000 * MS)
     assert stats.freezes == 1
-    assert stats.longest_freeze_ms == pytest.approx(600)  # от метки 19 на 950 мс до 1550
+    assert stats.longest_freeze_ms == pytest.approx(600)  # from tag 19 at 950 ms to 1550
     assert stats.freezes_per_min == pytest.approx(20)
 
 
@@ -52,12 +52,12 @@ def test_freeze_is_split_between_steps():
     second = measure(frames, START + 2000 * MS, START + 4000 * MS)
     assert first.frozen_ms == pytest.approx(1050)
     assert second.frozen_ms == pytest.approx(1000)
-    assert first.fps == 10  # 20 кадров за 2 с
+    assert first.fps == 10  # 20 frames in 2 s
 
 
 def test_recovery_after_outage():
     frames = [*smooth(0, 1000), frame(6200, 19), *smooth(6500, 7000, first_tag=130)]
-    # Старая метка, пришедшая после обрыва, — ещё не восстановление.
+    # An old tag that arrives after the outage is not a recovery yet.
     assert recovery_ms(frames, START + 6000 * MS) == pytest.approx(500)
     assert recovery_ms(frames[:20], START + 6000 * MS) is None
 
@@ -65,7 +65,7 @@ def test_recovery_after_outage():
 def outage_run(frames: list[ViewedFrame]) -> ProfileRun:
     good, dead = Impairment(delay_ms=20), Impairment(loss_pct=100)
     return ProfileRun(
-        profile=Profile("tunnel", "Тоннель", (Step(2, good), Step(5, dead), Step(3, good))),
+        profile=Profile("tunnel", "Tunnel", (Step(2, good), Step(5, dead), Step(3, good))),
         frames=frames,
         opened_us=START - 200 * MS,
         closed_us=START + 10_000 * MS,
@@ -87,8 +87,8 @@ def test_metrics_of_a_run_with_outage(tmp_path):
     assert got["tunnel", "dropped_frames_pct"] == 50
     assert got["tunnel", "freeze_max_ms"] == 5450
     assert got["tunnel_step2", "fps_mean"] == 0
-    assert ("tunnel_step2", "latency_added_p50_ms") not in got  # кадров не было
-    assert "видео вернулось через 0.4 с" in report(run, clean)
+    assert ("tunnel_step2", "latency_added_p50_ms") not in got  # there were no frames
+    assert "video came back 0.4 s after the outage" in report(run, clean)
 
 
 def test_report_survives_a_run_without_frames(tmp_path):
@@ -107,7 +107,7 @@ def test_result_folder_says_when_and_what(tmp_path):
     assert path == tmp_path / "2026-12-23T09-15-38Z_loss_vs_jitter"
 
 
-@pytest.mark.parametrize("name", ["../other", "Потери", "a b"])
+@pytest.mark.parametrize("name", ["../other", "größe", "a b"])
 def test_rejects_bad_folder_name(name, capsys):
     with pytest.raises(SystemExit):
         main(["loss_only", "--name", name])

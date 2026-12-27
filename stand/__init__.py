@@ -1,1 +1,1 @@
-"""Стенд: оркестратор и проверки компонентов (video, ota, agent, power)."""
+"""The stand: the orchestrator and the component checks (video, ota, agent, power)."""

@@ -82,7 +82,7 @@ def test_writer_appends_lines(tmp_path):
     with MetricsWriter(path, **common, run_id=run_id) as m:
         m.write("lte_rural", "latency_p95_ms", 412)
         m.write("lte_rural", "vmaf_mean", 87.5)
-    # Второй писатель того же прогона дописывает, а не затирает.
+    # A second writer of the same run appends instead of overwriting.
     with MetricsWriter(path, **common, run_id=run_id) as m:
         m.write("weak_3g", "latency_p95_ms", 980)
 
@@ -125,7 +125,7 @@ def test_check_cli(tmp_path, capsys):
     bad.parent.mkdir()
     bad.write_text(json.dumps({**EXAMPLE, "value": "x"}) + "\n", encoding="utf-8")
     assert main(["check", str(tmp_path)]) == 1
-    assert "файлов: 2, с ошибками: 1" in capsys.readouterr().out
+    assert "files: 2, with errors: 1" in capsys.readouterr().out
 
 
 def test_check_cli_empty_dir_passes(tmp_path):

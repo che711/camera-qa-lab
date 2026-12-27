@@ -40,5 +40,5 @@ def test_dot_goes_clockwise_once_a_second():
 
 def test_every_number_gets_into_the_video():
     shown = [shown_frame(i) for i in range(10 * FPS + 1)]
-    assert sorted(set(shown)) == list(range(201))  # 10 с по 20 номеров
+    assert sorted(set(shown)) == list(range(201))  # 10 s with 20 numbers each
     assert shown == sorted(shown)

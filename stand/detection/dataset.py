@@ -1,9 +1,10 @@
-"""Картинки COCO с рамками: ``train`` для дообучения модели, ``val`` только для проверки.
+"""COCO pictures with boxes: ``train`` for fine-tuning the model, ``val`` only for checking it.
 
-    python -m stand.detection.dataset     # то же, что make data
+    python -m stand.detection.dataset     # the same as make data
 
-Всё ложится в ``datasets/coco`` в формате YOLO: картинка ``images/train/<номер>.jpg``, её рамки —
-в ``labels/train/<номер>.txt``. В git папка не попадает: фотографии принадлежат авторам с Flickr.
+Everything goes to ``datasets/coco`` in the YOLO format: the picture ``images/train/<number>.jpg``,
+its boxes in ``labels/train/<number>.txt``. The folder is not in git: the photos belong to their
+authors on Flickr.
 """
 
 from __future__ import annotations
@@ -29,8 +30,8 @@ SITE = "http://images.cocodataset.org"
 ANNOTATIONS = "annotations_trainval2017.zip"
 ANNOTATIONS_SHA256 = "113a836d90195ee1f884e704da6304dfaaecff1f023f49b6ca93c4aaae470268"
 
-CLASSES = ("cat", "dog", "car", "person")  # от редких к частым: в таком порядке набирается train
-MAX_OBJECTS = 10  # больше плата на одной картинке не найдёт: tz-ml-qa.md, раздел 3
+CLASSES = ("cat", "dog", "car", "person")  # from rare to common: train is filled in this order
+MAX_OBJECTS = 10  # the board will not find more in one picture: tz-ml-qa.md, section 3
 TRAIN_PER_CLASS = 1000
 THREADS = 16
 
@@ -40,17 +41,17 @@ class Picture:
     id: int
     width: int
     height: int
-    boxes: list[tuple[int, list[float]]] = field(default_factory=list)  # класс, [x, y, w, h]
-    crowd: bool = False  # толпа отмечена одной рамкой, людей в ней не сосчитать
+    boxes: list[tuple[int, list[float]]] = field(default_factory=list)  # class, [x, y, w, h]
+    crowd: bool = False  # a crowd is marked with one box, the people in it cannot be counted
 
 
 def class_names(annotations: dict[str, Any]) -> list[str]:
-    """Названия 80 классов. Место в списке — номер класса у YOLO."""
+    """Names of the 80 classes. The place in the list is the YOLO class number."""
     return [c["name"] for c in sorted(annotations["categories"], key=lambda c: c["id"])]
 
 
 def suitable(annotations: dict[str, Any]) -> list[Picture]:
-    """Картинки, где есть хотя бы один наш класс, нет толпы и не больше 10 объектов."""
+    """Pictures with at least one of our classes, without crowds and with at most 10 objects."""
     names = class_names(annotations)
     number = {c["id"]: names.index(c["name"]) for c in annotations["categories"]}
     ours = {names.index(name) for name in CLASSES}
@@ -68,7 +69,7 @@ def suitable(annotations: dict[str, Any]) -> list[Picture]:
 
 
 def pick(pictures: list[Picture], names: list[str], per_class: int) -> list[Picture]:
-    """Поровну картинок на каждый класс. Выбор случайный, но всегда один и тот же."""
+    """The same number of pictures for every class. The choice is random, but always the same."""
     rest = sorted(pictures, key=lambda p: hashlib.sha256(str(p.id).encode()).digest())
     chosen: list[Picture] = []
     for name in CLASSES:
@@ -80,7 +81,7 @@ def pick(pictures: list[Picture], names: list[str], per_class: int) -> list[Pict
 
 
 def label(picture: Picture) -> str:
-    """Рамки в формате YOLO: класс, середина, ширина и высота в долях картинки."""
+    """Boxes in the YOLO format: class, center, width and height as fractions of the picture."""
     lines = []
     for c, (x, y, w, h) in picture.boxes:
         numbers = (
@@ -94,7 +95,7 @@ def label(picture: Picture) -> str:
 
 
 def download(split: str, pictures: list[Picture], root: Path = ROOT) -> int:
-    """Скачивает недостающие картинки и записывает рамки. Возвращает, сколько скачано."""
+    """Downloads the missing pictures and writes the boxes. Returns how many were downloaded."""
     images, labels = root / "images" / split, root / "labels" / split
     images.mkdir(parents=True, exist_ok=True)
     labels.mkdir(parents=True, exist_ok=True)
@@ -104,7 +105,7 @@ def download(split: str, pictures: list[Picture], root: Path = ROOT) -> int:
         (labels / f"{picture.id:012d}.txt").write_text(label(picture))
         if path.exists():
             return False
-        part = path.with_suffix(".part")  # оборвётся — недокачанный файл не примут за готовый
+        part = path.with_suffix(".part")  # a partial file must not pass for a complete one
         part.write_bytes(coco.request(f"{SITE}/{split}2017/{path.name}"))
         part.rename(path)
         return True
@@ -115,16 +116,16 @@ def download(split: str, pictures: list[Picture], root: Path = ROOT) -> int:
             done += 1
             new += fresh
             if done % 100 == 0 or done == len(pictures):
-                print(f"\r{split}: {done} из {len(pictures)}", end="", flush=True)
+                print(f"\r{split}: {done} of {len(pictures)}", end="", flush=True)
     print()
     return new
 
 
 def archive(root: Path = ROOT) -> Path:
-    """Архив с рамками, 241 МБ. Скачивается один раз."""
+    """The archive with the boxes, 241 MB. Downloaded once."""
     path = root / ANNOTATIONS
     if not path.exists():
-        print("скачиваю рамки, 241 МБ")
+        print("downloading the boxes, 241 MB")
         root.mkdir(parents=True, exist_ok=True)
         part = path.with_suffix(".part")
         with (
@@ -135,14 +136,14 @@ def archive(root: Path = ROOT) -> Path:
         part.rename(path)
     with path.open("rb") as f:
         if hashlib.file_digest(f, "sha256").hexdigest() != ANNOTATIONS_SHA256:
-            raise RuntimeError(f"{path}: сумма не сошлась, удалите файл и запустите ещё раз")
+            raise RuntimeError(f"{path}: the checksum does not match, delete the file and retry")
     return path
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Скачать картинки COCO с рамками")
+    parser = argparse.ArgumentParser(description="Download COCO pictures with boxes")
     parser.add_argument(
-        "--per-class", type=int, default=TRAIN_PER_CLASS, help="картинок на класс в train"
+        "--per-class", type=int, default=TRAIN_PER_CLASS, help="pictures per class in train"
     )
     args = parser.parse_args()
     try:
@@ -151,15 +152,15 @@ def main() -> int:
                 annotations = json.loads(z.read(f"annotations/instances_{split}2017.json"))
                 names = class_names(annotations)
                 pictures = suitable(annotations)
-                del annotations  # у train это несколько гигабайт памяти
+                del annotations  # for train this is several gigabytes of memory
                 if split == "train":
                     pictures = pick(pictures, names, args.per_class)
                 new = download(split, pictures)
                 count = Counter(names[c] for p in pictures for c, _ in p.boxes)
                 objects = ", ".join(f"{name} {count[name]}" for name in CLASSES)
-                print(f"{split}: картинок {len(pictures)}, скачано {new}; объектов: {objects}")
+                print(f"{split}: {len(pictures)} pictures, {new} downloaded; objects: {objects}")
     except (OSError, HTTPException, RuntimeError) as e:
-        print(f"не получилось: {e}", file=sys.stderr)
+        print(f"failed: {e}", file=sys.stderr)
         return 1
     listed = "".join(f"  {n}: {name}\n" for n, name in enumerate(names))
     (ROOT / "data.yaml").write_text(f"train: images/train\nval: images/val\nnames:\n{listed}")

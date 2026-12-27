@@ -6,22 +6,22 @@
 #include "esp_err.h"
 #include "esp_http_server.h"
 
-/* Обновление прошивки по сети. Файл p4-camera.bin пишется в свободный слот (ota_0 или ota_1), рабочая
- * прошивка при этом не трогается. Новая прошивка сначала на испытании: если за OTA_TRIAL_S она не вышла
- * в сеть или перезагрузилась раньше, загрузчик возвращает прежнюю. */
+/* Firmware update over the network. The file p4-camera.bin is written to the free slot (ota_0 or ota_1), the
+ * running firmware is not touched. The new firmware is on trial at first: if it has not come online within
+ * OTA_TRIAL_S or restarts earlier, the bootloader brings back the previous one. */
 #define OTA_TRIAL_S 180
 
-/* В secrets.h задан непустой OTA_PASSWORD. Без него обновление по сети выключено. */
+/* secrets.h has a non-empty OTA_PASSWORD. Without it the network update is off. */
 bool ota_enabled(void);
 bool ota_password_ok(const char *password);
 
-/* Читает тело запроса и пишет его в свободный слот. При успехе новая прошивка запустится после
- * перезагрузки, в version — её версия. При ошибке в msg — причина для человека. */
+/* Reads the request body and writes it to the free slot. On success the new firmware starts after a restart,
+ * version holds its version. On error msg holds the reason, written for a person. */
 esp_err_t ota_receive(httpd_req_t *req, char *version, size_t version_len, const char **msg);
 
-/* Вызывать время от времени: подтверждает новую прошивку, когда есть сеть, или откатывает её. */
+/* Call it from time to time: confirms the new firmware once there is a network, or rolls it back. */
 void ota_check_trial(bool online);
 
-/* Слот, из которого работает прошивка, и подтверждена ли она. */
+/* The slot the firmware runs from, and whether it is confirmed. */
 const char *ota_slot(void);
 bool ota_on_trial(void);

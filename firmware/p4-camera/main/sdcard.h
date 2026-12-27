@@ -9,7 +9,7 @@
 
 typedef struct {
     bool mounted;
-    char name[8];       /* имя из CID карты */
+    char name[8];       /* name from the card's CID */
     char type[8];       /* SDSC, SDHC/SDXC */
     uint64_t size_bytes;
     uint64_t free_bytes;
@@ -24,14 +24,14 @@ typedef struct {
     bool verify_ok;
 } sdcard_bench_t;
 
-/* Слот microSD: SDMMC slot 0, 4 бита. Детектора карты на плате нет: если карты не было при
- * старте, sdcard_bench пробует смонтировать её ещё раз. */
+/* The microSD slot: SDMMC slot 0, 4 bits. The board has no card detection: if there was no card at startup,
+ * sdcard_bench tries to mount it once more. */
 esp_err_t sdcard_mount(void);
 void sdcard_get_info(sdcard_info_t *info);
 
-/* Размонтировать и смонтировать заново: после сбоя карта перестаёт отвечать, пока её не
- * инициализировать снова. Открытые на карте файлы после этого недействительны. */
+/* Unmount and mount again: after a failure the card stops answering until it is initialized again.
+ * Files that were open on the card are no longer valid after this. */
 esp_err_t sdcard_remount(void);
 
-/* Записать файл bytes, прочитать и сверить, удалить. Скорость в МБ/с. */
+/* Write a file of bytes, read it back and compare, delete it. Speed in MB/s. */
 esp_err_t sdcard_bench(uint32_t bytes, sdcard_bench_t *out);

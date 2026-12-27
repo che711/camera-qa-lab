@@ -18,9 +18,9 @@
 #include "secrets.h"
 #endif
 
-/* Ethernet на плате: IP101GRI, RMII, опорный клок 50 МГц от PHY на GPIO50.
- * Пины совпадают с ETH_ESP32_EMAC_DEFAULT_CONFIG() для ESP32-P4. */
-#define ETH_PHY_ADDR    -1  /* найти автоматически */
+/* Ethernet on the board: IP101GRI, RMII, 50 MHz reference clock from the PHY on GPIO50.
+ * The pins are the same as in ETH_ESP32_EMAC_DEFAULT_CONFIG() for the ESP32-P4. */
+#define ETH_PHY_ADDR    -1  /* find automatically */
 #define ETH_PHY_RST_GPIO 51
 
 static const char *TAG = "net";
@@ -63,7 +63,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
         if (id == WIFI_EVENT_STA_START) {
             esp_wifi_connect();
         } else if (id == WIFI_EVENT_STA_DISCONNECTED) {
-            s_st.wifi_drops += s_st.wifi_connected; /* неудачные попытки подключиться — не обрывы */
+            s_st.wifi_drops += s_st.wifi_connected; /* failed connection attempts are not drops */
             s_st.wifi_connected = false;
             s_st.wifi_ip[0] = 0;
             ESP_LOGW(TAG, "wifi disconnected, retry in 2 s");
@@ -124,7 +124,7 @@ static void wifi_task(void *arg)
     strlcpy(s_st.wifi_ssid, WIFI_SSID, sizeof(s_st.wifi_ssid));
     esp_wifi_set_mode(WIFI_MODE_STA);
     esp_wifi_set_config(WIFI_IF_STA, &wc);
-    esp_wifi_set_ps(WIFI_PS_NONE);  /* камера: задержка важнее экономии */
+    esp_wifi_set_ps(WIFI_PS_NONE);  /* a camera: latency matters more than saving power */
     err = esp_wifi_start();
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "wifi start: %s", esp_err_to_name(err));
@@ -200,7 +200,7 @@ esp_err_t net_wifi_scan(net_ap_t *aps, int max, int *found)
         esp_wifi_clear_ap_list();
         return ESP_ERR_NO_MEM;
     }
-    err = esp_wifi_scan_get_ap_records(&n, rec); /* уже отсортированы по RSSI */
+    err = esp_wifi_scan_get_ap_records(&n, rec); /* already sorted by RSSI */
     for (int i = 0; err == ESP_OK && i < n; i++) {
         strlcpy(aps[i].ssid, (char *)rec[i].ssid, sizeof(aps[i].ssid));
         memcpy(aps[i].bssid, rec[i].bssid, 6);

@@ -1,11 +1,12 @@
-"""Прогон камеры через плохую сеть: ``python -m stand.video.run``.
+"""A camera run over a bad network: ``python -m stand.video.run``.
 
-По очереди включает профили сети, записывает поток камеры и считает, что увидел зритель. До и
-после профилей — прогон без искажений: с первым сравнивается отставание картинки, второй
-показывает, что за время прогона ничего не уплыло.
+Turns on the network profiles one by one, records the camera stream and works out what the viewer
+saw. Before and after the profiles there is a run with no impairment: the lag of the picture is
+compared with the first one, the second one shows that nothing drifted during the run.
 
-Портится только трафик камеры к этому компьютеру, остальная сеть работает как обычно. Нужны обе
-платы, экран Measure на TestCard и ``sudo`` для ``tc``: сначала ``sudo -v`` в том же терминале.
+Only the traffic from the camera to this computer is impaired, the rest of the network works as
+usual. Needs both boards, the Measure screen on the TestCard and ``sudo`` for ``tc``: run
+``sudo -v`` in the same terminal first.
 """
 
 from __future__ import annotations
@@ -39,15 +40,15 @@ from stand.video.pattern.testcard import read_log
 from stand.video.viewer.mjpeg import Recorder
 
 RESULTS = Path(__file__).resolve().parents[2] / "results" / "video"
-INCOMPLETE = "_incomplete"  # прогон ещё идёт или был прерван
+INCOMPLETE = "_incomplete"  # the run is still going or was interrupted
 
-CLEAN = Profile("clean", "Без искажений", (Step(None, Impairment()),))
-CLEAN_AFTER = Profile("clean_after", "Без искажений, в конце", CLEAN.steps)
+CLEAN = Profile("clean", "No impairment", (Step(None, Impairment()),))
+CLEAN_AFTER = Profile("clean_after", "No impairment, at the end", CLEAN.steps)
 
 
 @dataclass(frozen=True)
 class ProfileRun:
-    """Что получилось на одном профиле."""
+    """What came out of one profile."""
 
     profile: Profile
     frames: list[ViewedFrame]
@@ -59,13 +60,13 @@ class ProfileRun:
 
     @property
     def total(self) -> ViewStats:
-        """От первого кадра до конца; ожидание первого кадра — отдельное число."""
+        """From the first frame to the end; the wait for the first frame is a separate number."""
         start = self.frames[0].arrived_us if self.frames else self.opened_us
         return measure(self.frames, start, self.closed_us)
 
     @property
     def steps(self) -> list[tuple[Step, ViewStats]]:
-        """То же по шагам профиля; у постоянного профиля шагов нет."""
+        """The same per step of the profile; a constant profile has no steps."""
         if self.profile.is_static:
             return []
         edges = [*self.step_starts_us, self.closed_us]
@@ -80,7 +81,7 @@ class ProfileRun:
 
     @property
     def recovery_ms(self) -> float | None:
-        """Восстановление после последнего полного обрыва, если он был."""
+        """Recovery after the last complete outage, if there was one."""
         ends = [
             self.step_starts_us[i + 1]
             for i, step in enumerate(self.profile.steps[:-1])
@@ -106,7 +107,7 @@ def run_profile(
     net.apply(Impairment())
     log = read_log(testcard, start=max(0, before.next - 2000 // before.period_ms))
     if log.session != before.session:
-        raise RuntimeError("экран Measure на TestCard перезапустили во время прогона")
+        raise RuntimeError("the Measure screen on the TestCard was restarted during the run")
 
     readings = pool.map(read_jpeg, [f.jpeg for f in recorder.frames], chunksize=16)
     frames = [
@@ -125,7 +126,7 @@ def run_profile(
     )
 
 
-# --- отчёт -------------------------------------------------------------------
+# --- report ------------------------------------------------------------------
 
 
 def _row(name: str, stats: ViewStats, clean: ViewStats, tail: str = "") -> str:
@@ -142,10 +143,10 @@ def _row(name: str, stats: ViewStats, clean: ViewStats, tail: str = "") -> str:
 
 
 HEADER = (
-    f"{'':<34} {'':>5} {'замир.':>8} {'стоит,':>6} {'макс.,':>7} {'отстаёт, мс':>17} "
-    f"{'пропало':>8} {'обры-':>6}\n"
-    f"{'профиль':<34} {'к/с':>5} {'в мин':>8} {'%':>6} {'с':>7} {'p50':>8} {'p95':>8} "
-    f"{'меток, %':>8} {'вов':>6}"
+    f"{'':<34} {'':>5} {'freezes':>8} {'frozen':>6} {'longest':>7} {'lag, ms':>17} "
+    f"{'lost':>8} {'':>6}\n"
+    f"{'profile':<34} {'fps':>5} {'per min':>8} {'%':>6} {'s':>7} {'p50':>8} {'p95':>8} "
+    f"{'tags, %':>8} {'breaks':>6}"
 )
 
 
@@ -154,9 +155,9 @@ def report(run: ProfileRun, clean: ViewStats) -> str:
     lines = [_row(run.profile.name, run.total, clean, f" {lost:>8} {run.breaks:>6}")]
     lines += [_row(f"  {step.impairment.describe()}", s, clean) for step, s in run.steps]
     if run.recovery_ms is not None:
-        lines.append(f"  видео вернулось через {run.recovery_ms / 1000:.1f} с после обрыва")
+        lines.append(f"  video came back {run.recovery_ms / 1000:.1f} s after the outage")
     if run.check.wrong:
-        lines.append(f"  ВНИМАНИЕ: {run.check.wrong} меток не сошлись с логом TestCard")
+        lines.append(f"  WARNING: {run.check.wrong} tags did not match the TestCard log")
     return "\n".join(lines)
 
 
@@ -199,7 +200,7 @@ def write_metrics(writer: MetricsWriter, run: ProfileRun, clean: ViewStats) -> N
 
 
 def write_frames(path: Path, run: ProfileRun) -> None:
-    """Кадры по одному: чтобы потом построить график или разобраться в странном числе."""
+    """Frames one by one: to draw a chart later or to look into a strange number."""
     with path.open("w", newline="", encoding="utf-8") as f:
         out = csv.writer(f)
         out.writerow(["camera_us", "arrived_us", "step", "tag", "next_share"])
@@ -210,7 +211,7 @@ def write_frames(path: Path, run: ProfileRun) -> None:
             out.writerow([frame.camera_us, frame.arrived_us, step, *tag])
 
 
-# --- запуск ------------------------------------------------------------------
+# --- running -----------------------------------------------------------------
 
 
 def _camera_status(camera: str) -> dict[str, Any]:
@@ -219,32 +220,32 @@ def _camera_status(camera: str) -> dict[str, Any]:
 
 
 def _wait_no_viewers(camera: str) -> dict[str, Any]:
-    """Второй зритель забирает часть канала и портит замер."""
+    """A second viewer takes a part of the bandwidth and spoils the measurement."""
     for _ in range(5):
         status = _camera_status(camera)
         if status["stream"]["clients"] == 0:
             return status
         time.sleep(1)
-    raise RuntimeError("камеру кто-то смотрит: закройте её страницу в браузере")
+    raise RuntimeError("somebody is watching the camera: close its page in the browser")
 
 
 def resolve(url: str) -> tuple[str, str]:
-    """IPv4 устройства и адрес с ним: mDNS тогда не нужен посреди прогона."""
+    """IPv4 of the device and the URL with it: mDNS is then not needed in the middle of a run."""
     parts = urlsplit(url)
     host = parts.hostname or url
     try:
         ip = socket.getaddrinfo(host, None, socket.AF_INET)[0][4][0]
     except OSError as e:
-        raise RuntimeError(f"{host} не находится в сети: устройство включено?") from e
+        raise RuntimeError(f"{host} is not found on the network: is the device on?") from e
     return str(ip), f"http://{ip}:{parts.port or 80}"
 
 
 def _interface_to(ip: str) -> str:
-    """Через какой интерфейс компьютер видит камеру."""
+    """The interface through which the computer sees the camera."""
     out = subprocess.run(["ip", "route", "get", ip], capture_output=True, text=True, check=True)
     found = re.search(r"\bdev (\S+)", out.stdout)
     if not found:
-        raise RuntimeError(f"не понял, через какой интерфейс доступна камера {ip}")
+        raise RuntimeError(f"could not tell which interface leads to the camera {ip}")
     return found[1]
 
 
@@ -252,46 +253,46 @@ def _check_clean(dev: str) -> None:
     left = subprocess.run(["tc", "qdisc", "show", "dev", dev], capture_output=True, text=True)
     if "ingress" in left.stdout:
         print(
-            f"ВНИМАНИЕ: правила остались, уберите их: sudo tc qdisc del dev {dev} ingress; "
+            f"WARNING: the rules are still on, remove them: sudo tc qdisc del dev {dev} ingress; "
             f"sudo ip link del ifb0; sudo ethtool -K {dev} gro on",
             file=sys.stderr,
         )
 
 
 def _start_worker() -> None:
-    cv2.setNumThreads(1)  # процессов и так по числу ядер
-    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C обрабатывает главный процесс
+    cv2.setNumThreads(1)  # there are already as many processes as cores
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # the main process handles Ctrl+C
 
 
 def result_dir(root: Path, run_id: str, name: str) -> Path:
-    """Папка прогона: ``<время старта>_<о чём прогон>``, без двоеточий в имени."""
+    """The run folder: ``<start time>_<what the run is about>``, no colons in the name."""
     return root / f"{run_id.replace(':', '-')}_{name}"
 
 
 def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, int]:
-    """Прогоняет профили по очереди. Возвращает папку прогона и число меток не из лога."""
-    # Закрыли терминал или остановили процесс — правила tc всё равно нужно убрать.
+    """Runs the profiles one by one. Returns the run folder and the count of tags not in the log."""
+    # The terminal was closed or the process stopped: the tc rules must be removed anyway.
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
     sudo = os.geteuid() != 0
     if sudo and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
-        raise RuntimeError("для tc нужны права: сначала выполните sudo -v в этом же терминале")
+        raise RuntimeError("tc needs root rights: run sudo -v in this terminal first")
     ip, camera = resolve(args.camera)
     testcard = resolve(args.testcard)[1]
     dev = args.dev or _interface_to(ip)
-    read_log(testcard, limit=1)  # экран Measure открыт?
+    read_log(testcard, limit=1)  # is the Measure screen open?
     status = _wait_no_viewers(camera)
     stream = status["stream"]
 
     run_id = new_run_id()
     done_dir = result_dir(args.out, run_id, args.name)
-    # Имя без пометки папка получит только в конце: прерванный прогон не сойдёт за настоящий.
+    # The folder loses the mark only at the end: an interrupted run cannot pass for a real one.
     out_dir = done_dir.with_name(done_dir.name + INCOMPLETE)
     out_dir.mkdir(parents=True)
     version = f"p4-camera-{status['fw']['version']}"
     minutes = sum(p.duration_s or args.seconds for p in profiles) / 60
-    print(f"камера {ip} через {dev}, {version}, {stream['width']}×{stream['height']} MJPEG")
-    print(f"профилей: {len(profiles)}, около {minutes:.0f} мин\n\n{HEADER}", flush=True)
+    print(f"camera {ip} via {dev}, {version}, {stream['width']}×{stream['height']} MJPEG")
+    print(f"profiles: {len(profiles)}, about {minutes:.0f} min\n\n{HEADER}", flush=True)
 
     clean: ViewStats | None = None
     wrong = 0
@@ -308,7 +309,7 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
                     if clean is None:
                         clean = run.total
                         if clean.lag_p50_ms is None:
-                            raise RuntimeError("даже без искажений камера не прислала кадров")
+                            raise RuntimeError("the camera sent no frames even with no impairment")
                     print(report(run, clean), flush=True)
                     write_metrics(writer, run, clean)
                     write_frames(out_dir / f"frames_{profile.name}.csv", run)
@@ -316,19 +317,19 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
         finally:
             _check_clean(dev)
     out_dir.rename(done_dir)
-    print(f"\nрезультаты: {done_dir}")
+    print(f"\nresults: {done_dir}")
     return done_dir, wrong
 
 
 def make_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m stand.video.run")
-    parser.add_argument("profiles", nargs="*", metavar="профиль", help="по умолчанию — все")
-    parser.add_argument("--camera", default="http://p4cam.local", help="адрес камеры")
-    parser.add_argument("--testcard", default="http://tcard.local", help="адрес TestCard")
-    parser.add_argument("--seconds", type=float, default=30, help="длина профиля без шагов")
-    parser.add_argument("--dev", help="интерфейс к камере; обычно определяется сам")
-    parser.add_argument("--name", help="о чём прогон, для имени папки: loss_vs_jitter")
-    parser.add_argument("--out", type=Path, default=RESULTS, help="куда писать")
+    parser.add_argument("profiles", nargs="*", metavar="profile", help="all by default")
+    parser.add_argument("--camera", default="http://p4cam.local", help="camera address")
+    parser.add_argument("--testcard", default="http://tcard.local", help="TestCard address")
+    parser.add_argument("--seconds", type=float, default=30, help="length of a stepless profile")
+    parser.add_argument("--dev", help="interface to the camera; usually found automatically")
+    parser.add_argument("--name", help="what the run is about, for the folder name: loss_vs_jitter")
+    parser.add_argument("--out", type=Path, default=RESULTS, help="where to write")
     return parser
 
 
@@ -337,23 +338,23 @@ def main(argv: list[str] | None = None) -> int:
     parser = make_parser()
     args = parser.parse_args(argv)
     if unknown := [name for name in args.profiles if name not in available]:
-        parser.error(f"нет профиля {', '.join(unknown)}; есть: {', '.join(available)}")
+        parser.error(f"no profile {', '.join(unknown)}; available: {', '.join(available)}")
     chosen = [available[name] for name in args.profiles or available]
     args.name = args.name or "_".join(args.profiles) or "all_profiles"
     if not re.fullmatch(r"[a-z0-9_]+", args.name):
-        parser.error("--name: только латинские строчные буквы, цифры и _")
+        parser.error("--name: only lowercase Latin letters, digits and _")
 
     try:
         _, wrong = run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
         return 1 if wrong else 0
     except KeyboardInterrupt:
-        print("\nостановлено, правила сети убраны", file=sys.stderr)
+        print("\nstopped, the network rules are removed", file=sys.stderr)
         return 130
     except subprocess.CalledProcessError as e:
-        print(f"ошибка: {' '.join(e.cmd)}: {(e.stderr or '').strip()}", file=sys.stderr)
+        print(f"error: {' '.join(e.cmd)}: {(e.stderr or '').strip()}", file=sys.stderr)
         return 1
     except (OSError, HTTPException, RuntimeError) as e:
-        print(f"ошибка: {e}", file=sys.stderr)
+        print(f"error: {e}", file=sys.stderr)
         return 1
 
 

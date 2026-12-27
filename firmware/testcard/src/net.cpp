@@ -1,5 +1,5 @@
-// Сеть: Wi-Fi, часы по NTP, прошивка по воздуху, веб-страница и HTTP API.
-// Без src/secrets.h собирается пустой: экран работает сам по себе.
+// Network: Wi-Fi, the clock over NTP, firmware over the air, the web page and the HTTP API.
+// Without src/secrets.h it builds empty: the screen works on its own.
 #include <sys/time.h>
 
 #include "app.h"
@@ -35,15 +35,15 @@ bool clockSynced() { return false; }
 #include <esp_wifi.h>
 #include <time.h>
 
-// ---------------- часы ----------------
+// ---------------- clock ----------------
 
 struct NtpState {
-  uint32_t syncs = 0;    // сколько раз сверились; 0 — времени верить нельзя
-  int64_t lastUs = 0;    // когда (esp_timer)
-  int32_t offsetUs = 0;  // насколько часы платы отставали перед последней сверкой (со второй)
+  uint32_t syncs = 0;    // how many times it was synced; 0: the time cannot be trusted
+  int64_t lastUs = 0;    // when (esp_timer)
+  int32_t offsetUs = 0;  // how far the board clock was behind before the last sync (from the second one on)
 };
 static NtpState ntp;
-static portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;  // пишет задача lwIP, читают остальные
+static portMUX_TYPE ntpMux = portMUX_INITIALIZER_UNLOCKED;  // written by the lwIP task, read by the others
 
 static NtpState ntpState() {
   portENTER_CRITICAL(&ntpMux);
@@ -59,20 +59,20 @@ static long ntpAge(const NtpState& s) {
 }
 
 static void onNtpSync(struct timeval* tv) {
-  // В плавном режиме часы к этому моменту ещё не подведены: разница и есть накопленная ошибка.
+  // In the smooth mode the clock has not been adjusted yet at this point: the difference is the accumulated error.
   const int64_t diff = tv->tv_sec * 1000000LL + tv->tv_usec - clockUs();
   portENTER_CRITICAL(&ntpMux);
   ntp.offsetUs = ntp.syncs ? int32_t(constrain(diff, (int64_t)INT32_MIN, (int64_t)INT32_MAX)) : 0;
   ntp.syncs++;
   ntp.lastUs = esp_timer_get_time();
   portEXIT_CRITICAL(&ntpMux);
-  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // дальше без скачков: точка и лог идут ровно
+  sntp_set_sync_mode(SNTP_SYNC_MODE_SMOOTH);  // no jumps from now on: the dot and the log run evenly
 }
 
 static void ntpStart() {
   if (sntp_enabled()) sntp_stop();
   sntp_set_time_sync_notification_cb(onNtpSync);
-  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);  // первая сверка ставит часы сразу
+  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);  // the first sync sets the clock at once
   configTzTime(TIME_ZONE, "pool.ntp.org", "time.google.com");
 }
 
@@ -94,14 +94,14 @@ String clockDetails() {
 }
 
 // ---------------- HTTP ----------------
-// Сервер из ESP-IDF, а не WebServer из Arduino: тот держит одного клиента за раз и ждёт молчащее
-// соединение 5 с, а браузер открывает такие заранее. Этот обслуживает несколько соединений и не
-// закрывает их после ответа, поэтому потерянный пакет не стоит нового подключения (1–3 с).
+// The server from ESP-IDF and not WebServer from Arduino: that one keeps one client at a time and waits 5 s for a silent
+// connection, and browsers open those in advance. This one serves several connections and does not close them after an
+// answer, so a lost packet does not cost a new connection (1–3 s).
 
 extern const uint8_t PAGE_START[] asm("_binary_src_www_index_html_start");
 extern const uint8_t PAGE_END[] asm("_binary_src_www_index_html_end");
 
-static std::atomic<uint32_t> wifiDrops{0};  // сколько раз пропадала сеть с запуска
+static std::atomic<uint32_t> wifiDrops{0};  // how many times the network was lost since startup
 
 static esp_err_t sendJson(httpd_req_t* req, const char* json, const char* code = HTTPD_200) {
   httpd_resp_set_status(req, code);
@@ -148,8 +148,8 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   return sendJson(req, json, code);
 }
 
-// Последний кадр измерения, который уже на дисплее. Отдельно от /api/status: страница спрашивает его
-// несколько раз в секунду, и ответ должен стоить плате как можно меньше.
+// The last measuring frame that is already on the display. Separate from /api/status: the page asks for it several
+// times a second, and the answer must cost the board as little as possible.
 static esp_err_t onLive(httpd_req_t* req) {
   char frame[176] = "null", json[288];
   const Screen screen = screenNow();
@@ -173,7 +173,7 @@ static esp_err_t sendError(httpd_req_t* req, const char* text) {
   return httpd_resp_sendstr(req, text);
 }
 
-// Команда принята, но экран ещё занят: 202 и состояние, какое есть.
+// The command is accepted, but the screen is still busy: 202 and the state as it is.
 static esp_err_t sendDone(httpd_req_t* req, bool done) { return sendStatus(req, done ? HTTPD_200 : "202 Accepted"); }
 
 static bool query(httpd_req_t* req, const char* key, char* value, size_t size) {
@@ -212,14 +212,14 @@ static esp_err_t onScreen(httpd_req_t* req) {
   }
   return sendError(req,
                    "name: menu, measure, coco, service, calibrate "
-                   "или картинка: red, green, blue, white, black, bars, gradients, grid "
-                   "или имя из /api/images\n");
+                   "or a picture: red, green, blue, white, black, bars, gradients, grid "
+                   "or a name from /api/images\n");
 }
 
 static esp_err_t onBrightness(httpd_req_t* req) {
   long percent;
   if (!queryNumber(req, "percent", percent) || percent < 1 || percent > 100)
-    return sendError(req, "percent: целое число от 1 до 100\n");
+    return sendError(req, "percent: an integer from 1 to 100\n");
   setBacklight(percent);
   return sendStatus(req);
 }
@@ -227,7 +227,7 @@ static esp_err_t onBrightness(httpd_req_t* req) {
 static esp_err_t onCocoInterval(httpd_req_t* req) {
   long seconds;
   if (!queryNumber(req, "seconds", seconds) || seconds < 1 || seconds > COCO_INTERVAL_MAX)
-    return sendError(req, "seconds: целое число от 1 до 3600\n");
+    return sendError(req, "seconds: an integer from 1 to 3600\n");
   setCocoInterval(seconds);
   return sendStatus(req);
 }
@@ -240,9 +240,9 @@ static esp_err_t onRestart(httpd_req_t* req) {
   return err;
 }
 
-// ---------------- картинки COCO ----------------
+// ---------------- COCO pictures COCO ----------------
 
-static char buf[4096];  // для длинных ответов: задача сервера одна
+static char buf[4096];  // for long answers: there is only one server task
 
 static esp_err_t onImages(httpd_req_t* req) {
   httpd_resp_set_type(req, "application/json");
@@ -256,7 +256,7 @@ static esp_err_t onImages(httpd_req_t* req) {
                     (unsigned)imageBytes(i));
     comma = ",";
     if (len > int(sizeof buf) - 100) {
-      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // клиент ушёл
+      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // the client has left
       len = 0;
     }
   }
@@ -273,15 +273,15 @@ static int queryImage(httpd_req_t* req) {
 static esp_err_t onImage(httpd_req_t* req) {
   size_t size;
   uint8_t* jpg = loadImage(queryImage(req), size);
-  if (!jpg) return sendError(req, "name: имя из /api/images\n");
+  if (!jpg) return sendError(req, "name: a name from /api/images\n");
   httpd_resp_set_type(req, "image/jpeg");
-  httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");  // миниатюры на странице
+  httpd_resp_set_hdr(req, "Cache-Control", "max-age=86400");  // thumbnails on the page
   const esp_err_t err = httpd_resp_send(req, (const char*)jpg, size);
   free(jpg);
   return err;
 }
 
-// Имя становится именем файла и попадает в JSON, поэтому только буквы, цифры и дефис.
+// The name becomes a file name and gets into JSON, so only letters, digits and hyphens.
 static bool imageNameOk(const char* name) {
   for (const char* c = name; *c; c++)
     if (!isalnum((unsigned char)*c) && *c != '-') return false;
@@ -292,20 +292,20 @@ static bool imageNameOk(const char* name) {
   return *name;
 }
 
-// Имя и JPEG из запроса. nullptr — не подошли, ответ уже отправлен, его результат в answer.
+// The name and the JPEG from the request. nullptr: they did not fit, the answer is already sent, its result is in answer.
 static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp_err_t& answer) {
   auto refuse = [&](const char* text) -> uint8_t* {
     answer = sendError(req, text);
     return nullptr;
   };
   if (!query(req, "name", name, sizeof name) || !imageNameOk(name))
-    return refuse("name: до 31 латинской буквы, цифры или дефиса; имена экранов заняты\n");
+    return refuse("name: up to 31 Latin letters, digits or hyphens; screen names are taken\n");
   const size_t size = req->content_len;
-  if (!size || size > 256 * 1024) return refuse("тело запроса: JPEG до 256 КБ\n");
+  if (!size || size > 256 * 1024) return refuse("request body: a JPEG up to 256 KB\n");
   uint8_t* jpg = (uint8_t*)ps_malloc(size);
-  if (!jpg) return refuse("не хватает памяти\n");
+  if (!jpg) return refuse("out of memory\n");
   size_t got = 0;
-  for (int quiet = 0; got < size && quiet < 5;) {  // тишина до 10 с: потери Wi-Fi
+  for (int quiet = 0; got < size && quiet < 5;) {  // up to 10 s of silence: Wi-Fi losses
     const int n = httpd_req_recv(req, (char*)jpg + got, size - got);
     if (n == HTTPD_SOCK_ERR_TIMEOUT) {
       quiet++;
@@ -319,8 +319,8 @@ static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp
   int w = 0, h = 0;
   if (got == size && imageSize(jpg, size, w, h) && w <= 320 && h <= 480) return jpg;
   free(jpg);
-  if (got == size) return refuse("нужен обычный (не прогрессивный) JPEG, ширина до 320, высота до 480\n");
-  answer = ESP_FAIL;  // соединение закроется
+  if (got == size) return refuse("an ordinary (not progressive) JPEG is needed, width up to 320, height up to 480\n");
+  answer = ESP_FAIL;  // the connection will be closed
   return nullptr;
 }
 
@@ -331,10 +331,10 @@ static esp_err_t onImageSave(httpd_req_t* req) {
   if (!jpg) return answer;
   const bool saved = saveImage(name, jpg, req->content_len);
   free(jpg);
-  return saved ? sendStatus(req) : sendError(req, "не записалось: скорее всего, кончилось место, см. free в /api/images\n");
+  return saved ? sendStatus(req) : sendError(req, "could not be saved: most likely out of space, see free in /api/images\n");
 }
 
-// Показать присланную картинку и не сохранять: так набор может быть любого размера, а flash не изнашивается.
+// Show the picture that was sent and do not save it: this way a set can be of any size, and the flash does not wear out.
 static esp_err_t onShow(httpd_req_t* req) {
   char name[IMAGE_NAME_SIZE];
   esp_err_t answer;
@@ -342,14 +342,14 @@ static esp_err_t onShow(httpd_req_t* req) {
   if (!jpg) return answer;
   keepSent(name, jpg, req->content_len);
   if (!showScreen(Screen::Picture, SENT_PICTURE)) return sendDone(req, false);
-  return pictureOk() ? sendStatus(req) : sendError(req, "этот JPEG не прочитался: файл испорчен\n");
+  return pictureOk() ? sendStatus(req) : sendError(req, "this JPEG could not be read: the file is damaged\n");
 }
 
-// Последняя присланная картинка: для живого вида на странице.
+// The last picture that was sent: for the live view on the page.
 static esp_err_t onSent(httpd_req_t* req) {
   size_t size;
   uint8_t* jpg = loadSent(size);
-  if (!jpg) return sendError(req, "картинок ещё не присылали\n");
+  if (!jpg) return sendError(req, "no pictures have been sent yet\n");
   httpd_resp_set_type(req, "image/jpeg");
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   const esp_err_t err = httpd_resp_send(req, (const char*)jpg, size);
@@ -358,11 +358,11 @@ static esp_err_t onSent(httpd_req_t* req) {
 }
 
 static esp_err_t onImageRemove(httpd_req_t* req) {
-  return removeImage(queryImage(req)) ? sendStatus(req) : sendError(req, "name: имя из /api/images\n");
+  return removeImage(queryImage(req)) ? sendStatus(req) : sendError(req, "name: a name from /api/images\n");
 }
 
-// Лог показа: from — с какого кадра (по умолчанию самый старый), limit — сколько (до 5000).
-// Следующий запрос — с from, равным номеру последнего полученного кадра плюс один.
+// The log of what was shown: from is the first frame (the oldest by default), limit is how many (up to 5000).
+// The next request has from equal to the number of the last received frame plus one.
 static esp_err_t onFrames(httpd_req_t* req) {
   const uint32_t session = measureSession, next = shownNext.load(std::memory_order_acquire);
   const uint32_t first = next > SHOWN_KEEP ? next - SHOWN_KEEP : 0;
@@ -387,7 +387,7 @@ static esp_err_t onFrames(httpd_req_t* req) {
     len += snprintf(buf + len, sizeof buf - len, "%s[%lu,%lu,%lld,%lu,%d]", n == from ? "" : ",", (unsigned long)n,
                     (unsigned long)(n % TAG_COUNT), (long long)f.us, (unsigned long)f.drawUs, f.synced);
     if (len > int(sizeof buf) - 100) {
-      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // клиент ушёл
+      if (httpd_resp_send_chunk(req, buf, len) != ESP_OK) return ESP_FAIL;  // the client has left
       len = 0;
     }
   }
@@ -398,11 +398,11 @@ static esp_err_t onFrames(httpd_req_t* req) {
 
 static void httpBegin() {
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-  cfg.core_id = 0;  // экран Measure рисуется на ядре 1
+  cfg.core_id = 0;  // the Measure screen is drawn on core 1
   cfg.stack_size = 8192;
   cfg.max_open_sockets = 8;
   cfg.max_uri_handlers = 16;
-  cfg.lru_purge_enable = true;  // места нет — закрыть самое давнее соединение, а не отказать новому
+  cfg.lru_purge_enable = true;  // no room: close the oldest connection instead of refusing the new one
   cfg.recv_wait_timeout = 2;
   cfg.send_wait_timeout = 3;
   httpd_handle_t server = nullptr;
@@ -430,18 +430,18 @@ static void httpBegin() {
   for (const auto& r : routes) httpd_register_uri_handler(server, &r);
 }
 
-// ---------------- Wi-Fi и прошивка по воздуху ----------------
+// ---------------- Wi-Fi and firmware over the air ----------------
 
-// Новая прошивка остаётся, только если вышла в сеть (см. netLoop). Иначе после перезагрузки
-// загрузчик вернёт прежнюю: плата в закрытом корпусе, до USB не добраться.
+// The new firmware stays only if it has come online (see netLoop). Otherwise the bootloader brings back the previous one
+// after a restart: the board is in a closed case, its USB is out of reach.
 extern "C" bool verifyRollbackLater() { return true; }
 
 void netBegin() {
   WiFi.setHostname(OTA_HOSTNAME);
   WiFi.mode(WIFI_STA);
-  WiFi.setSleep(false);  // со сном ответы приходят с задержкой до сотен мс, и часы уходят на столько же
-  // Без 802.11n: с ним эта плата теряла 15–45 % пакетов (сигнал −43 дБм, у камеры рядом потерь нет), с 11g — ни
-  // одного. 54 Мбит/с здесь с запасом.
+  WiFi.setSleep(false);  // with sleep the answers come up to hundreds of ms late, and the clock drifts by as much
+  // Without 802.11n: with it this board lost 15–45 % of packets (signal −43 dBm, the camera next to it loses none), with
+  // 11g not a single one. 54 Mbit/s is more than enough here.
   esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.printf("Wi-Fi: connecting to \"%s\"\n", WIFI_SSID);
@@ -449,7 +449,7 @@ void netBegin() {
 
   ArduinoOTA.setHostname(OTA_HOSTNAME);
   if (strlen(OTA_PASSWORD)) ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.setTimeout(5000);  // пауза в передаче до 20 с (четыре ожидания): с 1 с потери Wi-Fi её обрывали
+  ArduinoOTA.setTimeout(5000);  // a pause in the transfer of up to 20 s (four waits): with 1 s, Wi-Fi losses used to break it off
   ArduinoOTA.onStart([]() {
     Serial.println("OTA: start");
     otaBegin();
@@ -474,7 +474,7 @@ void netLoop() {
     if (online) wifiDrops++;
     if (online || !lostAt) lostAt = millis() | 1;
     online = false;
-    if (millis() - lostAt > 20000) {  // ядро Arduino переподключается само, но не после каждой ошибки
+    if (millis() - lostAt > 20000) {  // the Arduino core reconnects by itself, but not after every error
       Serial.println("Wi-Fi: retry");
       WiFi.reconnect();
       lostAt = millis() | 1;

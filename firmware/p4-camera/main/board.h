@@ -4,18 +4,18 @@
 
 #define BOARD_CORES 2
 
-/* Запускает датчик температуры и счёт загрузки ядер. Камере они не обязательны: не запустились —
- * в логе ошибка, в /api/status вместо чисел null. */
+/* Starts the temperature sensor and the core load counter. The camera can do without them: if they do not
+ * start, there is an error in the log and null instead of the numbers in /api/status. */
 void board_start(void);
 
-/* Загрузка ядра за последнюю секунду, %. -1 — данных нет. */
+/* Core load over the last second, %. -1: no data. */
 int board_cpu_load(int core);
 
-/* Температура кристалла, °C. false — датчик не ответил. */
+/* Die temperature, °C. false: the sensor did not answer. */
 bool board_temp(float *celsius);
 
-/* Почему плата запустилась: power_on, restart, crash, watchdog, brownout, usb, unknown. */
+/* Why the board started: power_on, restart, crash, watchdog, brownout, usb, unknown. */
 const char *board_reset_reason(void);
 
-/* Дата и время сборки: "26.12.2026 11:40", часы компьютера. Номер версии — PROJECT_VER в CMakeLists.txt. */
+/* Build date and time: "26.12.2026 11:40", by the computer clock. The version number is PROJECT_VER in CMakeLists.txt. */
 const char *board_built(void);

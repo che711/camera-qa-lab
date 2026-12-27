@@ -1,6 +1,6 @@
 #pragma once
-// Метки AprilTag семейства tag36h11: коды и порядок битов из AprilRobotics/apriltag v3.4.2, tag36h11.c.
-// Менять вручную нельзя: детектор на компьютере знает ровно эти коды.
+// AprilTag tags of the tag36h11 family: the codes and the bit order are from AprilRobotics/apriltag v3.4.2, tag36h11.c.
+// Do not edit by hand: the detector on the computer knows exactly these codes.
 
 /* Copyright (C) 2013-2016, The Regents of The University of Michigan.
 All rights reserved.
@@ -31,11 +31,11 @@ either expressed or implied, of the Regents of The University of Michigan.
 
 #include <stdint.h>
 
-static const int TAG_COUNT = 587;  // номера 0…586
+static const int TAG_COUNT = 587;  // numbers 0…586
 static const int TAG_BITS = 36;
-static const int TAG_BORDER = 8;   // сторона чёрного квадрата в клетках; вокруг нужна белая рамка в 1 клетку
+static const int TAG_BORDER = 8;   // side of the black square in cells; it needs a white margin of 1 cell around it
 
-// Клетка бита i внутри чёрного квадрата: столбец и строка (0…7), начиная с левого верхнего угла.
+// The cell of bit i inside the black square: column and row (0…7), starting from the top left corner.
 static const uint8_t TAG_BIT_X[TAG_BITS] = {1, 2, 3, 4, 5, 2, 3, 4, 3, 6, 6, 6, 6, 6, 5, 5, 5, 4,
                                            6, 5, 4, 3, 2, 5, 4, 3, 4, 1, 1, 1, 1, 1, 2, 2, 2, 3};
 static const uint8_t TAG_BIT_Y[TAG_BITS] = {1, 1, 1, 1, 1, 2, 2, 2, 3, 1, 2, 3, 4, 5, 2, 3, 4, 3,
@@ -142,5 +142,5 @@ static const uint64_t TAG_CODES[TAG_COUNT] = {
     0x2867718c7, 0x35815525b, 0x7cd35c550, 0x2164f73a0, 0xe8b772fe0,
 };
 
-// Белая ли клетка бита i у метки с этим кодом (старший бит — нулевой).
+// Whether the cell of bit i is white in the tag with this code (the highest bit is bit zero).
 static inline bool tagBitWhite(uint64_t code, int i) { return (code >> (TAG_BITS - 1 - i)) & 1; }

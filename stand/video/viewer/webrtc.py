@@ -1,7 +1,7 @@
-"""Зритель в браузере: открывает плеер MediaMTX и записывает всё, что тот получил по WebRTC.
+"""A viewer in the browser: opens the MediaMTX player and records all it received over WebRTC.
 
-Браузер — установленный Google Chrome: во встроенном Chromium из Playwright может не быть H.264.
-Запись внутри страницы ведёт ``webrtc.js``.
+The browser is the installed Google Chrome: the Chromium bundled with Playwright may lack H.264.
+The recording inside the page is done by ``webrtc.js``.
 """
 
 from __future__ import annotations
@@ -24,8 +24,8 @@ FIRST_FRAME_S = 20
 
 @dataclass(frozen=True)
 class BrowserFrame:
-    # Когда раскодированный кадр получил плеер, по часам компьютера, Unix. Время, которое кадр
-    # ждал в буфере браузера (jitter buffer), сюда уже входит.
+    # When the player got the decoded frame, by the computer clock, Unix. The time the frame waited
+    # in the browser's buffer (jitter buffer) is already included.
     arrived_us: int
     jpeg: bytes
 
@@ -33,18 +33,18 @@ class BrowserFrame:
 @dataclass(frozen=True)
 class Recording:
     frames: list[BrowserFrame]
-    # Последний getStats() каждого соединения: приём видео (inbound-rtp) и ``codec``. Больше одной
-    # записи — видео обрывалось, и плеер подключался заново.
+    # The last getStats() of every connection: video reception (inbound-rtp) and ``codec``. More
+    # than one entry means that the video broke off and the player connected again.
     stats: list[dict[str, Any]]
-    browser: str  # версия Chrome
+    browser: str  # Chrome version
 
 
 @contextmanager
 def _own_temp_dir() -> Iterator[None]:
-    """Временные файлы Playwright и Chrome — в папке, которую удаляем мы.
+    """Temporary files of Playwright and Chrome go to a folder that we delete.
 
-    Сами они убирают за собой, только если их не прервали: Ctrl+C во время запуска Chrome
-    оставлял в /tmp его профиль.
+    They clean up after themselves only if not interrupted: Ctrl+C while Chrome was starting used to
+    leave its profile in /tmp.
     """
     before = os.environ.get("TMPDIR")
     with tempfile.TemporaryDirectory(prefix="viewer-") as path:
@@ -59,10 +59,10 @@ def _own_temp_dir() -> Iterator[None]:
 
 
 def record(player_url: str, seconds: float) -> Recording:
-    """Записывает ``seconds`` секунд, считая от первого кадра. Не открылось — RuntimeError."""
+    """Records ``seconds`` seconds from the first frame on. RuntimeError if it did not open."""
     try:
         with _own_temp_dir(), sync_playwright() as playwright:
-            # Ctrl+C обрабатывает стенд: иначе браузер закрылся бы раньше, чем мы его закроем.
+            # The stand handles Ctrl+C: otherwise the browser would close before we close it.
             browser = playwright.chromium.launch(channel="chrome", handle_sigint=False)
             try:
                 page = browser.new_page()
@@ -75,7 +75,7 @@ def record(player_url: str, seconds: float) -> Recording:
             finally:
                 browser.close()
     except Error as e:
-        raise RuntimeError(f"зритель не получил видео: {e.message.splitlines()[0]}") from e
+        raise RuntimeError(f"the viewer got no video: {e.message.splitlines()[0]}") from e
     frames = [
         BrowserFrame(arrived_us=round(arrived_ms * 1000), jpeg=base64.b64decode(jpeg))
         for arrived_ms, jpeg in saved["frames"]

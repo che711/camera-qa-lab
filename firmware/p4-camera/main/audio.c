@@ -1,9 +1,9 @@
 /*
- * Аудио: ES8311 + NS4150B. Пины по схеме Waveshare ESP32-P4-WIFI6-DEV-KIT:
- *   I2S MCLK GPIO13, SCLK GPIO12, LRCK GPIO10, DSDIN GPIO9 (P4 -> кодек), ASDOUT GPIO11 (кодек -> P4)
- *   PA_CTRL GPIO53: усилитель NS4150B, активный уровень высокий. Пока в джек 3.5 мм вставлены
- *   наушники, схема на плате держит усилитель выключенным, и динамик молчит.
- * GPIO53 выведен и на гребёнку: ничего на него не вешайте.
+ * Audio: ES8311 + NS4150B. Pins from the Waveshare ESP32-P4-WIFI6-DEV-KIT schematic:
+ *   I2S MCLK GPIO13, SCLK GPIO12, LRCK GPIO10, DSDIN GPIO9 (P4 -> codec), ASDOUT GPIO11 (codec -> P4)
+ *   PA_CTRL GPIO53: the NS4150B amplifier, active high. While headphones are plugged into the 3.5 mm
+ *   jack, the circuit on the board keeps the amplifier off, and the speaker is silent.
+ * GPIO53 is on the pin header too: do not connect anything to it.
  */
 #include "audio.h"
 
@@ -24,8 +24,8 @@
 #define AUD_MCLK  13
 #define AUD_SCLK  12
 #define AUD_LRCK  10
-#define AUD_DOUT  9   /* DSDIN кодека */
-#define AUD_DIN   11  /* ASDOUT кодека */
+#define AUD_DOUT  9   /* DSDIN of the codec */
+#define AUD_DIN   11  /* ASDOUT of the codec */
 #define AUD_PA    53
 
 #define AUD_RATE  16000
@@ -34,8 +34,8 @@
 static const char *TAG = "audio";
 
 static esp_codec_dev_handle_t s_dev;
-/* Один звук или запись за раз. Двоичный семафор, а не мьютекс: тон занимает его в HTTP-обработчике,
- * а отпускает задача tone_task, мьютекс FreeRTOS так не умеет (assert в xTaskPriorityDisinherit). */
+/* One sound or recording at a time. A binary semaphore, not a mutex: a tone takes it in the HTTP handler and
+ * tone_task releases it, a FreeRTOS mutex cannot do that (assert in xTaskPriorityDisinherit). */
 static SemaphoreHandle_t s_lock;
 
 typedef struct {
@@ -51,7 +51,7 @@ esp_err_t audio_init(i2c_master_bus_handle_t bus)
 {
     i2s_chan_handle_t tx = NULL, rx = NULL;
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-    chan_cfg.auto_clear = true; /* в паузах — тишина, а не повтор последнего буфера */
+    chan_cfg.auto_clear = true; /* silence in the pauses instead of repeating the last buffer */
     ESP_RETURN_ON_ERROR(i2s_new_channel(&chan_cfg, &tx, &rx), TAG, "i2s channel");
 
     i2s_std_config_t std_cfg = {
@@ -87,7 +87,7 @@ esp_err_t audio_init(i2c_master_bus_handle_t bus)
     };
     const audio_codec_if_t *codec_if = es8311_codec_new(&es_cfg);
     if (!codec_if) {
-        ESP_LOGE(TAG, "CHECK AUDIO: FAIL, ES8311 не отвечает (I2C 0x18)");
+        ESP_LOGE(TAG, "CHECK AUDIO: FAIL, ES8311 does not answer (I2C 0x18)");
         return ESP_ERR_NOT_FOUND;
     }
     esp_codec_dev_cfg_t dev_cfg = {
@@ -121,11 +121,11 @@ static void tone_task(void *arg)
     tone_job_t job = *(tone_job_t *)arg;
     free(arg);
 
-    enum { CHUNK = AUD_RATE / 50 }; /* 20 мс */
+    enum { CHUNK = AUD_RATE / 50 }; /* 20 ms */
     int16_t *buf = heap_caps_malloc(CHUNK * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     if (buf && open_dev(job.volume) == ESP_OK) {
         const int total = job.ms * AUD_RATE / 1000;
-        const int fade = AUD_RATE / 100; /* 10 мс на нарастание и спад: без щелчков */
+        const int fade = AUD_RATE / 100; /* 10 ms of fade in and fade out: no clicks */
         double phase = 0;
         int f_to = job.freq_to > 0 ? job.freq_to : job.freq;
         for (int n = 0; n < total; n += CHUNK) {
@@ -147,14 +147,14 @@ static void tone_task(void *arg)
             }
             esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
         }
-        /* дописать тишину, чтобы хвост успел выйти из DMA до выключения усилителя */
+        /* add silence, so the tail leaves the DMA before the amplifier is turned off */
         memset(buf, 0, CHUNK * sizeof(int16_t));
         for (int i = 0; i < 5; i++) {
             esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
         }
         esp_codec_dev_close(s_dev);
     } else {
-        ESP_LOGE(TAG, "tone: не удалось открыть кодек");
+        ESP_LOGE(TAG, "tone: could not open the codec");
     }
     free(buf);
     xSemaphoreGive(s_lock);
@@ -204,7 +204,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
     esp_err_t err = rec ? open_dev(volume) : ESP_ERR_NO_MEM;
     if (err == ESP_OK) {
         enum { CHUNK = AUD_RATE / 50 };
-        /* первые 100 мс после включения АЦП — переходный процесс, их не считаем */
+        /* the first 100 ms after the ADC is turned on are a transient, they do not count */
         int16_t skip[CHUNK];
         for (int i = 0; i < 5; i++) {
             esp_codec_dev_read(s_dev, skip, sizeof(skip));
@@ -225,7 +225,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
         }
         mean /= n;
         for (int i = 0; i < n; i++) {
-            double v = rec[i] - mean; /* без постоянной составляющей */
+            double v = rec[i] - mean; /* without the DC component */
             sum2 += v * v;
             int a = abs(rec[i]);
             peak = a > peak ? a : peak;

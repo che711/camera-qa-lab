@@ -1,134 +1,134 @@
-# Кожух v5: как собрать большой закрытый корпус стенда
+# Enclosure v5: how to assemble the large closed enclosure of the stand
 
-Кожух закрывает весь [стенд](../stand/README.md) от света комнаты, наружу выходят только кабели. Он состоит из двух частей:
+The enclosure shields the whole [stand](../stand/README.md) from the light of the room, only the cables come out. It has two halves:
 
-- **лоток** — низ из трёх секций, к нему привинчена направляющая;
-- **колпак** — стенки, торцы и крыша, свинченные вместе. Он надевается на лоток сверху и держится на магнитах в углах.
+- the **tray**: a bottom of three sections with the rail screwed to it;
+- the **hood**: walls, end panels and a roof screwed together. It goes onto the tray from above and is held by magnets in the corners.
 
-Снаружи 322 × 136 × 196 мм без ножек. **Кожух ещё не напечатан:** посадки проверены только в 3D-модели.
+Outside it is 322 × 136 × 196 mm without the pads. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
 
-Есть и [узкий вариант Camera Lab](../enclosure-camera-lab/README.md), 318 × 110 × 173 мм (с ручками на торцах длина 366 мм). Для него нужны другие адаптеры, и камера там стоит разъёмом RJ45 вниз.
+There is also a [narrow variant, Camera Lab](../enclosure-camera-lab/README.md), 318 × 110 × 173 mm (366 mm long with the handles on the end panels). It needs different adapters, and the camera stands there with the RJ45 connector down.
 
-![Детали кожуха отдельно друг от друга: три секции лотка внизу, две стенки из трёх панелей, экраны, торцы, кабельные вводы и три крыши](../../images/enclosure_v5_exploded.png)
+![Parts of the enclosure apart from each other: three tray sections at the bottom, two walls of three panels, baffles, end panels, cable glands and three roofs](../../images/enclosure_v5_exploded.png)
 
-*Подписи — имена файлов без `enclosure_` и `.stl`. Одинаковый цвет — один вид деталей. Не показан девятый экран, он стоит под средней крышей.*
+*The labels are file names without `enclosure_` and `.stl`. The same color means the same kind of part. The ninth baffle is not shown, it is under the middle roof.*
 
-## Что напечатать
+## What to print
 
-Весь кожух лежит на пластинах 8–26 проекта [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) для Bambu Lab A1 mini. По расчёту это около 29 ч и 0.9 кг пластика.
+The whole enclosure is on plates 8–26 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) for the Bambu Lab A1 mini. The estimate is about 29 h and 0.9 kg of plastic.
 
-| Деталь | Сколько | Пластины |
+| Part | Quantity | Plates |
 |---|---|---|
-| `enclosure_gland` — половина кабельного ввода | 4 | 8 |
-| `enclosure_shade` — световой экран | 9 | 8–12 |
-| `enclosure_base` — лоток, крайняя секция | 2 | 13, 14 |
-| `enclosure_base_mid` — лоток, средняя секция | 1 | 15 |
-| `enclosure_roof` — крыша над концами | 2 | 16, 17 |
-| `enclosure_roof_mid` — крыша посередине | 1 | 18 |
-| `enclosure_side_a`, `enclosure_side_b`, `enclosure_side_mid` — панели стенок | по 2 | 19–24 |
-| `enclosure_end` — торец | 2 | 25, 26 |
+| `enclosure_gland`: half of a cable gland | 4 | 8 |
+| `enclosure_shade`: light baffle | 9 | 8–12 |
+| `enclosure_base`: tray, end section | 2 | 13, 14 |
+| `enclosure_base_mid`: tray, middle section | 1 | 15 |
+| `enclosure_roof`: roof over the ends | 2 | 16, 17 |
+| `enclosure_roof_mid`: roof in the middle | 1 | 18 |
+| `enclosure_side_a`, `enclosure_side_b`, `enclosure_side_mid`: wall panels | 2 each | 19–24 |
+| `enclosure_end`: end panel | 2 | 25, 26 |
 
-- **Пластик — чёрный матовый** для всех деталей. Светлый пропускает и отражает свет внутрь.
-- **Начните с пластины 8.** На ней вводы и один экран: проверьте, подходят ли отверстия под ваши кабели и втулки.
-- **Тонкие панели** отрываются от стола углами. Вымойте стол и не открывайте окно во время печати.
+- **The plastic is matte black** for all the parts. A light one lets light in and reflects it.
+- **Start with plate 8.** It has the glands and one baffle: check whether the holes fit your cables and inserts.
+- **Thin panels** lift off the bed at the corners. Wash the bed and keep the window closed while printing.
 
-Кроме кожуха нужны пластины 1–3, 5 и 6: направляющая, каретки, стойки и корпуса устройств. Лапы с пластины 4 не нужны.
+Besides the enclosure you need plates 1–3, 5 and 6: the rail, the carriages, the uprights and the cases of the devices. The feet from plate 4 are not needed.
 
-## Что купить
+## What to buy
 
-Втулка — латунная гайка с насечкой. Её вплавляют паяльником в отверстие детали, и винт держится в металле, а не в пластике.
+An insert is a knurled brass nut. It is melted into a hole in the part with a soldering iron, and the screw then holds in metal instead of plastic.
 
-| Что | Сколько | Куда |
+| What | Quantity | Where |
 |---|---|---|
-| Втулки M3 под отверстие Ø4, длиной до 5.5 мм | 68 | лоток 8, крыши 22, стенки 20, экраны 18 |
-| Винты M3 × 8, полукруглая или цилиндрическая головка | 42 | колпак 24, экраны 18 |
-| Винты M3 × 12, цилиндрическая головка | 26 | стыки: лоток 8, стенки 12, крыши 6 |
-| Винты M3 × 10, потайная головка, не длиннее 12 мм | 6 | дно к направляющей |
-| Магниты 6 × 2 мм | 16 | углы, по 2 в гнездо |
-| Ножки самоклеящиеся Ø10 мм | 8 | углубления в дне |
-| Чёрный поролон или лента | — | пустые отверстия вводов |
+| M3 inserts for a Ø4 hole, up to 5.5 mm long | 68 | tray 8, roofs 22, walls 20, baffles 18 |
+| M3 × 8 screws, button or socket head | 42 | hood 24, baffles 18 |
+| M3 × 12 screws, socket head | 26 | joints: tray 8, walls 12, roofs 6 |
+| M3 × 10 screws, countersunk head, not longer than 12 mm | 6 | bottom to the rail |
+| Magnets 6 × 2 mm | 16 | corners, 2 per pocket |
+| Self-adhesive pads Ø10 mm | 8 | recesses in the bottom |
+| Black foam or tape | — | empty holes of the glands |
 
-Крепёж самой направляющей, кареток и стоек перечислен в [README стенда](../stand/README.md#что-купить).
+The fasteners of the rail itself, the carriages and the uprights are listed in the [README of the stand](../stand/README.md#what-to-buy).
 
-Нужны паяльник, шестигранники под M3 и M4 (один короткий, Г-образный) и маркер.
+You need a soldering iron, hex keys for M3 and M4 (one of them short, L-shaped) and a marker.
 
-## Сборка
+## Assembly
 
-### 1. Втулки и магниты
+### 1. Inserts and magnets
 
-1. Вплавьте втулки заподлицо. Правило простое: отверстие Ø4 — под втулку, Ø3.4 — под винт.
-2. Вставьте по два магнита в четыре угла лотка, во всех углах одним и тем же полюсом вверх.
-3. Приложите к ним сверху ещё по два магнита: они сами повернутся нужной стороной. Отметьте маркером сторону, которая прилипла к лотку. Запрессуйте эти пары в нижние углы `side_a` и `side_b` отметкой **наружу**, и колпак будет притягиваться, а не отталкиваться.
+1. Melt the inserts in flush. The rule is simple: a Ø4 hole is for an insert, a Ø3.4 hole is for a screw.
+2. Put two magnets into each of the four corners of the tray, with the same pole up in all the corners.
+3. Put two more magnets on top of each pair: they turn the right way by themselves. Mark the side that stuck to the tray with a marker. Press these pairs into the bottom corners of `side_a` and `side_b` with the mark facing **out**, and the hood will be attracted, not repelled.
 
-### 2. Направляющая
+### 2. Rail
 
-Соберите её по шагам 1–4 из [README стенда](../stand/README.md#сборка), но без лап. Обе каретки и упоры поставьте **сейчас**: в лотке к упорам уже не подобраться.
+Assemble it following steps 1–4 of the [README of the stand](../stand/README.md#assembly), but without the feet. Put on both carriages and the end stops **now**: in the tray the end stops are out of reach.
 
-### 3. Лоток
+### 3. Tray
 
-1. Положите секции в ряд: `base`, `base_mid`, `base`. Крайние секции одинаковые, вторая развёрнута. Вырезы под кабели должны оказаться снаружи, на концах.
-2. Стяните каждый стык четырьмя винтами M3 × 12. Два вкручиваются с одной стороны стыка, два с другой. Нужен Г-образный шестигранник: прямой отвёртке мешает соседняя стенка.
-3. Положите направляющую на опоры в середине дна.
-4. Переверните и привинтите дно к направляющей шестью потайными винтами M3 × 10. Приклейте ножки.
+1. Lay the sections in a row: `base`, `base_mid`, `base`. The end sections are identical, the second one is turned around. The cutouts for the cables must be on the outside, at the ends.
+2. Pull each joint together with four M3 × 12 screws. Two go in from one side of the joint, two from the other. You need an L-shaped hex key: the neighboring wall is in the way of a straight screwdriver.
+3. Lay the rail on the supports in the middle of the bottom.
+4. Turn it over and screw the bottom to the rail with six countersunk M3 × 10 screws. Stick on the pads.
 
-### 4. Две длинные стенки
+### 4. Two long walls
 
-Стенки одинаковые, соберите две.
+The walls are identical, assemble two.
 
-1. Положите панели на стол сотами вниз, рёбрами вверх, краем под крышу от себя. В таком положении слева направо идут `side_b`, `side_mid`, `side_a`. Снаружи порядок обратный: A, средняя, B, как на картинке.
-2. Проверьте среднюю панель: край со втулками смотрит на `side_b`, край с отверстиями — на `side_a`.
-3. Стяните каждый стык тремя винтами M3 × 12. Головки — на одном стыке в `side_b`, на другом в `side_mid`.
+1. Lay the panels on the table, honeycomb down, ribs up, the roof edge away from you. In this position the order from left to right is `side_b`, `side_mid`, `side_a`. From the outside the order is reversed: A, middle, B, as in the picture.
+2. Check the middle panel: the edge with the inserts faces `side_b`, the edge with the holes faces `side_a`.
+3. Pull each joint together with three M3 × 12 screws. The heads are in `side_b` on one joint and in `side_mid` on the other.
 
-### 5. Крыша
+### 5. Roof
 
-Положите крыши на стол наружной стороной вниз: `roof`, `roof_mid`, `roof`. Стяните каждый стык тремя винтами M3 × 12.
+Lay the roofs on the table with the outer side down: `roof`, `roof_mid`, `roof`. Pull each joint together with three M3 × 12 screws.
 
-### 6. Световые экраны
+### 6. Light baffles
 
-Поставьте экраны изнутри, бобышками к панели. Каждый держат два винта M3 × 8 снаружи:
+Put the baffles on from the inside, bosses toward the panel. Each one is held by two M3 × 8 screws from the outside:
 
-- шесть — на боковые панели;
-- два — на торцы;
-- один — под `roof_mid`.
+- six on the side panels;
+- two on the end panels;
+- one under `roof_mid`.
 
-Делайте это только после стыков: экран закрывает их средние винты.
+Do this only after the joints: a baffle covers their middle screws.
 
-### 7. Колпак
+### 7. Hood
 
-1. Привинтите длинные стенки к крыше, по шесть винтов M3 × 8 на стенку. Экраны смотрят внутрь. Стенки развёрнуты друг относительно друга, поэтому напротив `side_a` стоит `side_b`.
-2. Привинтите торцы, тоже по шесть винтов: четыре в стенки и два в крышу.
-3. Примерьте колпак на лоток. Углы должны притянуться.
+1. Screw the long walls to the roof, six M3 × 8 screws per wall. The baffles face inward. The walls are turned relative to each other, so `side_b` is opposite `side_a`.
+2. Screw on the end panels, six screws each as well: four into the walls and two into the roof.
+3. Try the hood on the tray. The corners must pull together.
 
-### 8. Устройства
+### 8. Devices
 
-![Стенд внутри кожуха: слева камера, справа TestCard; передняя стенка и крыша сняты](../../images/stand.png)
+![The stand inside the enclosure: the camera on the left, the TestCard on the right; the front wall and the roof are removed](../../images/stand.png)
 
-*Передняя стенка и крыша на картинке сняты. На TestCard надет держатель фотодиода, для обычных тестов он не нужен.*
+*The front wall and the roof are removed in the picture. The TestCard wears the photodiode holder, the ordinary tests do not need it.*
 
-Поставьте стойки, адаптеры и корпуса по шагам 5–7 из [README стенда](../stand/README.md#сборка). Для этого кожуха:
+Install the uprights, adapters and cases following steps 5–7 of the [README of the stand](../stand/README.md#assembly). For this enclosure:
 
-- **высота** — обе риски на **85**, это самая длинная риска на стойке;
-- **камера** — каретка на **52** или **62**, разъём RJ45 вверху;
-- **TestCard** — каретка на **188**, надпись вверху.
+- **height**: both marks at **85**, the longest mark on the upright;
+- **camera**: carriage at **52** or **62**, RJ45 connector at the top;
+- **TestCard**: carriage at **188**, label at the top.
 
-### 9. Кабели и колпак
+### 9. Cables and hood
 
-1. Вставьте нижнюю половину ввода `gland` в вырез на торце лотка.
-2. Уложите кабели: Ethernet — в отверстие Ø6.2, кабели USB — в отверстия Ø4.5. Кабели камеры выходят с её стороны, кабель TestCard — со своей.
-3. Накройте верхней половиной ввода. Пустые отверстия закройте чёрным поролоном или лентой.
-4. Опустите колпак строго сверху.
+1. Put the lower half of the `gland` into the cutout at the end of the tray.
+2. Lay in the cables: Ethernet into the Ø6.2 hole, USB cables into the Ø4.5 holes. The camera cables come out on its side, the TestCard cable on its own.
+3. Cover them with the upper half of the gland. Close the empty holes with black foam or tape.
+4. Lower the hood straight down from above.
 
-Переносите кожух только за лоток: колпак держат одни магниты.
+Carry the enclosure only by the tray: the hood is held by magnets alone.
 
-## Проверка и ограничения
+## Checks and limits
 
-- **Высота.** Ниже 83 не опускается TestCard. Выше 85 проверьте, помещается ли штекер Ethernet над камерой: на высоте 85 там 38 мм.
-- **Стыки секций.** Не ставьте камеру так, чтобы её разъёмы попали на 91–103 мм по шкале. Там внутрь выступают рёбра, и штекер в них упрётся.
-- **Штекер USB-C** — прямой, до 28 мм вместе с хвостовиком. Если длиннее, возьмите угловой.
-- **Свет.** Откройте на TestCard чёрную картинку и сравните кадр камеры при включённом и выключенном свете в комнате. Разницы быть не должно.
-- **Нагрев.** Оставьте камеру и TestCard работать на час под колпаком и посмотрите `chip_temp_c` на странице <http://p4cam.local/api/status>. Сравните со значением без колпака.
-- **Wi-Fi.** Сравните `rssi_avg` с колпаком и без него: <http://p4cam.local/api/test/wifi>.
+- **Height.** The TestCard does not go below 83. Above 85, check whether the Ethernet plug fits above the camera: at a height of 85 there are 38 mm.
+- **Joints of the sections.** Do not place the camera so that its connectors are at 91–103 mm on the scale. Ribs stick out inward there, and a plug would run into them.
+- **USB-C plug**: straight, up to 28 mm including the strain relief. If it is longer, use an angled one.
+- **Light.** Open the black picture on the TestCard and compare the camera frame with the light in the room on and off. There must be no difference.
+- **Heat.** Let the camera and the TestCard run for an hour under the hood and look at `chip_temp_c` on the page <http://p4cam.local/api/status>. Compare it with the value without the hood.
+- **Wi-Fi.** Compare `rssi_avg` with and without the hood: <http://p4cam.local/api/test/wifi>.
 
-Исходник `stand_enclosure.sc` хранится только на компьютере автора: файлы `*.sc` не попадают в git.
+The source `stand_enclosure.sc` is kept only on the author's computer: `*.sc` files are not in git.
 
-Лицензия — [CC BY-SA 4.0](../LICENSE).
+License: [CC BY-SA 4.0](../LICENSE).

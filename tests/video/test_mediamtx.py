@@ -23,5 +23,5 @@ def test_says_how_to_download():
 def test_does_not_mistake_another_server_for_its_own(monkeypatch):
     with socket.create_server(("127.0.0.1", 0)) as other:
         monkeypatch.setattr(mediamtx, "_RTSP", f"127.0.0.1:{other.getsockname()[1]}")
-        with pytest.raises(RuntimeError, match="занят"), MediaMTX(Path("/bin/true")):
+        with pytest.raises(RuntimeError, match="is taken"), MediaMTX(Path("/bin/true")):
             pass

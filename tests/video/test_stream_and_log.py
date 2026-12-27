@@ -16,7 +16,7 @@ def part(seq: int, jpeg: bytes) -> bytes:
 
 
 def test_parses_stream_and_drops_unfinished_frame():
-    # Внутри JPEG могут встретиться и переводы строк, и сама граница.
+    # A JPEG may contain both line breaks and the boundary itself.
     first = b"\xff\xd8\r\n--frame\r\n\r\n\xff\xd9"
     data = part(7, first) + part(9, b"second") + part(10, b"cut off")[:-3]
     clock = itertools.count(500)
@@ -54,7 +54,7 @@ def test_log_needs_measure_screen(monkeypatch):
         read_log("http://tcard")
 
 
-CLOCK_SHIFT_US = -1_798_000_000_000_000  # у камеры часы от включения, у TestCard — Unix
+CLOCK_SHIFT_US = -1_798_000_000_000_000  # the camera counts from power-on, the TestCard is Unix
 
 
 def shown(count: int) -> list[ShownFrame]:
@@ -63,7 +63,7 @@ def shown(count: int) -> list[ShownFrame]:
 
 
 def seen_by_camera(log: list[ShownFrame], first: int, last: int) -> list[tuple[int, TagReading]]:
-    """Камера 30 к/с: видит метку, которая была на экране 20 мс назад."""
+    """A 30 fps camera: sees the tag that was on the screen 20 ms ago."""
     readings = []
     at = log[first].shown_us + 20_000
     while at < log[last].shown_us + 20_000:
@@ -74,19 +74,19 @@ def seen_by_camera(log: list[ShownFrame], first: int, last: int) -> list[tuple[i
 
 
 def test_all_readings_match_log_even_when_tags_repeat():
-    log = shown(1500)  # номера меток успевают повториться дважды
+    log = shown(1500)  # the tag numbers have time to repeat twice
     readings = seen_by_camera(log, 400, 1400)
     check = check_against_log(readings, log, first=395, period_ms=50)
     assert (check.matched, check.wrong) == (len(readings), 0)
     assert (check.shown, check.seen) == (1000, 1000)
     low, high = check.spread_ms
-    assert high - low <= 50  # метка висит на экране один период
+    assert high - low <= 50  # a tag stays on the screen for one period
 
 
 def test_wrong_readings_are_counted():
     log = shown(300)
     readings = seen_by_camera(log, 100, 200)
-    for i, error in ((10, 2), (20, -40), (30, 450)):  # 450: такой метки в логе нет
+    for i, error in ((10, 2), (20, -40), (30, 450)):  # 450: there is no such tag in the log
         at, reading = readings[i]
         readings[i] = (at, TagReading((reading.first + error) % TAG_COUNT, 0.0, 0.0))
     check = check_against_log(readings, log, first=100, period_ms=50)

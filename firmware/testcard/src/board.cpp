@@ -1,11 +1,11 @@
-// Плата: версия прошивки, загрузка ядер, температура, причина перезагрузки.
+// The board: firmware version, core load, temperature, reset reason.
 #include <driver/temp_sensor.h>
 #include <esp_system.h>
 
 #include "app.h"
 
-// Поднимайте номер, когда меняете прошивку. Дату сборки подставляет platformio.ini.
-const char FIRMWARE_VERSION[] = "1.8.0";
+// Raise the number when you change the firmware. platformio.ini puts in the build date.
+const char FIRMWARE_VERSION[] = "1.8.1";
 
 #ifndef BUILD_DATE
 #define BUILD_DATE __DATE__
@@ -17,13 +17,13 @@ const char FIRMWARE_VERSION[] = "1.8.0";
 #endif
 const char FIRMWARE_BUILT[] = TEXT(BUILD_DATE) " " TEXT(BUILD_TIME);
 
-// ---------------- загрузка ядер ----------------
-// Учёт времени задач в ядре Arduino выключен при его сборке, поэтому загрузку считаем выборкой:
-// таймер смотрит, что выполняет каждое ядро. Занято — всё, кроме задачи простоя.
-// 997 мкс, а не 1 мс: иначе выборка шла бы в ногу с системным тиком, по которому просыпаются
-// задачи, и короткая работа сразу после тика в неё не попадала бы.
+// ---------------- core load ----------------
+// The Arduino core is built with task time accounting off, so the load is measured by sampling: a timer looks at
+// what each core is running. Anything but the idle task counts as busy.
+// 997 us and not 1 ms: otherwise the sampling would run in step with the system tick that wakes up the tasks, and
+// it would miss short work right after a tick.
 
-static const int SAMPLE_US = 997, SAMPLES = 1000;  // окно — около секунды
+static const int SAMPLE_US = 997, SAMPLES = 1000;  // the window is about a second
 static TaskHandle_t idleTask[2];
 static std::atomic<int> load[2];
 
@@ -40,7 +40,7 @@ static void IRAM_ATTR sampleCpu() {
 
 int cpuLoad(int core) { return load[core]; }
 
-// ---------------- остальное ----------------
+// ---------------- the rest ----------------
 
 static uint32_t appBytes;
 uint32_t appSize() { return appBytes; }
@@ -52,7 +52,7 @@ float chipTemp() {
 
 const char* resetReason() {
   switch (esp_reset_reason()) {
-    case ESP_RST_POWERON: return "power_on";  // и кнопка RST: чип их не различает
+    case ESP_RST_POWERON: return "power_on";  // the RST button too: the chip cannot tell them apart
     case ESP_RST_SW: return "restart";
     case ESP_RST_PANIC: return "crash";
     case ESP_RST_INT_WDT:
@@ -64,11 +64,11 @@ const char* resetReason() {
 }
 
 void boardBegin() {
-  appBytes = ESP.getSketchSize();  // читает всю прошивку из flash, поэтому один раз
+  appBytes = ESP.getSketchSize();  // reads the whole firmware from flash, so only once
   temp_sensor_set_config(TSENS_CONFIG_DEFAULT());
   temp_sensor_start();
   for (int core = 0; core < 2; core++) idleTask[core] = xTaskGetIdleTaskHandleForCPU(core);
-  hw_timer_t* timer = timerBegin(0, 80, true);  // 80 МГц / 80 = 1 мкс
+  hw_timer_t* timer = timerBegin(0, 80, true);  // 80 MHz / 80 = 1 us
   timerAttachInterrupt(timer, sampleCpu, false);
   timerAlarmWrite(timer, SAMPLE_US, true);
   timerAlarmEnable(timer);

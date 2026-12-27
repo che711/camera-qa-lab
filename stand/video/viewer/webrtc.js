@@ -1,15 +1,15 @@
-// Запись видео внутри страницы плеера. webrtc.py вставляет этот файл до загрузки страницы.
+// Recording the video inside the player page. webrtc.py injects this file before the page loads.
 //
-// Сам плеер не меняется: каждое его соединение WebRTC запоминается, а кадры берутся из видеодорожки
-// уже раскодированными, ровно тогда, когда их получает и тег <video>. Событие <video>
-// requestVideoFrameCallback не подошло: оно срабатывает не на каждый кадр.
+// The player itself is not changed: every WebRTC connection it makes is remembered, and the frames
+// are taken from the video track already decoded, exactly when the <video> tag gets them too. The
+// <video> event requestVideoFrameCallback did not work out: it does not fire for every frame.
 (() => {
   const JPEG_QUALITY = 0.95;
-  const QUEUE = 30; // кадров подождёт, если страница занята; по умолчанию Chrome хранит один
+  const QUEUE = 30; // frames that may wait while the page is busy; Chrome keeps one by default
   const STATS_MS = 500;
 
   const connections = [];
-  const frames = []; // [время прихода в мс Unix, обещание JPEG]
+  const frames = []; // [arrival time in Unix ms, promise of a JPEG]
   let stopped = false;
 
   async function read(track) {
@@ -51,9 +51,9 @@
     });
   }
 
-  // Приём видео по данным браузера, последняя запись каждого соединения. Обновляется всё время:
-  // у закрытого соединения getStats() уже пуст. Соединения, по которым видео не пришло, сюда не
-  // попадают: плеер открывает их, пока поток ещё не появился на сервере.
+  // Video reception as the browser reports it, the last entry of every connection. Updated all the
+  // time: getStats() of a closed connection is already empty. Connections that brought no video are
+  // left out: the player opens them while the stream is not on the server yet.
   const received = new Map();
 
   async function updateStats() {

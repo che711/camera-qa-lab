@@ -1,17 +1,17 @@
-# Секреты
+# Secrets
 .env
 *.env.local
 **/secrets.h
 
-# Редакторы и ОС
+# Editors and OS
 .vscode/
 .idea/
 .DS_Store
 
-# SolidCraft: файл блокировки открытой модели
+# SolidCraft: lock file of an open model
 .~*.lock
 
-# Исходники CAD не храним, в репозитории только STL / 3MF для печати
+# CAD sources are not kept, the repository has only STL / 3MF for printing
 *.sc
 *.step
 *.stp
@@ -19,7 +19,7 @@
 # PlatformIO (testcard, fleet)
 .pio/
 
-# ESP-IDF (p4-camera): sdkconfig.defaults и dependencies.lock коммитятся
+# ESP-IDF (p4-camera): sdkconfig.defaults and dependencies.lock are committed
 build/
 managed_components/
 sdkconfig
@@ -34,7 +34,7 @@ __pycache__/
 *.egg-info/
 .ruff_cache/
 
-# Скачанные программы: make mediamtx
+# Downloaded programs: make mediamtx
 .tools/
 
 # Go (platform)
@@ -42,18 +42,18 @@ platform/bin/
 *.test
 coverage.out
 
-# Playwright / Node (зритель видео)
+# Playwright / Node (video viewer)
 node_modules/
 test-results/
 playwright-report/
 
-# Прогоны: сырые результаты — локально, примеры для README — в results/
+# Runs: raw results stay local, examples for the README are in results/
 out/
 results/**/*_incomplete/
 allure-results/
 allure-report/
 
-# Тяжёлые и чужие данные — скачиваются скриптом, не коммитятся
+# Heavy and third-party data: downloaded by a script, not committed
 assets/video/
 *.y4m
 *.mp4

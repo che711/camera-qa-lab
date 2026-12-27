@@ -3,7 +3,7 @@ CONFIG_IDF_TARGET="esp32p4"
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
-# Обновление по сети: если новая прошивка не вышла в сеть, загрузчик возвращает прежнюю (ota.c)
+# Update over the network: if the new firmware does not come online, the bootloader brings back the previous one (ota.c)
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 CONFIG_FREERTOS_HZ=1000
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
@@ -12,7 +12,7 @@ CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 CONFIG_SPIRAM=y
 CONFIG_SPIRAM_SPEED_200M=y
 
-# Камера: OV5647 по MIPI CSI, 2 линии; все режимы сенсора, по умолчанию 1280x960 (биннинг, полный кадр)
+# Camera: OV5647 over MIPI CSI, 2 lanes; all sensor modes, 1280x960 by default (binning, full frame)
 CONFIG_ESP_VIDEO_ENABLE_MIPI_CSI_VIDEO_DEVICE=y
 CONFIG_ESP_VIDEO_ENABLE_ISP_PIPELINE_CONTROLLER=y
 CONFIG_CAMERA_OV5647=y
@@ -24,26 +24,26 @@ CONFIG_CAMERA_OV5647_MIPI_RAW10_1920X1080_30FPS=y
 CONFIG_CAMERA_OV5647_MIPI_RAW10_1280X960_BINNING_45FPS=y
 CONFIG_CAMERA_OV5647_MIPI_DEFAULT_FMT_RAW10_1280X960_BINNING_45FPS=y
 
-# Ethernet: встроенный EMAC + IP101 (RMII)
+# Ethernet: built-in EMAC + IP101 (RMII)
 CONFIG_ETH_ENABLED=y
 CONFIG_ETH_USE_ESP32_EMAC=y
 
-# Wi-Fi через ESP32-C6 (esp_hosted по SDIO, пины как у ESP32-P4 Function EV Board)
+# Wi-Fi through the ESP32-C6 (esp_hosted over SDIO, the same pins as on the ESP32-P4 Function EV Board)
 CONFIG_ESP_HOSTED_SDIO_HOST_INTERFACE=y
 CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
 
-# Сеть и HTTP
+# Network and HTTP
 CONFIG_LWIP_LOCAL_HOSTNAME="p4cam"
 CONFIG_LWIP_MAX_SOCKETS=16
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65535
-# Окно приёма должно помещаться в очередь приёма lwIP, это 6 пакетов. При 65535 очередь переполнялась, пока
-# камера писала flash, пакеты пропадали, и обновление по сети срывалось. На отправку видео окно не влияет.
+# The receive window must fit into the lwIP receive queue, that is 6 packets. With 65535 the queue overflowed while
+# the camera was writing to flash, packets were lost, and the network update failed. The window does not affect sending video.
 CONFIG_LWIP_TCP_WND_DEFAULT=5760
-# Шаг таймеров TCP, мс (по умолчанию 250). Потерянный пакет lwIP повторяет не раньше чем через 2–3
-# двойных шага: при 250 это 1–1.5 с, и видео на это время замирает, при 50 — 0.2–0.3 с.
+# TCP timer step, ms (250 by default). lwIP repeats a lost packet no earlier than after 2–3 double steps:
+# with 250 that is 1–1.5 s, and the video freezes for that time, with 50 it is 0.2–0.3 s.
 CONFIG_LWIP_TCP_TMR_INTERVAL=50
 CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
 CONFIG_HTTPD_WS_SUPPORT=n
 
-# microSD: длинные имена файлов (буфер в куче); exFAT в FATFS ESP-IDF выключен — карта должна быть FAT32
+# microSD: long file names (buffer on the heap); exFAT is off in the ESP-IDF FATFS, so the card must be FAT32
 CONFIG_FATFS_LFN_HEAP=y

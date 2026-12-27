@@ -1,143 +1,143 @@
-# Camera Lab: как собрать узкий кожух
+# Camera Lab: how to assemble the narrow enclosure
 
-Кожух закрывает стенд от света комнаты: внутри на одной направляющей стоят друг напротив друга камера и экран TestCard. Он состоит из двух частей:
+The enclosure shields the stand from the light of the room: inside, the camera and the TestCard screen face each other on one rail. It has two halves:
 
-- **лоток** — низ из трёх секций, к нему привинчена направляющая с устройствами;
-- **колпак** — стенки, торцы и крыша, свинченные вместе. Он надевается на лоток сверху и держится на магнитах в углах.
+- the **tray**: a bottom of three sections, with the rail and the devices screwed to it;
+- the **hood**: walls, end panels and a roof screwed together. It goes onto the tray from above and is held by magnets in the corners.
 
-Снаружи 318 × 110 × 173 мм без ножек; с ручками на торцах длина 366 мм. **Кожух ещё не напечатан:** посадки проверены только в 3D-модели.
+Outside it is 318 × 110 × 173 mm without the pads; with the handles on the end panels it is 366 mm long. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
 
-![Детали кожуха отдельно друг от друга: три секции лотка внизу, две стенки из трёх панелей, световые экраны, торцы, две ручки и три крыши](../../images/camera_lab_exploded.png)
+![Parts of the enclosure apart from each other: three tray sections at the bottom, two walls of three panels, light baffles, end panels, two handles and three roofs](../../images/camera_lab_exploded.png)
 
-*Подписи — имена файлов без `.stl`. Одинаковый цвет — один вид деталей.*
+*The labels are file names without `.stl`. The same color means the same kind of part.*
 
-## Что напечатать
+## What to print
 
-**Из этой папки** — все детали из таблицы. По расчёту это около 24 ч и 0.68 кг пластика на Bambu Lab A1 mini.
+**From this folder**: all the parts in the table. The estimate is about 24 h and 0.68 kg of plastic on a Bambu Lab A1 mini.
 
-> Торцы и ручки берите из STL. В `camera_lab.3mf` лежит старый вариант торцов, без отверстий под ручку, а самих ручек там нет. Остальные детали в нём правильные.
+> Take the end panels and the handles from the STL files. `camera_lab.3mf` has an old version of the end panels, without the holes for a handle, and does not have the handles at all. The other parts in it are right.
 
-| Деталь | Сколько |
+| Part | Quantity |
 |---|---|
-| `base_camera`, `base_mid`, `base_card` — лоток | по 1 |
-| `side_a`, `side_mid`, `side_b` — панели стенок | по 2 |
-| `shade` — световой экран | 4 |
-| `roof` — крыша над концами | 2 |
-| `roof_mid` — крыша посередине | 1 |
-| `end_camera`, `end_card` — торцы | по 1 |
-| `handle` — ручки, за них снимают колпак | 2 |
-| `cable_comb` — гребёнка над кабелями | 1 |
-| `adapter_camera`, `adapter_testcard` — крепления устройств к стойкам | по 1 |
+| `base_camera`, `base_mid`, `base_card`: tray | 1 each |
+| `side_a`, `side_mid`, `side_b`: wall panels | 2 each |
+| `shade`: light baffle | 4 |
+| `roof`: roof over the ends | 2 |
+| `roof_mid`: roof in the middle | 1 |
+| `end_camera`, `end_card`: end panels | 1 each |
+| `handle`: handles for taking off the hood | 2 |
+| `cable_comb`: comb over the cables | 1 |
+| `adapter_camera`, `adapter_testcard`: mounts of the devices to the uprights | 1 each |
 
-Кожух, экраны и гребёнку печатайте чёрным матовым пластиком: светлый пропускает свет внутрь. Цвет адаптеров не важен.
+Print the enclosure, the baffles and the comb in matte black plastic: a light one lets light in. The color of the adapters does not matter.
 
-Ручку печатайте на боку, как она лежит в файле, или плоским верхом на стол. Поддержки не нужны.
+Print the handle on its side, as it lies in the file, or with its flat top on the bed. No supports are needed.
 
-**Из `../stand/full_stand_v5.3mf`** — пластины 1 (направляющая и упоры), 2 (каретки и ручки), 3 (стойки), 5 (корпус TestCard) и 6 (корпус камеры). Лапы и кожух v5 не нужны.
+**From `../stand/full_stand_v5.3mf`**: plates 1 (rail and end stops), 2 (carriages and knobs), 3 (uprights), 5 (TestCard case) and 6 (camera case). The feet and the v5 enclosure are not needed.
 
-> На пластине 2 есть старые адаптеры с такими же именами. Сюда они не подходят. Удалите их с пластины перед печатью или подпишите новые.
+> Plate 2 has old adapters with the same names. They do not fit here. Remove them from the plate before printing, or label the new ones.
 
-## Что купить
+## What to buy
 
-Втулка — латунная гайка с насечкой. Её вплавляют паяльником в отверстие детали, и винт держится в металле, а не в пластике.
+An insert is a knurled brass nut. It is melted into a hole in the part with a soldering iron, and the screw then holds in metal instead of plastic.
 
-**Для кожуха и адаптеров:**
+**For the enclosure and the adapters:**
 
-| Что | Сколько | Куда |
+| What | Quantity | Where |
 |---|---|---|
-| Втулки M3 под отверстие Ø4, длиной до 5.5 мм | 50 | панели 24, крыши 16, экраны 8, лоток 2 |
-| Винты M3 × 8, полукруглая или цилиндрическая головка | 36 | колпак 28, экраны 8 |
-| Винты M3 × 12, цилиндрическая головка | 14 | стыки панелей 12, стыки лотка 2 |
-| Винты M3 × 8, потайная головка, не длиннее 9 мм | 6 | дно к направляющей |
-| Втулки M4, наружный Ø 5.6–6, длиной до 6 мм | 8 | адаптеры 4, ручки 4 |
-| Винты M4 × 8–16, цилиндрическая или полукруглая головка | 4 | ручки, изнутри через торец |
-| Магниты 6 × 2 мм | 40 | углы 16, адаптеры 24; в каждое гнездо по 2 |
-| Ножки самоклеящиеся Ø10 мм | 8 | углубления в дне |
+| M3 inserts for a Ø4 hole, up to 5.5 mm long | 50 | panels 24, roofs 16, baffles 8, tray 2 |
+| M3 × 8 screws, button or socket head | 36 | hood 28, baffles 8 |
+| M3 × 12 screws, socket head | 14 | panel joints 12, tray joints 2 |
+| M3 × 8 screws, countersunk head, not longer than 9 mm | 6 | bottom to the rail |
+| M4 inserts, outer Ø 5.6–6, up to 6 mm long | 8 | adapters 4, handles 4 |
+| M4 × 8–16 screws, socket or button head | 4 | handles, from the inside through the end panel |
+| Magnets 6 × 2 mm | 40 | corners 16, adapters 24; 2 in each pocket |
+| Self-adhesive pads Ø10 mm | 8 | recesses in the bottom |
 
-**Для направляющей, кареток и стоек:**
+**For the rail, the carriages and the uprights:**
 
-| Что | Сколько | Куда |
+| What | Quantity | Where |
 |---|---|---|
-| Втулки M3 под отверстие Ø4, длиной до 6 мм | 14 | направляющая: снизу 6, в торцах 4, сверху 4 под каретки |
-| Втулки M4, такие же | 10 | каретки, по 5 |
-| Винты M3 × 12, цилиндрическая головка | 4 | упоры |
-| Винты M3 × 16 | 4 | каретки к направляющей |
-| Винты M4 × 12–20, потайная головка | 8 | стойки к кареткам |
-| Винты M4 × 20, цилиндрическая головка, и шайбы M4 | 4 + 4 | адаптеры к стойкам |
-| Болты M4 × 25, шестигранная головка | 2 | боковые стопоры кареток |
+| M3 inserts for a Ø4 hole, up to 6 mm long | 14 | rail: bottom 6, ends 4, top 4 for the carriages |
+| M4 inserts, the same as above | 10 | carriages, 5 each |
+| M3 × 12 screws, socket head | 4 | end stops |
+| M3 × 16 screws | 4 | carriages to the rail |
+| M4 × 12–20 screws, countersunk head | 8 | uprights to the carriages |
+| M4 × 20 screws, socket head, and M4 washers | 4 + 4 | adapters to the uprights |
+| M4 × 25 bolts, hex head | 2 | side locks of the carriages |
 
-Нужны паяльник, шестигранники под M3 и M4 (хотя бы один короткий, Г-образный) и маркер.
+You need a soldering iron, hex keys for M3 and M4 (at least one of them short, L-shaped) and a marker.
 
-## Сборка
+## Assembly
 
-### 1. Втулки и магниты
+### 1. Inserts and magnets
 
-1. Вплавьте втулки. В кожухе правило простое: отверстие Ø4 — под втулку, Ø3.4 — под винт. В ручках втулки M4, для них Ø5.6 со стороны торца. Втулка должна встать заподлицо.
-2. Вставьте по два магнита в четыре угла лотка (`base_camera` и `base_card`), во всех углах одним и тем же полюсом вверх.
-3. Приложите к ним сверху ещё по два магнита: они сами повернутся нужной стороной. Отметьте маркером сторону, которая прилипла к лотку. Запрессуйте эти пары в нижние углы `side_a` и `side_b` отметкой **наружу**, и колпак будет притягиваться, а не отталкиваться.
-4. Так же подберите магниты адаптеров: по шесть гнёзд в каждом. Они должны притягиваться к крышкам камеры и TestCard.
+1. Melt in the inserts. In the enclosure the rule is simple: a Ø4 hole is for an insert, a Ø3.4 hole is for a screw. The handles have M4 inserts, their holes are Ø5.6, on the side of the end panel. An insert must sit flush.
+2. Put two magnets into each of the four corners of the tray (`base_camera` and `base_card`), with the same pole up in all the corners.
+3. Put two more magnets on top of each pair: they turn the right way by themselves. Mark the side that stuck to the tray with a marker. Press these pairs into the bottom corners of `side_a` and `side_b` with the mark facing **out**, and the hood will be attracted, not repelled.
+4. Match the magnets of the adapters in the same way: six pockets in each. They must be attracted to the covers of the camera and the TestCard.
 
-### 2. Направляющая
+### 2. Rail
 
-1. Соедините два сегмента шипами: цифры 10–140 и 160–290 идут подряд.
-2. Вкрутите стопоры в бок кареток: болт M4 × 25 вставьте головкой в печатную ручку и закрепите каплей клея.
-3. Наденьте обе каретки и закройте концы направляющей упорами, по два винта M3 × 12. Сделайте это сейчас: в лотке к упорам уже не подобраться.
+1. Join the two segments by the tenons: the digits 10–140 and 160–290 run in order.
+2. Screw the locks into the sides of the carriages: put the head of an M4 × 25 bolt into the printed knob and fix it with a drop of glue.
+3. Slide on both carriages and close the ends of the rail with the end stops, two M3 × 12 screws each. Do it now: in the tray the end stops are out of reach.
 
-Стойки пока не ставьте, так лоток проще перевернуть.
+Do not install the uprights yet, the tray is easier to turn over without them.
 
-### 3. Лоток
+### 3. Tray
 
-1. Положите секции в ряд: `base_camera` (с тремя прорезями под кабели), `base_mid`, `base_card`. Выступы с отверстиями на стыках должны оказаться с той же стороны, что и прорези.
-2. Стяните каждый стык одним винтом M3 × 12. Головка — в средней секции, втулка — в крайней.
-3. Положите направляющую: начало шкалы у прорезей, цифры с той же стороны, что и прорези.
-4. Переверните и привинтите дно к направляющей шестью потайными винтами M3 × 8. Приклейте ножки.
+1. Lay the sections in a row: `base_camera` (with three slots for the cables), `base_mid`, `base_card`. The lugs with holes at the joints must be on the same side as the slots.
+2. Pull each joint together with one M3 × 12 screw. The head is in the middle section, the insert in the end one.
+3. Lay in the rail: the start of the scale at the slots, the digits on the same side as the slots.
+4. Turn it over and screw the bottom to the rail with six countersunk M3 × 8 screws. Stick on the pads.
 
-### 4. Две длинные стенки
+### 4. Two long walls
 
-Стенки одинаковые, соберите две.
+The walls are identical, assemble two.
 
-1. Положите панели на стол сотами вниз, рёбрами вверх, отверстиями под крышу от себя. В таком положении слева направо идут `side_b`, `side_mid`, `side_a`. Снаружи порядок обратный: A, средняя, B, как на картинке.
-2. Стяните каждый стык тремя винтами M3 × 12. Головки — со стороны B: на одном стыке в `side_b`, на другом в `side_mid`.
-3. Только теперь поставьте световые экраны `shade` на `side_mid` и `side_b`, бобышками к панели. Каждый держат два винта M3 × 8 снаружи. Если поставить экран раньше, он закроет средний винт стыка.
+1. Lay the panels on the table, honeycomb down, ribs up, the holes for the roof away from you. In this position the order from left to right is `side_b`, `side_mid`, `side_a`. From the outside the order is reversed: A, middle, B, as in the picture.
+2. Pull each joint together with three M3 × 12 screws. The heads are on the B side: in `side_b` on one joint, in `side_mid` on the other.
+3. Only now put the light baffles `shade` on `side_mid` and `side_b`, bosses toward the panel. Each one is held by two M3 × 8 screws from the outside. A baffle installed earlier would cover the middle screw of the joint.
 
-На `side_a` экрана нет: её соты несквозные.
+There is no baffle on `side_a`: its honeycomb does not go through.
 
-### 5. Колпак
+### 5. Hood
 
-1. Поставьте стенки друг напротив друга, экранами внутрь. Одна развёрнута относительно другой, поэтому напротив `side_a` стоит `side_b`.
-2. Привинтите три крыши: каждую четырьмя винтами M3 × 8 через верхний край стенок. `roof_mid` — в середину, две `roof` — по концам, поперечным ребром к торцу.
-3. Прижмите ручку к торцу под надписью, загибом вниз, и привинтите двумя винтами M4 изнутри. Втулки в ручке смотрят на торец. Повторите со вторым торцом.
-4. Привинтите торцы, по восемь винтов M3 × 8: по три в каждую стенку и два в крышу. `end_camera` ставьте на любой конец: колпак пока симметричный, а вырез внизу сам окажется у `side_a`.
-5. Примерьте колпак на лоток. Вырез должен сесть на прорези, а углы — притянуться.
+1. Stand the walls opposite each other, baffles inward. One is turned relative to the other, so `side_b` is opposite `side_a`.
+2. Screw on the three roofs: each with four M3 × 8 screws through the top edge of the walls. `roof_mid` goes in the middle, the two `roof` at the ends, with the cross rib toward the end panel.
+3. Hold a handle to an end panel under the label, with its bend down, and screw it on with two M4 screws from the inside. The inserts in the handle face the end panel. Repeat with the second end panel.
+4. Screw on the end panels, eight M3 × 8 screws each: three into each wall and two into the roof. Put `end_camera` on either end: the hood is still symmetrical, and the cutout at the bottom ends up at `side_a` by itself.
+5. Try the hood on the tray. The cutout must land on the slots, and the corners must pull together.
 
-### 6. Устройства
+### 6. Devices
 
-![Собранный лоток со стойками, камерой и TestCard; передняя стенка, торец и крыша сняты](../../images/camera_lab_inside.png)
+![The assembled tray with the uprights, the camera and the TestCard; the front wall, an end panel and the roof are removed](../../images/camera_lab_inside.png)
 
-*Передняя стенка, торец со стороны камеры и крыша на картинке сняты.*
+*The front wall, the end panel on the camera side and the roof are removed in the picture.*
 
-1. Привинтите стойки к кареткам, по четыре потайных винта M4. Косынки смотрят к торцу кожуха, вертикальный паз — к другой каретке. Камера стоит со стороны прорезей.
-2. Вставьте адаптер шипом в паз стойки и вкрутите сзади два винта M4 × 20 с шайбами. Поставьте риску адаптера на **100** по шкале стойки и затяните. Выше нельзя: над TestCard остаётся около 3 мм до крыши.
-3. Закрепите каретки сверху, по два винта M3 × 16. Смотрите на риску, которая обращена к другому устройству: у камеры подойдёт **52** или **62**, у TestCard — **188**. Под эти винты нужны втулки на 20 мм в обе стороны от середины каретки: для 62 — в отверстиях 30 и 70, для 188 — в 180 и 220. Можно обойтись и без винтов, одним боковым стопором.
-4. Пристегните камеру разъёмом RJ45 **вниз**, портами USB-C в сторону цифр шкалы. TestCard — экраном к камере, надписью вверх.
+1. Screw the uprights to the carriages, four countersunk M4 screws each. The gussets face the end panel of the enclosure, the vertical slot faces the other carriage. The camera is on the side of the slots for the cables.
+2. Put the tenon of the adapter into the slot of the upright and drive in two M4 × 20 screws with washers from behind. Set the mark of the adapter to **100** on the scale of the upright and tighten. It cannot go higher: about 3 mm are left between the TestCard and the roof.
+3. Fix the carriages from above, two M3 × 16 screws each. Look at the mark that faces the other device: for the camera **52** or **62** will do, for the TestCard **188**. These screws need inserts 20 mm to both sides of the middle of the carriage: for 62 in the holes 30 and 70, for 188 in 180 and 220. You can also do without the screws, with the side lock alone.
+4. Snap on the camera with the RJ45 connector **down** and the USB-C ports toward the digits of the scale. The TestCard goes with its screen toward the camera, label at the top.
 
-### 7. Кабели и колпак
+### 7. Cables and hood
 
-1. Уложите кабели в прорези: Ethernet — в среднюю (6.2 мм), кабели USB — в крайние (4.5 мм). Кабель TestCard ведите вдоль лотка со стороны цифр.
-2. Накройте прорези гребёнкой `cable_comb`.
-3. Возьмите колпак двумя руками за ручки и опустите строго сверху, вырезом на прорези. Снимайте его так же.
+1. Lay the cables into the slots: Ethernet into the middle one (6.2 mm), the USB cables into the outer ones (4.5 mm). Run the TestCard cable along the tray on the side of the digits.
+2. Cover the slots with the comb `cable_comb`.
+3. Take the hood by the handles with both hands and lower it straight down from above, the cutout onto the slots. Take it off in the same way.
 
-Ручки — только для колпака. Весь кожух переносите за лоток: колпак держат одни магниты, и лоток с приборами может отвалиться.
+The handles are only for the hood. Carry the whole enclosure by the tray: the hood is held by magnets alone, and the tray with the devices may fall off.
 
-## Проверка и ограничения
+## Checks and limits
 
-- **Картинка перевёрнута.** Так и должно быть, камера стоит вверх ногами. Нажмите «Повернуть 180°» на её странице, <http://p4cam.local/>.
-- **Каретка камеры** — не дальше 70 по риске, обращённой к TestCard. Дальше штекер USB-C упрётся в ребро на стыке панелей.
-- **Штекер USB-C** — прямой, до 28 мм вместе с хвостовиком. Если длиннее, возьмите угловой.
-- **Кабель Ethernet** — мягкий, без длинного колпачка: под камерой около 36 мм.
-- **Расстояние между устройствами** на 5 мм меньше разницы отсчётов по рискам, потому что новый адаптер камеры толще.
-- **Свет и нагрев** проверьте так же, как у [большого кожуха](../enclosure-v5/README.md#проверка-и-ограничения).
+- **The picture is upside down.** That is how it should be, the camera stands upside down. Press "Rotate 180°" on its page, <http://p4cam.local/>.
+- **Camera carriage**: no further than 70 by the mark that faces the TestCard. Beyond that the USB-C plug runs into the rib at the joint of the panels.
+- **USB-C plug**: straight, up to 28 mm including the strain relief. If it is longer, use an angled one.
+- **Ethernet cable**: soft, without a long boot: there are about 36 mm under the camera.
+- **The distance between the devices** is 5 mm less than the difference between the readings at the marks, because the new camera adapter is thicker.
+- **Check the light and the heat** in the same way as for the [large enclosure](../enclosure-v5/README.md#checks-and-limits).
 
-Направляющая, каретки и стойки описаны в [README стенда](../stand/README.md).
+The rail, the carriages and the uprights are described in the [README of the stand](../stand/README.md).
 
-Лицензия — [CC BY-SA 4.0](../LICENSE).
+License: [CC BY-SA 4.0](../LICENSE).

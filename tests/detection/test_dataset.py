@@ -1,11 +1,11 @@
 from stand.detection import coco, dataset
 
 NAMES = ["person", "bicycle", "car", "cat", "dog"]
-IDS = {"person": 1, "bicycle": 2, "car": 3, "cat": 17, "dog": 18}  # у COCO номера с пропусками
+IDS = {"person": 1, "bicycle": 2, "car": 3, "cat": 17, "dog": 18}  # the COCO numbers have gaps
 
 
 def annotations(*pictures, crowd=()):
-    """Каждая картинка — список классов на ней, номера картинок с единицы."""
+    """Each picture is a list of the classes in it, picture numbers start from one."""
     return {
         "categories": [{"id": i, "name": name} for name, i in reversed(IDS.items())],
         "images": [{"id": n, "width": 200, "height": 100} for n, _ in enumerate(pictures, 1)],
@@ -53,7 +53,7 @@ def test_download_writes_yolo_and_does_not_repeat(tmp_path, monkeypatch):
     assert dataset.download("train", pictures, tmp_path) == 0
     assert calls == ["http://images.cocodataset.org/train2017/000000000001.jpg"]
     assert (tmp_path / "images/train/000000000001.jpg").read_bytes() == b"jpeg"
-    # Класс, середина, ширина и высота: рамка 20…120 из 200 и 10…60 из 100.
+    # Class, center, width and height: a box of 20…120 out of 200 and 10…60 out of 100.
     assert (tmp_path / "labels/train/000000000001.txt").read_text() == (
         "2 0.350000 0.350000 0.500000 0.500000\n1 0.350000 0.350000 0.500000 0.500000\n"
     )

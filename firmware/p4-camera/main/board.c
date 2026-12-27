@@ -1,4 +1,4 @@
-/* Плата: дата сборки, загрузка ядер, температура, причина перезагрузки. */
+/* The board: build date, core load, temperature, reset reason. */
 #include "board.h"
 
 #include <stdatomic.h>
@@ -16,13 +16,13 @@
 
 static const char *TAG = "board";
 
-/* ---------- загрузка ядер ---------- */
+/* ---------- core load ---------- */
 
-/* Таймер около 1000 раз в секунду смотрит, что выполняет каждое ядро. Занято — всё, кроме задачи
- * простоя. 997 мкс, а не 1 мс: иначе выборка шла бы в ногу с системным тиком, по которому
- * просыпаются задачи, и короткая работа сразу после тика в неё не попадала бы. */
+/* About 1000 times a second a timer looks at what each core is running. Anything but the idle task counts as
+ * busy. 997 us and not 1 ms: otherwise the sampling would run in step with the system tick that wakes up the
+ * tasks, and it would miss short work right after a tick. */
 #define SAMPLE_US 997
-#define SAMPLES   1000 /* окно — около секунды */
+#define SAMPLES   1000 /* the window is about a second */
 
 static TaskHandle_t s_idle[BOARD_CORES];
 static atomic_int s_load[BOARD_CORES] = {-1, -1};
@@ -40,7 +40,7 @@ static bool IRAM_ATTR sample_cpu(gptimer_handle_t timer, const gptimer_alarm_eve
         }
         samples = 0;
     }
-    return false; /* задач не будили */
+    return false; /* no tasks were woken up */
 }
 
 static esp_err_t load_start(void)
@@ -73,13 +73,13 @@ int board_cpu_load(int core)
     return atomic_load(&s_load[core]);
 }
 
-/* ---------- температура ---------- */
+/* ---------- temperature ---------- */
 
-static temperature_sensor_handle_t s_temp; /* NULL — датчик не запустился */
+static temperature_sensor_handle_t s_temp; /* NULL: the sensor did not start */
 
 static esp_err_t temp_start(void)
 {
-    /* Диапазон с самой малой погрешностью; выйдя за 80 °C, драйвер переключит его сам. */
+    /* The range with the smallest error; above 80 °C the driver switches the range by itself. */
     temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
     temperature_sensor_handle_t t = NULL;
     esp_err_t err = temperature_sensor_install(&cfg, &t);
@@ -100,12 +100,12 @@ bool board_temp(float *celsius)
     return s_temp && temperature_sensor_get_celsius(s_temp, celsius) == ESP_OK;
 }
 
-/* ---------- остальное ---------- */
+/* ---------- the rest ---------- */
 
 const char *board_reset_reason(void)
 {
     switch (esp_reset_reason()) {
-    case ESP_RST_POWERON: return "power_on"; /* и кнопка RST: чип их не различает */
+    case ESP_RST_POWERON: return "power_on"; /* the RST button too: the chip cannot tell them apart */
     case ESP_RST_SW: return "restart";
     case ESP_RST_PANIC:
     case ESP_RST_CPU_LOCKUP: return "crash";
@@ -124,7 +124,7 @@ const char *board_built(void)
 {
     static char text[40];
     if (!text[0]) {
-        /* __DATE__ — "Dec 26 2026", день меньше 10 — с пробелом впереди. */
+        /* __DATE__ is "Dec 26 2026", a day below 10 has a space in front. */
         static const char months[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
         const char *date = __DATE__;
         char name[4] = {date[0], date[1], date[2], 0};
@@ -138,10 +138,10 @@ void board_start(void)
 {
     esp_err_t err = temp_start();
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "датчик температуры чипа: %s", esp_err_to_name(err));
+        ESP_LOGW(TAG, "chip temperature sensor: %s", esp_err_to_name(err));
     }
     err = load_start();
     if (err != ESP_OK) {
-        ESP_LOGW(TAG, "загрузка ядер: %s", esp_err_to_name(err));
+        ESP_LOGW(TAG, "core load: %s", esp_err_to_name(err));
     }
 }

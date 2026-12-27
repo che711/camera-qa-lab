@@ -1,19 +1,19 @@
 /*
- * Запись MJPEG в AVI на microSD.
+ * Recording MJPEG into an AVI on the microSD card.
  *
- * Устройство файла (AVI 1.0, один видеопоток):
+ * File layout (AVI 1.0, one video stream):
  *   RIFF 'AVI '
- *     LIST 'hdrl'  avih, LIST 'strl' (strh, strf)       — 212 байт, размеры дописываются в конце
- *     LIST 'movi'  '00dc' <JPEG> ...                      — кадры по мере записи
- *     idx1         по 16 байт на кадр                      — индекс, пишется при остановке
- * Если запись оборвалась (питание, карта вынута), индекса нет; VLC такой файл всё равно
- * откроет и предложит восстановить индекс.
+ *     LIST 'hdrl'  avih, LIST 'strl' (strh, strf)       — 212 bytes, the sizes are filled in at the end
+ *     LIST 'movi'  '00dc' <JPEG> ...                      — frames as they are recorded
+ *     idx1         16 bytes per frame                      — the index, written when stopping
+ * If the recording broke off (power, card taken out), there is no index; VLC will open such a file anyway
+ * and offer to rebuild the index.
  *
- * Раз в секунду файл сохраняется на карте (fsync): без этого FATFS не обновляет размер файла,
- * и при сбое пропадает всё записанное (так получился REC00005.AVI в 0 байт). Если запись на
- * карту не удалась, карта переподключается, файл обрезается до последнего сохранённого места,
- * и запись продолжается: теряется не больше секунды. Сбои бывают, потому что карта и Wi-Fi
- * (ESP32-C6) делят один контроллер SDMMC, а у драйвера ESP-IDF общая очередь событий.
+ * Once a second the file is saved on the card (fsync): without it FATFS does not update the file size, and
+ * a failure loses everything recorded (that is how a REC00005.AVI of 0 bytes came to be). If a write to the
+ * card fails, the card is reconnected, the file is cut back to the last saved place, and the recording goes
+ * on: at most a second is lost. Failures happen because the card and Wi-Fi (ESP32-C6) share one SDMMC
+ * controller, and the ESP-IDF driver has a common event queue.
  */
 #include "recorder.h"
 
@@ -32,12 +32,12 @@
 #include "freertos/task.h"
 #include "sdcard.h"
 
-#define WBUF_BYTES   (64 * 1024)                  /* запись на карту блоками по 64 КБ */
+#define WBUF_BYTES   (64 * 1024)                  /* write to the card in 64 KB blocks */
 #define MAX_FILE     (2000ULL * 1024 * 1024)
-#define HDR_BYTES    224                          /* всё до первого кадра */
-#define MOVI_FOURCC  220                          /* смещение 'movi': от него считается idx1 */
-#define SYNC_US      (1000 * 1000)                /* fsync раз в секунду */
-#define MAX_RECOVER  5                            /* столько раз подряд переподключать карту */
+#define HDR_BYTES    224                          /* everything before the first frame */
+#define MOVI_FOURCC  220                          /* offset of 'movi': idx1 counts from it */
+#define SYNC_US      (1000 * 1000)                /* fsync once a second */
+#define MAX_RECOVER  5                            /* how many times in a row to reconnect the card */
 
 static const char *TAG = "recorder";
 
@@ -50,7 +50,7 @@ typedef struct {
     uint32_t off, len;
 } idx_t;
 
-/* ---------- буфер записи ---------- */
+/* ---------- write buffer ---------- */
 
 typedef struct {
     int fd;
@@ -101,7 +101,7 @@ static void put16(uint8_t *p, uint16_t v)
     p[1] = v >> 8;
 }
 
-/* Заголовок с нулями там, где размеры станут известны в конце. */
+/* The header, with zeros where the sizes become known only at the end. */
 static void avi_header(uint8_t *h, uint16_t w, uint16_t hgt)
 {
     memset(h, 0, HDR_BYTES);
@@ -115,7 +115,7 @@ static void avi_header(uint8_t *h, uint16_t w, uint16_t hgt)
     put32(h + 28, 56);
     uint8_t *a = h + 32;
     put32(a + 12, 0x10);                 /* AVIF_HASINDEX */
-    put32(a + 24, 1);                    /* потоков */
+    put32(a + 24, 1);                    /* streams */
     put32(a + 32, w);
     put32(a + 36, hgt);
 
@@ -127,7 +127,7 @@ static void avi_header(uint8_t *h, uint16_t w, uint16_t hgt)
     uint8_t *s = h + 108;
     memcpy(s + 0, "vids", 4);
     memcpy(s + 4, "MJPG", 4);
-    put32(s + 40, 0xffffffff);           /* dwQuality: по умолчанию */
+    put32(s + 40, 0xffffffff);           /* dwQuality: default */
     put16(s + 52, w);
     put16(s + 54, hgt);
 
@@ -146,7 +146,7 @@ static void avi_header(uint8_t *h, uint16_t w, uint16_t hgt)
     memcpy(h + 220, "movi", 4);
 }
 
-/* Дописать размеры и частоту в заголовок. */
+/* Fill in the sizes and the frame rate in the header. */
 static void avi_finish(int fd, uint32_t frames, uint32_t max_frame, uint64_t movi_bytes, uint64_t file_bytes,
                        float fps)
 {
@@ -158,14 +158,14 @@ static void avi_finish(int fd, uint32_t frames, uint32_t max_frame, uint64_t mov
     } p[] = {
         {4, (uint32_t)(file_bytes - 8)},
         {32 + 0, us_per_frame},
-        {32 + 4, (uint32_t)(fps * max_frame)},  /* dwMaxBytesPerSec, оценка */
+        {32 + 4, (uint32_t)(fps * max_frame)},  /* dwMaxBytesPerSec, an estimate */
         {32 + 16, frames},
         {32 + 28, max_frame},
         {108 + 20, 1000},                       /* dwScale */
         {108 + 24, rate},                       /* dwRate: fps = rate / scale */
         {108 + 32, frames},                     /* dwLength */
         {108 + 36, max_frame},
-        {216, (uint32_t)(movi_bytes + 4)},      /* LIST movi: 'movi' и кадры */
+        {216, (uint32_t)(movi_bytes + 4)},      /* LIST movi: 'movi' and the frames */
     };
     for (size_t i = 0; i < sizeof(p) / sizeof(p[0]); i++) {
         put32(v, p[i].val);
@@ -174,7 +174,7 @@ static void avi_finish(int fd, uint32_t frames, uint32_t max_frame, uint64_t mov
     }
 }
 
-/* Следующий свободный номер REC#####.AVI; -1 — каталог не читается (иначе можно затереть
+/* The next free number REC#####.AVI; -1: the directory cannot be read (otherwise we could overwrite
  * REC00001.AVI). */
 static int next_number(void)
 {
@@ -213,7 +213,7 @@ static void rec_task(void *arg)
 
     wbuf_t w = {.fd = -1};
     bool header_done = false;
-    /* последнее место, сохранённое на карте: к нему откатываемся при сбое */
+    /* the last place saved on the card: roll back to it after a failure */
     struct {
         uint64_t total, movi;
         size_t frames;
@@ -225,7 +225,7 @@ static void rec_task(void *arg)
     size_t fbuf_cap = 512 * 1024;
     uint8_t *fbuf = heap_caps_malloc(fbuf_cap, MALLOC_CAP_SPIRAM);
     if (!w.buf || !idx || !fbuf) {
-        set_error("нет памяти");
+        set_error("out of memory");
         goto out;
     }
     w.fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
@@ -233,7 +233,7 @@ static void rec_task(void *arg)
         w.fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0644);
     }
     if (w.fd < 0) {
-        set_error("не открылся файл на карте");
+        set_error("could not open a file on the card");
         goto out;
     }
 
@@ -256,12 +256,12 @@ static void rec_task(void *arg)
             header_done = true;
             t_first = f.ts_us;
         }
-        /* копия кадра, чтобы не держать буфер камеры, пока идёт запись на карту */
+        /* a copy of the frame, so as not to hold the camera's buffer while writing to the card */
         if (f.len > fbuf_cap) {
             uint8_t *nb = heap_caps_realloc(fbuf, f.len, MALLOC_CAP_SPIRAM);
             if (!nb) {
                 camera_frame_put(&f);
-                set_error("нет памяти под кадр");
+                set_error("out of memory for a frame");
                 break;
             }
             fbuf = nb;
@@ -275,7 +275,7 @@ static void rec_task(void *arg)
         if (frames == idx_cap) {
             idx_t *ni = heap_caps_realloc(idx, idx_cap * 2 * sizeof(idx_t), MALLOC_CAP_SPIRAM);
             if (!ni) {
-                set_error("нет памяти под индекс");
+                set_error("out of memory for the index");
                 break;
             }
             idx = ni;
@@ -316,25 +316,25 @@ static void rec_task(void *arg)
             last_sync = esp_timer_get_time();
         }
         if (w.failed) {
-            /* переподключить карту и продолжить с последнего сохранённого места */
+            /* reconnect the card and go on from the last saved place */
             if (++recover_run > MAX_RECOVER) {
                 sdcard_info_t si;
                 sdcard_get_info(&si);
-                set_error(si.mounted && si.free_bytes < 64ULL * 1024 * 1024 ? "карта заполнена" : "карта не отвечает");
+                set_error(si.mounted && si.free_bytes < 64ULL * 1024 * 1024 ? "the card is full" : "the card does not answer");
                 break;
             }
-            ESP_LOGW(TAG, "сбой записи на карту, переподключаю (%d), откат к %u кадрам", recover_run,
+            ESP_LOGW(TAG, "write to the card failed, reconnecting (%d), rolling back to %u frames", recover_run,
                      (unsigned)synced.frames);
             close(w.fd);
             w.fd = -1;
             vTaskDelay(pdMS_TO_TICKS(200));
             if (sdcard_remount() != ESP_OK) {
-                set_error("карта не отвечает или вынута");
+                set_error("the card does not answer or was taken out");
                 break;
             }
             w.fd = open(path, O_RDWR);
             if (w.fd < 0 || ftruncate(w.fd, synced.total) != 0 || lseek(w.fd, 0, SEEK_END) < 0) {
-                set_error("после сбоя файл не открылся");
+                set_error("the file did not open after a failure");
                 break;
             }
             w.used = 0;
@@ -345,7 +345,7 @@ static void rec_task(void *arg)
             max_frame = synced.max_frame;
             header_done = synced.total > 0;
             if (!header_done) {
-                seq = 0; /* заголовок не успел сохраниться: начать файл заново */
+                seq = 0; /* the header was not saved in time: start the file over */
             }
             last_sync = esp_timer_get_time();
             xSemaphoreTake(s_lock, portMAX_DELAY);
@@ -354,13 +354,13 @@ static void rec_task(void *arg)
             continue;
         }
         if (w.total + frames * 16 + fbuf_cap > MAX_FILE) {
-            set_error("файл дошёл до 2 ГБ");
+            set_error("the file has reached 2 GB");
             break;
         }
     }
 
     if (header_done && !w.failed) {
-        /* индекс */
+        /* index */
         uint8_t h[8];
         memcpy(h, "idx1", 4);
         put32(h + 4, frames * 16);
@@ -368,7 +368,7 @@ static void rec_task(void *arg)
         for (size_t i = 0; i < frames; i++) {
             uint8_t e[16];
             memcpy(e, "00dc", 4);
-            put32(e + 4, 0x10); /* AVIIF_KEYFRAME: в MJPEG каждый кадр ключевой */
+            put32(e + 4, 0x10); /* AVIIF_KEYFRAME: in MJPEG every frame is a key frame */
             put32(e + 8, idx[i].off);
             put32(e + 12, idx[i].len);
             wb_put(&w, e, 16);
@@ -377,7 +377,7 @@ static void rec_task(void *arg)
         float secs = (t_last - t_first) / 1e6f;
         float fps = frames > 1 && secs > 0 ? (frames - 1) / secs : 1;
         avi_finish(w.fd, frames, max_frame, movi, w.total, fps);
-        ESP_LOGI(TAG, "%s: %u кадров, %.1f с, %.1f к/с, %.1f МБ", path, (unsigned)frames, secs, fps,
+        ESP_LOGI(TAG, "%s: %u frames, %.1f s, %.1f fps, %.1f MB", path, (unsigned)frames, secs, fps,
                  w.total / 1048576.0);
     }
 
@@ -387,11 +387,11 @@ out:
         close(w.fd);
     }
     if (w.fd >= 0 && header_done && w.failed) {
-        /* выходим после сбоя: хотя бы сохранённое до него осталось читаемым */
+        /* leaving after a failure: at least what was saved before it stays readable */
         ftruncate(w.fd, synced.total);
     }
     if (w.fd >= 0 && frames == 0) {
-        unlink(path); /* пустой файл не оставляем */
+        unlink(path); /* do not leave an empty file */
     }
     free(w.buf);
     free(idx);
@@ -436,7 +436,7 @@ esp_err_t recorder_start(void)
         xSemaphoreGive(s_lock);
         return ESP_ERR_NO_MEM;
     }
-    ESP_LOGI(TAG, "запись в %s", s_st.file);
+    ESP_LOGI(TAG, "recording to %s", s_st.file);
     return ESP_OK;
 }
 
@@ -446,7 +446,7 @@ esp_err_t recorder_stop(void)
         return ESP_ERR_INVALID_STATE;
     }
     s_stop = true;
-    /* дождаться, пока файл закроется: после ответа его уже можно скачать */
+    /* wait until the file is closed: after the answer it can already be downloaded */
     for (int i = 0; i < 100 && recorder_active(); i++) {
         vTaskDelay(pdMS_TO_TICKS(50));
     }

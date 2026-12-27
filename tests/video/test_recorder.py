@@ -17,7 +17,7 @@ def part(seq: int) -> bytes:
 
 @pytest.fixture
 def camera():
-    """Камера, которая на каждое подключение отвечает по своему сценарию."""
+    """A camera that answers every connection with its own scenario."""
     server = socket.create_server(("127.0.0.1", 0))
     scripts = []
 
@@ -44,17 +44,17 @@ def test_drops_old_frame_sent_when_stream_opens():
     def frames(*seq_and_ms: tuple[int, int]) -> list[StreamFrame]:
         return [StreamFrame(seq, ms * 1000, 0, b"") for seq, ms in seq_and_ms]
 
-    # Так отвечает камера: кадр 17-секундной давности, а за ним сразу свежие.
+    # This is how the camera answers: a frame 17 seconds old, and fresh ones right after it.
     opened = frames((1747, 0), (1748, 17_229), (1749, 17_258), (1750, 17_287))
     assert [f.seq for f in drop_stale(opened)] == [1748, 1749, 1750]
-    # Медленная сеть: между кадрами 3 с, но камера за это время сняла ещё сотню.
+    # A slow network: 3 s between frames, but the camera took another hundred in that time.
     slow = frames((10, 0), (112, 3000), (214, 6000))
     assert drop_stale(slow) == slow
 
 
 def silent(client: socket.socket) -> None:
     client.sendall(HEAD + part(3))
-    client.recv(1)  # ждёт, пока зритель не уйдёт
+    client.recv(1)  # waits until the viewer leaves
 
 
 def test_reconnects_after_break(camera, monkeypatch):
@@ -71,7 +71,7 @@ def test_reconnects_after_break(camera, monkeypatch):
 def test_stops_at_once_when_camera_is_silent(camera):
     started = time.monotonic()
     assert len(record(camera(silent), 0.2)) == 1
-    assert time.monotonic() - started < 2  # а не через TIMEOUT_S
+    assert time.monotonic() - started < 2  # and not after TIMEOUT_S
 
 
 def test_says_why_there_are_no_frames(camera):

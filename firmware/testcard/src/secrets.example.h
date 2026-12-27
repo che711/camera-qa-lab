@@ -1,9 +1,9 @@
 #pragma once
 
-// Образец. Скопируйте в src/secrets.h (он в .gitignore) и впишите свою сеть:
+// A template. Copy it to src/secrets.h (it is in .gitignore) and put in your network:
 //   cp src/secrets.example.h src/secrets.h
-// Без secrets.h прошивка собирается без Wi-Fi и OTA.
+// Without secrets.h the firmware builds without Wi-Fi and OTA.
 
-#define WIFI_SSID     "имя_сети"
-#define WIFI_PASS     "пароль"   // "" — открытая сеть
-#define OTA_PASSWORD  ""         // "" — без пароля; иначе добавьте upload_flags = --auth=… в s3_ota
+#define WIFI_SSID     "network_name"
+#define WIFI_PASS     "password" // "": an open network
+#define OTA_PASSWORD  ""         // "": no password; otherwise add upload_flags = --auth=… to s3_ota

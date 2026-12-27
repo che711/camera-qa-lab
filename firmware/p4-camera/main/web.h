@@ -2,5 +2,5 @@
 
 #include "esp_err.h"
 
-/* HTTP на порту 80: страница, MJPEG-поток, снимок, JSON API. */
+/* HTTP on port 80: the page, the MJPEG stream, a snapshot, the JSON API. */
 esp_err_t web_start(void);

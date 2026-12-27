@@ -1,7 +1,7 @@
-"""Видеосервер MediaMTX: принимает поток камеры и отдаёт его браузеру по WebRTC.
+"""The MediaMTX video server: takes the camera stream and gives it to the browser over WebRTC.
 
-Сама программа в git не лежит: ``make mediamtx`` скачивает нужную версию и сверяет контрольную
-сумму. Настройки — в ``mediamtx.yml`` рядом.
+The program itself is not in git: ``make mediamtx`` downloads the right version and verifies its
+checksum. The settings are in ``mediamtx.yml`` next to this file.
 """
 
 from __future__ import annotations
@@ -22,8 +22,8 @@ _settings = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
 _RTSP, _HTTP = _settings["rtspAddress"], _settings["webrtcAddress"]
 _STREAM = next(iter(_settings["paths"]))
 
-PUBLISH_URL = f"rtsp://{_RTSP}/{_STREAM}"  # сюда шлёт видео камера
-PLAYER_URL = f"http://{_HTTP}/{_STREAM}"  # эту страницу открывает зритель
+PUBLISH_URL = f"rtsp://{_RTSP}/{_STREAM}"  # the camera sends video here
+PLAYER_URL = f"http://{_HTTP}/{_STREAM}"  # the viewer opens this page
 
 
 def _answers(address: str) -> bool:
@@ -36,7 +36,7 @@ def _answers(address: str) -> bool:
 
 
 class MediaMTX:
-    """Работает, пока открыт ``with``; внутрь попадаем, когда сервер уже отвечает."""
+    """Runs while ``with`` is open; the body starts when the server is already answering."""
 
     def __init__(self, program: Path) -> None:
         self._program = program
@@ -44,11 +44,11 @@ class MediaMTX:
 
     @property
     def log(self) -> str:
-        """Вывод сервера, появляется после остановки."""
+        """The server output, available after it has stopped."""
         return self._server.log
 
     def check(self) -> None:
-        """RuntimeError с выводом сервера, если он завершился."""
+        """RuntimeError with the server output if it has exited."""
         self._server.check()
 
     def _wait_ready(self) -> None:
@@ -56,15 +56,15 @@ class MediaMTX:
         while not _answers(_HTTP):
             self.check()
             if time.monotonic() > deadline:
-                raise RuntimeError(f"MediaMTX не отвечает на {_HTTP} уже {START_S} с")
+                raise RuntimeError(f"no answer from MediaMTX on {_HTTP} for {START_S} s")
             time.sleep(0.05)
 
     def __enter__(self) -> MediaMTX:
         if not self._program.is_file():
-            raise RuntimeError(f"нет {self._program}, скачайте MediaMTX: make mediamtx")
-        for address in (_RTSP, _HTTP):  # иначе за наш сервер сошёл бы чужой
+            raise RuntimeError(f"{self._program} not found, download MediaMTX: make mediamtx")
+        for address in (_RTSP, _HTTP):  # otherwise somebody else's server would pass for ours
             if _answers(address):
-                raise RuntimeError(f"адрес {address} занят: уже работает другой видеосервер?")
+                raise RuntimeError(f"address {address} is taken: is another video server running?")
         self._server.__enter__()
         try:
             self._wait_ready()

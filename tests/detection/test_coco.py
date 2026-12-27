@@ -22,7 +22,7 @@ def test_list_is_valid():
         ("cat", "dog", "car", "person"), 30
     )
     assert len({coco.coco_id(name) for name in names}) == 120
-    # 31 символ — предел имени на плате: IMAGE_NAME_SIZE в app.h
+    # 31 characters is the limit for a name on the board: IMAGE_NAME_SIZE in app.h
     assert all(coco.OUR_NAME.fullmatch(name) and len(name) <= 31 for name in names)
     assert all(len(bytes.fromhex(sha)) == 32 for sha in names.values())
 
@@ -35,12 +35,12 @@ def test_picture_fits_visible_part(size, expected):
     data = coco.for_screen(jpeg(*size))
     h, w = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).shape[:2]
     assert (w, h) == expected
-    assert b"\xff\xc0" in data  # обычный JPEG: прогрессивный плата не читает
+    assert b"\xff\xc0" in data  # an ordinary JPEG: the board cannot read a progressive one
 
 
 def test_wrong_download_is_rejected(tmp_path, monkeypatch):
     monkeypatch.setattr(coco, "request", lambda url: b"other")
-    with pytest.raises(RuntimeError, match="сумма"):
+    with pytest.raises(RuntimeError, match="checksum"):
         coco.original("cat-7", hashlib.sha256(b"right").hexdigest(), tmp_path)
     assert not list(tmp_path.iterdir())
 
@@ -55,7 +55,7 @@ def test_download_goes_to_cache(tmp_path, monkeypatch):
 
 @pytest.fixture
 def board():
-    """TestCard: хранит картинки в словаре и отвечает как net.cpp."""
+    """A TestCard: keeps the pictures in a dictionary and answers like net.cpp."""
     files: dict[str, bytes] = {}
     screen: list[tuple[str, bytes]] = []
 
@@ -75,7 +75,7 @@ def board():
 
         def do_POST(self):
             body = self.rfile.read(int(self.headers["Content-Length"]))
-            if self.path.startswith("/api/show"):  # только показать, не сохранять
+            if self.path.startswith("/api/show"):  # only show, do not save
                 screen.append((self.name(), body))
                 busy = self.name() == "busy"
                 self.reply({"picture": None if busy else self.name(), "sent": len(screen)})
@@ -109,19 +109,19 @@ def test_folder_is_shown_without_saving(board, tmp_path):
     url, files, screen = board
     (tmp_path / "b photo_1.JPG").write_bytes(jpeg(640, 480))
     (tmp_path / "a.png").write_bytes(cv2.imencode(".png", np.zeros((480, 640, 3), np.uint8))[1])
-    (tmp_path / "notes.txt").write_text("не картинка")
+    (tmp_path / "notes.txt").write_text("not a picture")
     assert show.main([str(tmp_path), "--interval", "0", "--testcard", url]) == 0
     assert [name for name, _ in screen] == ["a", "b-photo-1"]
-    assert all(b"\xff\xc0" in data for _, data in screen)  # плате уходит обычный JPEG
+    assert all(b"\xff\xc0" in data for _, data in screen)  # the board gets an ordinary JPEG
     assert not files
 
 
 def test_show_fails_loudly(board, tmp_path, capsys):
     url, _, screen = board
-    with pytest.raises(RuntimeError, match="занята"):
+    with pytest.raises(RuntimeError, match="busy"):
         coco.show(url, "busy", b"jpeg")
     screen.clear()
     (tmp_path / "bad.jpg").write_bytes(b"not a jpeg")
     assert show.main([str(tmp_path), "--testcard", url]) == 1
-    assert "bad.jpg: это не картинка" in capsys.readouterr().err
+    assert "bad.jpg: this is not a picture" in capsys.readouterr().err
     assert not screen

@@ -1,1 +1,1 @@
-"""Анализ кадров после прогона: чтение метки и сверка с логом TestCard."""
+"""Analysis of the frames after a run: reading the tag and checking it against the TestCard log."""

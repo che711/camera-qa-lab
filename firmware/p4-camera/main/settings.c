@@ -17,7 +17,7 @@ typedef struct {
     cam_settings_t s;
 } stored_t;
 
-/* Версия 2 (прошивки до 1.1.0) отличается только тем, что в конце нет fixed_color. */
+/* Version 2 (firmware before 1.1.0) differs only in that it has no fixed_color at the end. */
 #define V2_BYTES offsetof(stored_t, s.fixed_color)
 
 void settings_defaults(cam_settings_t *s)
@@ -33,7 +33,7 @@ void settings_defaults(cam_settings_t *s)
         .contrast = CAM_CTRL_UNSET,
         .saturation = CAM_CTRL_UNSET,
         .hue = CAM_CTRL_UNSET,
-        .fixed_color = true,   /* стенд стоит в закрытом корпусе, в темноте */
+        .fixed_color = true,   /* the stand is in a closed case, in the dark */
     };
 }
 
@@ -46,7 +46,7 @@ esp_err_t settings_load(cam_settings_t *s)
         return err;
     }
     stored_t st;
-    settings_defaults(&st.s);   /* в записи версии 2 нет fixed_color: останется значение по умолчанию */
+    settings_defaults(&st.s);   /* a version 2 record has no fixed_color: the default value stays */
     size_t len = sizeof(st);
     err = nvs_get_blob(h, NVS_KEY, &st, &len);
     nvs_close(h);

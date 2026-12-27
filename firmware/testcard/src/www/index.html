@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TestCard</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Cpath fill='%232f7bf6' d='M0 0h2v8H0z'/%3E%3Cpath fill='%2300c46a' d='M2 0h2v8H2z'/%3E%3Cpath fill='%23ffd000' d='M4 0h2v8H4z'/%3E%3Cpath fill='%23f0442e' d='M6 0h2v8H6z'/%3E%3C/svg%3E">
 <script>
-  // До отрисовки, чтобы страница не мигнула другой темой. Без сохранённого выбора тема — как в системе.
+  // Before the first paint, so the page does not flash in the other theme. Without a saved choice the theme follows the system.
   document.documentElement.dataset.theme = localStorage.getItem('theme') || '';
 </script>
 <style>
@@ -100,7 +100,7 @@
                 box-shadow: inset 0 0 0 1px #8884; }
   .pictures canvas { display: block; width: 100%; }
   .pictures .wide { grid-column: span 2; }
-  .wide i { flex: 1; display: flex; aspect-ratio: auto; contain: size; background: var(--hover); }  /* высоту задают соседние плитки */
+  .wide i { flex: 1; display: flex; aspect-ratio: auto; contain: size; background: var(--hover); }  /* the height comes from the tiles next to it */
   .wide img { flex: 1; min-width: 0; object-fit: cover; }
   .level { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
   .level input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
@@ -121,7 +121,7 @@
   .tiles .warm i { visibility: hidden; }
   .tiles dt { font-size: 13.5px; font-weight: 550; }
   .tiles b { display: block; font-size: 27px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
-  .tiles i { display: block; height: 5px; margin: 5px 0 7px; border-radius: 3px;  /* полоска: сколько занято */
+  .tiles i { display: block; height: 5px; margin: 5px 0 7px; border-radius: 3px;  /* the bar: how much is used */
              background: linear-gradient(90deg, var(--bar) var(--used, 0%), var(--track) 0); }
   .tiles small { display: block; font-size: 13px; line-height: 1.35; }
   .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
@@ -175,8 +175,8 @@
   <header>
     <div class="logo"></div>
     <h1><span>TestCard</span></h1>
-    <div class="pill" id="state"><span class="dot" id="dot"></span><span id="link">подключаюсь…</span></div>
-    <div class="pill" id="version">версия —</div>
+    <div class="pill" id="state"><span class="dot" id="dot"></span><span id="link">connecting…</span></div>
+    <div class="pill" id="version">version —</div>
     <button id="theme">
       <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
       <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg>
@@ -185,39 +185,39 @@
 
   <section class="clock">
     <div>
-      <h2>Часы платы</h2>
+      <h2>Board clock</h2>
       <div id="clock"><span id="hms">--:--:--</span><span id="ms"></span></div>
-      <div id="date">время ещё не получено</div>
+      <div id="date">no time received yet</div>
     </div>
     <dl class="checks">
-      <div><dt>Сверка с интернетом</dt><dd id="ntp">—</dd></div>
-      <div><dt>Поправка при последней сверке</dt><dd id="fix">—</dd></div>
-      <div><dt>Разница с часами этого устройства</dt><dd id="diff">—</dd></div>
+      <div><dt>Synced with the internet</dt><dd id="ntp">—</dd></div>
+      <div><dt>Correction at the last sync</dt><dd id="fix">—</dd></div>
+      <div><dt>Difference from the clock of this device</dt><dd id="diff">—</dd></div>
     </dl>
   </section>
 
   <details id="view" open>
-    <summary><h2>Сейчас на экране</h2></summary>
-    <div class="screen"><canvas id="live" width="960" height="640" role="img" aria-label="Экран платы"></canvas></div>
+    <summary><h2>On the screen now</h2></summary>
+    <div class="screen"><canvas id="live" width="960" height="640" role="img" aria-label="Board screen"></canvas></div>
     <div class="caption">
       <div><b id="liveName">—</b><span id="liveAbout"></span></div>
-      <button id="pause" hidden>Пауза</button>
+      <button id="pause" hidden>Pause</button>
     </div>
     <dl id="decode" hidden></dl>
   </details>
 
   <div class="column">
     <section>
-      <h2>Показать на экране</h2>
+      <h2>Show on the screen</h2>
       <div class="pictures" id="pictures"></div>
-      <h3 id="cocoText">Менять фото COCO</h3>
+      <h3 id="cocoText">Change the COCO photo</h3>
       <div class="row presets" id="intervals"></div>
     </section>
 
     <section>
-      <h2>Яркость</h2>
+      <h2>Brightness</h2>
       <div class="level">
-        <input type="range" id="level" min="1" max="100" value="80" aria-label="Яркость, проценты">
+        <input type="range" id="level" min="1" max="100" value="80" aria-label="Brightness, percent">
         <output id="levelText">—</output>
       </div>
       <div class="row presets" id="presets"></div>
@@ -225,48 +225,48 @@
   </div>
 
   <details id="board" open>
-    <summary><h2>Плата</h2></summary>
+    <summary><h2>Board</h2></summary>
     <dl class="tiles">
-      <div><dt>Ядро 0</dt><dd><b id="cpu0">—</b><i></i><small>Wi-Fi и страница</small></dd></div>
-      <div><dt>Ядро 1</dt><dd><b id="cpu1">—</b><i></i><small>экран и тачскрин</small></dd></div>
+      <div><dt>Core 0</dt><dd><b id="cpu0">—</b><i></i><small>Wi-Fi and the page</small></dd></div>
+      <div><dt>Core 1</dt><dd><b id="cpu1">—</b><i></i><small>screen and touch</small></dd></div>
       <div class="memory"><dt>RAM</dt><dd><b id="ram">—</b><i></i><small id="ramText"></small><small id="ramMin"></small></dd></div>
       <div class="memory"><dt>PSRAM</dt><dd><b id="psram">—</b><i></i><small id="psramText"></small></dd></div>
       <div class="flash"><dt>Flash</dt><dd><b id="flash">—</b><i></i><small id="flashText"></small></dd></div>
-      <div class="warm"><dt>Температура</dt><dd><b id="temp">—</b><i></i><small>внутри чипа</small></dd></div>
+      <div class="warm"><dt>Temperature</dt><dd><b id="temp">—</b><i></i><small>inside the chip</small></dd></div>
     </dl>
     <dl class="facts">
       <div><dt>Wi-Fi</dt><dd id="wifi">—</dd></div>
-      <div><dt>Адрес</dt><dd id="ip">—</dd></div>
-      <div><dt>Обрывов сети</dt><dd id="drops">—</dd></div>
-      <div><dt>Работает</dt><dd id="uptime">—</dd></div>
-      <div><dt>Последняя перезагрузка</dt><dd id="reset">—</dd></div>
-      <div><dt>Карта SD</dt><dd id="sd">—</dd></div>
+      <div><dt>Address</dt><dd id="ip">—</dd></div>
+      <div><dt>Network drops</dt><dd id="drops">—</dd></div>
+      <div><dt>Uptime</dt><dd id="uptime">—</dd></div>
+      <div><dt>Last restart</dt><dd id="reset">—</dd></div>
+      <div><dt>SD card</dt><dd id="sd">—</dd></div>
     </dl>
     <div class="row">
-      <button id="sdTest">Проверить SD</button>
-      <button data-screen="calibrate" data-confirm="Нужно будет коснуться четырёх углов на самом экране. Начать калибровку?">Калибровка</button>
-      <button id="restart">Перезагрузить</button>
+      <button id="sdTest">Test the SD card</button>
+      <button data-screen="calibrate" data-confirm="You will need to touch four corners on the screen itself. Start the calibration?">Calibration</button>
+      <button id="restart">Restart</button>
     </div>
   </details>
 
   <details id="http">
-    <summary><h2>Команды для терминала</h2></summary>
-    <p class="hint">Скопируйте команду, вставьте её в терминал и нажмите Enter. Кнопки здесь только копируют: на плату ничего не уходит.</p>
-    <h3>Управлять платой</h3>
+    <summary><h2>Commands for the terminal</h2></summary>
+    <p class="hint">Copy a command, paste it into the terminal and press Enter. The buttons here only copy: nothing is sent to the board.</p>
+    <h3>Control the board</h3>
     <div class="commands" id="control"></div>
-    <h3>Получить данные</h3>
+    <h3>Get data</h3>
     <div class="commands" id="data"></div>
   </details>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const PICTURES = [
-  ['red', 'Красный', '#f00'], ['green', 'Зелёный', '#0f0'], ['blue', 'Синий', '#00f'], ['white', 'Белый', '#fff'],
-  ['black', 'Чёрный', '#000'],
-  ['bars', 'Полосы', 'linear-gradient(90deg,#fff 12.5%,#ff0 0 25%,#0ff 0 37.5%,#0f0 0 50%,#f0f 0 62.5%,#f00 0 75%,#00f 0 87.5%,#000 0)'],
-  ['gradients', 'Градиенты', ['#f00', '#0f0', '#00f', '#fff'].map((c, i) =>
+  ['red', 'Red', '#f00'], ['green', 'Green', '#0f0'], ['blue', 'Blue', '#00f'], ['white', 'White', '#fff'],
+  ['black', 'Black', '#000'],
+  ['bars', 'Bars', 'linear-gradient(90deg,#fff 12.5%,#ff0 0 25%,#0ff 0 37.5%,#0f0 0 50%,#f0f 0 62.5%,#f00 0 75%,#00f 0 87.5%,#000 0)'],
+  ['gradients', 'Gradients', ['#f00', '#0f0', '#00f', '#fff'].map((c, i) =>
     `linear-gradient(90deg,#000,${c}) 0 ${i * 100 / 3}%/100% 25% no-repeat`).join()],
-  ['grid', 'Сетка', 'repeating-linear-gradient(0deg,#888 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#888 0 1px,#000 1px 10px)'],
+  ['grid', 'Grid', 'repeating-linear-gradient(0deg,#888 0 1px,transparent 1px 10px),repeating-linear-gradient(90deg,#888 0 1px,#000 1px 10px)'],
 ];
 function presets(id, values, key, unit) {
   for (const v of values) {
@@ -277,14 +277,14 @@ function presets(id, values, key, unit) {
   }
 }
 presets('presets', [10, 25, 50, 75, 100], 'level', '%');
-presets('intervals', [1, 2, 3, 5, 10, 30], 'interval', '\u00a0с');
+presets('intervals', [1, 2, 3, 5, 10, 30], 'interval', '\u00a0s');
 
-// Тема: пока не нажали кнопку, как в системе.
+// Theme: follows the system until the button is pressed.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
 function isDark() { return (document.documentElement.dataset.theme || (systemDark.matches ? 'dark' : 'light')) === 'dark'; }
 function showTheme() {
   $('theme').classList.toggle('dark', isDark());
-  $('theme').title = $('theme').ariaLabel = isDark() ? 'Включить светлую тему' : 'Включить тёмную тему';
+  $('theme').title = $('theme').ariaLabel = isDark() ? 'Switch to the light theme' : 'Switch to the dark theme';
 }
 $('theme').addEventListener('click', () => {
   document.documentElement.dataset.theme = isDark() ? 'light' : 'dark';
@@ -294,18 +294,18 @@ $('theme').addEventListener('click', () => {
 systemDark.addEventListener('change', showTheme);
 showTheme();
 
-// Готовые строки для терминала. Поле меняет только строку рядом: на плату ничего не уходит.
+// Ready-made lines for the terminal. A field changes only the line next to it: nothing is sent to the board.
 const COMMANDS = [
-  ['control', 'Открыть экран', 'Экран или картинка', 'POST', 'screen?name=', {
-    'Экраны': [['measure', 'Измерение'], ['menu', 'Меню'], ['coco', 'COCO по кругу'], ['service', 'Service'], ['calibrate', 'Калибровка']],
-    'Картинки': PICTURES}],
-  ['control', 'Поменять яркость', 'От 1 до 100 %', 'POST', 'brightness?percent=', 50, 100],
-  ['control', 'Менять фото COCO', 'Раз в столько секунд, до 3600', 'POST', 'coco_interval?seconds=', 5, 3600],
-  ['control', 'Проверить карту SD', 'Итог — в состоянии платы', 'POST', 'sd_test'],
-  ['control', 'Перезагрузить', 'Вернётся через несколько секунд', 'POST', 'restart'],
-  ['data', 'Состояние платы', 'Экран, яркость, время, ресурсы', 'GET', 'status'],
-  ['data', 'Кадр на экране', 'Метка, которая видна сейчас', 'GET', 'live'],
-  ['data', 'Лог кадров', 'Когда показан каждый кадр', 'GET', 'frames?from=0&limit=1000'],
+  ['control', 'Open a screen', 'A screen or a picture', 'POST', 'screen?name=', {
+    'Screens': [['measure', 'Measure'], ['menu', 'Menu'], ['coco', 'COCO in a loop'], ['service', 'Service'], ['calibrate', 'Calibration']],
+    'Pictures': PICTURES}],
+  ['control', 'Change the brightness', 'From 1 to 100 %', 'POST', 'brightness?percent=', 50, 100],
+  ['control', 'Change the COCO photo', 'Every so many seconds, up to 3600', 'POST', 'coco_interval?seconds=', 5, 3600],
+  ['control', 'Test the SD card', 'The result is in the board state', 'POST', 'sd_test'],
+  ['control', 'Restart', 'Comes back in a few seconds', 'POST', 'restart'],
+  ['data', 'Board state', 'Screen, brightness, time, resources', 'GET', 'status'],
+  ['data', 'Frame on the screen', 'The tag that is visible now', 'GET', 'live'],
+  ['data', 'Frame log', 'When each frame was shown', 'GET', 'frames?from=0&limit=1000'],
 ];
 COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
   const [card, label, small, code, name, chosen, button] =
@@ -313,7 +313,7 @@ COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
   card.className = 'command';
   small.textContent = about;
   label.append(title, small);
-  // Бледное одинаково во всех командах, белым — отличия, жёлтым — выбранное значение.
+  // Pale is the same in all commands, white is the difference, yellow is the chosen value.
   name.textContent = path;
   code.append(`curl ${method === 'POST' ? '-X POST ' : ''}"${location.origin}/api/`, name, chosen, '"');
   card.append(label);
@@ -333,27 +333,27 @@ COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
     const value = () => field.type === 'number' ? Math.min(max, Math.max(1, Math.round(field.value) || 1)) : field.value;
     field.id = label.htmlFor = 'command' + n;
     field.addEventListener('input', () => { chosen.textContent = value(); });
-    field.addEventListener('change', () => { field.value = value(); });  // в поле — то же, что в строке
+    field.addEventListener('change', () => { field.value = value(); });  // the field shows the same as the line
     chosen.textContent = value();
     card.append(field);
   }
-  button.textContent = 'Копировать';
+  button.textContent = 'Copy';
   button.addEventListener('click', async () => {
-    button.textContent = await copy(code.textContent) ? 'Скопировано' : 'Не удалось';
+    button.textContent = await copy(code.textContent) ? 'Copied' : 'Failed';
     clearTimeout(button.timer);
-    button.timer = setTimeout(() => { button.textContent = 'Копировать'; }, 1500);
+    button.timer = setTimeout(() => { button.textContent = 'Copy'; }, 1500);
   });
   card.append(code, button);
   $(group).append(card);
 });
 
-// navigator.clipboard есть только на https и localhost, а страница открыта по http. Запасной способ —
-// выделить текст в невидимом поле и скопировать его командой браузера.
+// navigator.clipboard exists only on https and localhost, and the page is opened over http. The fallback is
+// to select the text in an invisible field and copy it with a browser command.
 async function copy(text) {
-  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* ниже */ }
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) { /* below */ }
   const focused = document.activeElement, field = document.createElement('textarea');
   field.value = text;
-  field.readOnly = true;  // без клавиатуры на телефоне
+  field.readOnly = true;  // no keyboard on a phone
   field.style.cssText = 'position:fixed;top:0;opacity:0';
   document.body.append(field);
   field.select();
@@ -363,14 +363,14 @@ async function copy(text) {
   return ok;
 }
 
-// Свёрнутые блоки остаются свёрнутыми и после обновления страницы.
+// Collapsed blocks stay collapsed after the page is reloaded.
 for (const d of document.querySelectorAll('details')) {
   const saved = localStorage.getItem('open-' + d.id);
   if (saved) d.open = saved === 'true';
   d.addEventListener('toggle', () => localStorage.setItem('open-' + d.id, d.open));
 }
 
-// Плата держит соединение открытым. Ответ на любую команду — новое состояние, отдельно его не спрашиваем.
+// The board keeps the connection open. The answer to any command is the new state, so it is not requested separately.
 async function request(path, method = 'GET') {
   const sent = performance.now(), r = await fetch('/api/' + path, {method, signal: AbortSignal.timeout(5000)});
   const took = performance.now() - sent, clockNow = Date.now();
@@ -380,9 +380,9 @@ async function request(path, method = 'GET') {
   return answer;
 }
 
-// ---------------- часы ----------------
-// Плата называет своё время где-то между запросом и ответом; считаем, что посередине. Ошибка не больше
-// половины пути туда и обратно, поэтому из ответов за 30 с берём самый быстрый. Между ответами часы идут сами.
+// ---------------- clock ----------------
+// The board tells its time somewhere between the request and the answer; we assume the middle. The error is at most
+// half of the round trip, so of the answers in 30 s we take the fastest. Between answers the clock runs by itself.
 let answers = [], best = null, zone = null;
 function compareClocks(board, sent, took, clockNow) {
   answers = answers.filter(a => sent - a.sent < 30000);
@@ -390,28 +390,28 @@ function compareClocks(board, sent, took, clockNow) {
   best = answers.reduce((a, b) => b.took < a.took ? b : a);
 }
 function forgetClock() { answers = []; best = zone = null; }
-function boardTime(ms) { return new Date(ms + zone).toISOString().slice(11, 23).replace('.', ','); }
-function millis(ms) { return (Math.abs(ms) < 10 ? ms.toFixed(1).replace('.', ',') : Math.round(ms)) + '\u00a0мс'; }
+function boardTime(ms) { return new Date(ms + zone).toISOString().slice(11, 23); }
+function millis(ms) { return (Math.abs(ms) < 10 ? ms.toFixed(1) : Math.round(ms)) + '\u00a0ms'; }
 
 function showClock(s) {
   $('clock').className = '';
-  $('ntp').textContent = s.synced ? ago(s.ntp_age_s) + ' назад' : 'ещё не было, для замеров рано';
+  $('ntp').textContent = s.synced ? ago(s.ntp_age_s) + ' ago' : 'not yet, too early to measure';
   if (!s.synced) {
     forgetClock();
     $('hms').textContent = '--:--:--';
     $('ms').textContent = '';
-    $('date').textContent = 'время ещё не получено';
+    $('date').textContent = 'no time received yet';
     $('fix').textContent = $('diff').textContent = '—';
     return;
   }
   const [h, m, sec] = s.time.split(':').map(Number);
   zone = Math.round((h * 3600 + m * 60 + sec - s.time_us / 1e6 % 86400) / 900) * 900000;
-  $('date').textContent = new Date(s.time_us / 1000 + zone).toLocaleDateString('ru', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
+  $('date').textContent = new Date(s.time_us / 1000 + zone).toLocaleDateString('en-GB', {timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'});
   const late = s.ntp_offset_us / 1000;
-  $('fix').textContent = !late ? 'пока не было' : (late > 0 ? 'плата отставала на ' : 'плата спешила на ') + millis(Math.abs(late));
+  $('fix').textContent = !late ? 'none yet' : (late > 0 ? 'the board was behind by ' : 'the board was ahead by ') + millis(Math.abs(late));
   const error = best.took / 2;
-  $('diff').textContent = (Math.abs(best.ahead) <= error ? 'не видно' : (best.ahead > 0 ? 'плата спешит на ' : 'плата отстаёт на ') + millis(Math.abs(best.ahead))) +
-    `, точность ±${millis(error)}`;
+  $('diff').textContent = (Math.abs(best.ahead) <= error ? 'not visible' : (best.ahead > 0 ? 'the board is ahead by ' : 'the board is behind by ') + millis(Math.abs(best.ahead))) +
+    `, accuracy ±${millis(error)}`;
 }
 (function tick() {
   if (best && zone !== null) {
@@ -422,9 +422,9 @@ function showClock(s) {
   requestAnimationFrame(tick);
 })();
 
-// ---------------- что сейчас на экране ----------------
-// Пиксели из дисплея не прочитать: его выход SDO к плате не подключён. Поэтому страница рисует то же, что
-// прошивка (main.cpp), по её данным: размеры и цвета взяты оттуда. Координаты — пиксели дисплея 480×320.
+// ---------------- what is on the screen now ----------------
+// The pixels cannot be read from the display: its SDO output is not connected to the board. So the page draws the same as
+// the firmware (main.cpp) from its data: sizes and colors come from there. Coordinates are pixels of the 480×320 display.
 let lcd = $('live').getContext('2d');
 lcd.scale(2, 2);
 function box(color, x = 0, y = 0, w = 480, h = 320, r = 0) {
@@ -441,7 +441,7 @@ function text(value, x, y, color = '#fff', size = 17, align = 'left', weight = 4
   lcd.fillStyle = color;
   lcd.fillText(value, x, y);
 }
-// Живой вид нажимается, как сам экран: области нажатия кладут сюда те же функции, что рисуют кнопки.
+// The live view can be pressed like the screen itself: the functions that draw the buttons put their touch areas here.
 let areas = [];
 function area(x, y, w, h, press) { areas.push({x, y, w, h, press}); }
 function openScreen(name) { $('live').classList.add('wait'); send('screen', 'screen?name=' + name); }
@@ -458,7 +458,7 @@ const DRAW = {
     text(`Brightness ${s.brightness}%`, 10, 239);
     key('-', 10, 256, 60, 54, () => brightness(+$('level').value - 1));
     key('+', 410, 256, 60, 54, () => brightness(+$('level').value + 1));
-    area(80, 256, 320, 54, x => brightness(Math.round((x - 80) / 16) * 5));  // шаг 5 %, как у пальца
+    area(80, 256, 320, 54, x => brightness(Math.round((x - 80) / 16) * 5));  // a step of 5 %, as with a finger
     box('#424142', 80, 256, 320, 54);
     box('#fff', 80, 256, 320 * s.brightness / 100, 54);
   },
@@ -504,24 +504,24 @@ const DRAW = {
   },
 };
 const ABOUT = {
-  measure: ['Измерение', 'Метка с номером кадра и точка, оборот за секунду'],
-  menu: ['Меню', 'Нажимайте на кнопки прямо здесь или на самом экране'], service: ['Service', 'Сеть, время, память и проверка карты'],
-  calibrate: ['Калибровка', 'Плата ждёт касания углов, через минуту закроет сама'],
-  red: 'Видно битые пиксели', green: 'Видно битые пиксели', blue: 'Видно битые пиксели', white: 'Видно тёмные точки и пыль',
-  black: 'Видно посторонний свет', bars: 'Проверка цветов', gradients: 'Переходы должны быть без ступенек',
-  grid: 'Фокус и геометрия: круг должен быть круглым',
+  measure: ['Measure', 'A tag with the frame number and a dot, one turn a second'],
+  menu: ['Menu', 'Press the buttons right here or on the screen itself'], service: ['Service', 'Network, time, memory and the card test'],
+  calibrate: ['Calibration', 'The board waits for the corners to be touched, and closes this by itself in a minute'],
+  red: 'Shows dead pixels', green: 'Shows dead pixels', blue: 'Shows dead pixels', white: 'Shows dark spots and dust',
+  black: 'Shows stray light', bars: 'Color check', gradients: 'The transitions must have no steps',
+  grid: 'Focus and geometry: the circle must be round',
 };
-ABOUT.coco = ABOUT.picture = ['Картинок COCO нет', 'Загрузите их с компьютера: make coco'];
-for (const [name, label] of PICTURES) ABOUT[name] = ['Картинка «' + label + '»', ABOUT[name]];
+ABOUT.coco = ABOUT.picture = ['No COCO pictures', 'Upload them from the computer: make coco'];
+for (const [name, label] of PICTURES) ABOUT[name] = ['Picture "' + label + '"', ABOUT[name]];
 
-// ---------------- картинки COCO ----------------
-// Файлы лежат на плате: их загружает с компьютера `make coco`. Имя — что на картинке и номер в COCO.
-const THINGS = {cat: 'кошка', dog: 'собака', car: 'машина', person: 'человек'};
-const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];  // на плитке
-let photos = new Map(), photosShown = -1;  // имя -> картинка для живого вида
-let sent = {};  // присланная с компьютера: на плате только последняя, номер у каждой свой
+// ---------------- COCO pictures ----------------
+// The files are on the board: `make coco` uploads them from the computer. The name is what is in the picture and its COCO number.
+const THINGS = ['cat', 'dog', 'car', 'person'];
+const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];  // on the tile
+let photos = new Map(), photosShown = -1;  // name -> picture for the live view
+let sent = {};  // sent from the computer: the board keeps only the last one, each has its own number
 function photoTitle(name) {
-  const things = name.split('-').map(part => THINGS[part]).filter(Boolean).join(', ');
+  const things = name.split('-').filter(part => THINGS.includes(part)).join(', ');
   return things ? things[0].toUpperCase() + things.slice(1) : name;
 }
 function photo(name) { return Object.assign(new Image(), {src: '/api/image?name=' + name, alt: ''}); }
@@ -531,18 +531,18 @@ async function loadPhotos(count) {
     const names = (await request('images')).images.map(i => i.name).sort();
     photos = new Map(names.map(name => [name, null]));
     const tile = document.querySelector('[data-screen=coco]');
-    tile.lastChild.data = names.length ? `COCO, ${names.length} фото` : 'COCO: фото ещё нет';
+    tile.lastChild.data = names.length ? `COCO, ${names.length} photos` : 'COCO: no photos yet';
     const cover = COVER.filter(name => photos.has(name));
     tile.firstChild.replaceChildren(...(cover.length ? cover : names.slice(0, 4)).map(photo));
-    const field = $('command0'), group = document.createElement('optgroup');  // «Открыть экран»
+    const field = $('command0'), group = document.createElement('optgroup');  // "Open a screen"
     field.querySelector('[label=COCO]')?.remove();
     group.label = 'COCO';
     group.append(...names.map(name => new Option(name, name)));
     if (names.length) field.append(group);
-  } catch (e) { photosShown = -1; }  // со следующим состоянием платы попробуем ещё раз
+  } catch (e) { photosShown = -1; }  // try again with the next state of the board
 }
-// Как drawImage() прошивки: середина той части экрана, которую видит камера, верх картинки слева — на стенде
-// экран стоит вертикально. Поправку цвета под камеру страница не показывает.
+// Like drawImage() in the firmware: the middle of the part of the screen that the camera sees, the top of the picture on the
+// left, because the screen stands upright on the stand. The page does not show the color correction for the camera.
 function showPhoto(s) {
   box('#000');
   let img = s.sent ? sent.id === s.sent && sent.img : photos.get(s.picture);
@@ -552,7 +552,7 @@ function showPhoto(s) {
     if (s.sent) sent = {id: s.sent, img}; else photos.set(s.picture, img);
   }
   const w = img.naturalWidth, h = img.naturalHeight;
-  if (!w) return;  // ещё загружается
+  if (!w) return;  // still loading
   lcd.save();
   lcd.translate(h <= 368 ? 28 + (368 - h >> 1) : 480 - h >> 1, (320 - w >> 1) + w);
   lcd.rotate(-Math.PI / 2);
@@ -560,7 +560,7 @@ function showPhoto(s) {
   lcd.restore();
 }
 
-// Клетка каждого из 36 битов метки внутри чёрного квадрата 8×8, как в tag36h11.h.
+// The cell of each of the 36 tag bits inside the 8×8 black square, as in tag36h11.h.
 const BIT_X = '123452343666665554654325434111112223', BIT_Y = '111112223123452343666665554654325434', TAGS = 587;
 function drawFrame(f) {
   box('#fff');
@@ -575,15 +575,15 @@ function drawFrame(f) {
 }
 function showFrame(f) {
   drawFrame(f);
-  const us = f.shown_us % 1e6, number = f.frame.toLocaleString('ru');
+  const us = f.shown_us % 1e6, number = f.frame.toLocaleString('en');
   $('decode').hidden = false;
   $('decode').replaceChildren(...[
-    ['Метка', `№\u00a0${f.tag}, семейство tag36h11`],
-    ['Кадр', `${number} с начала измерения`],
-    ['Почему такая метка', `${number} = ${Math.floor(f.frame / TAGS)} × ${TAGS} + ${f.tag}`],
-    ['Показан', zone === null || !f.synced ? 'часы не сверены, для замера не годится' : boardTime(f.shown_us / 1000) + ', часы сверены'],
-    ['Точка', `${Math.round(us / 1e6 * 360)}°, это ${Math.round(us / 1000)} мс от начала секунды`],
-    ['Рисовался', millis(f.draw_us / 1000)],
+    ['Tag', `No.\u00a0${f.tag}, family tag36h11`],
+    ['Frame', `${number} since the start of the measurement`],
+    ['Why this tag', `${number} = ${Math.floor(f.frame / TAGS)} × ${TAGS} + ${f.tag}`],
+    ['Shown', zone === null || !f.synced ? 'the clock is not synced, no good for measuring' : boardTime(f.shown_us / 1000) + ', the clock is synced'],
+    ['Dot', `${Math.round(us / 1e6 * 360)}°, that is ${Math.round(us / 1000)} ms from the start of the second`],
+    ['Drawn in', millis(f.draw_us / 1000)],
   ].map(row => {
     const div = document.createElement('div');
     div.append(...row.map((value, i) => Object.assign(document.createElement(i ? 'dd' : 'dt'), {textContent: value})));
@@ -591,7 +591,7 @@ function showFrame(f) {
   }));
 }
 
-// Плитки «Показать на экране». Миниатюры экранов рисует тот же код, что и живой вид.
+// The "Show on the screen" tiles. The same code draws the screen thumbnails and the live view.
 function tile(name, label, picture) {
   const b = document.createElement('button'), i = document.createElement('i');
   b.dataset.screen = name;
@@ -607,18 +607,18 @@ function tile(name, label, picture) {
   $('pictures').append(b);
   return b;
 }
-tile('measure', 'Измерение', () => drawFrame({code: 'd7e00984b', shown_us: 125000, synced: true}));
-tile('menu', 'Меню', () => DRAW.menu({ip: '', brightness: 80}));
+tile('measure', 'Measure', () => drawFrame({code: 'd7e00984b', shown_us: 125000, synced: true}));
+tile('menu', 'Menu', () => DRAW.menu({ip: '', brightness: 80}));
 PICTURES.forEach(picture => tile(...picture));
 tile('coco', 'COCO').classList.add('wide');
 
 let last = null, paused = false;
 function setPause(on) {
   paused = on;
-  $('pause').textContent = on ? 'Продолжить' : 'Пауза';
+  $('pause').textContent = on ? 'Resume' : 'Pause';
 }
 $('pause').addEventListener('click', () => setPause(!paused));
-// Картинка справа — следующая, слева — предыдущая, за крайними — меню.
+// A press on the right is the next picture, on the left the previous one, past the ends is the menu.
 function turn(name, step) {
   const names = photos.has(name) ? [...photos.keys()] : PICTURES.map(p => p[0]);
   openScreen(names[names.indexOf(name) + step] || 'menu');
@@ -632,36 +632,36 @@ $('live').addEventListener('click', ev => { const press = hit(ev); if (press) pr
 $('live').addEventListener('mousemove', ev => { $('live').style.cursor = hit(ev) ? 'pointer' : ''; });
 function showView(s) {
   const measuring = s.screen === 'measure', name = s.picture || s.screen;
-  // Измерение и калибровка от нажатия здесь не закрываются: случайный щелчок оборвал бы замер.
+  // Measure and calibration do not close from a press here: an accidental click would break off a measurement.
   areas = [];
-  if (!s.sent) sent = {};  // после перезагрузки платы номера идут сначала
+  if (!s.sent) sent = {};  // after a restart of the board the numbers start over
   if (s.screen === 'coco' || s.sent) area(0, 0, 480, 320, () => openScreen('menu'));
   else if (s.screen === 'picture') { area(0, 0, 240, 320, () => turn(name, -1)); area(240, 0, 240, 320, () => turn(name, 1)); }
   if (!measuring) {
     setPause(false);
     $('decode').hidden = true;
-    // Чистые цвета называются так же, как в CSS.
+    // The pure colors have the same names as in CSS.
     if (DRAW[name]) DRAW[name](s); else if (name === 'picture') box('#000'); else if (ABOUT[name]) box(name); else showPhoto(s);
   }
   $('pause').hidden = !measuring;
   [$('liveName').textContent, $('liveAbout').textContent] =
-    ABOUT[name] || [photoTitle(name), (s.sent ? 'Прислана с компьютера, на плате не сохранена' : `Фото COCO № ${name.match(/\d*$/)[0]}`) +
-      '. На боку, потому что на стенде экран стоит вертикально'];
+    ABOUT[name] || [photoTitle(name), (s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`) +
+      '. On its side, because the screen stands upright on the stand'];
 }
-// Метка меняется 20 раз в секунду, страница показывает около пяти кадров из них, каждый настоящий.
-// Свёрнутый блок и скрытая вкладка плату не спрашивают.
+// The tag changes 20 times a second, the page shows about five of those frames, each of them real.
+// A collapsed block and a hidden tab do not ask the board.
 (async function watch() {
   const on = last && last.screen === 'measure' && $('view').open && !paused && !document.hidden;
   if (on) {
     try { const s = await request('live'); if (s.measure && !paused && last.screen === 'measure') showFrame(s.measure); }
-    catch (e) { /* связь проверяет poll */ }
+    catch (e) { /* the connection is checked by poll */ }
   }
   setTimeout(watch, on ? 150 : 250);
 })();
 
-// Команды одного вида не копятся: пока идёт запрос, запоминается только последняя.
+// Commands of one kind do not pile up: while a request is running, only the last one is remembered.
 const waiting = new Map();
-const active = new Set();  // команды, на которые плата ещё не ответила
+const active = new Set();  // commands the board has not answered yet
 let commands = 0, dragging = false;
 async function send(kind, path) {
   waiting.set(kind, path);
@@ -671,7 +671,7 @@ async function send(kind, path) {
   while (waiting.has(kind)) {
     const next = waiting.get(kind);
     waiting.delete(kind);
-    const attempts = kind === 'restart' ? 1 : 3;  // повтор перезагрузил бы плату дважды
+    const attempts = kind === 'restart' ? 1 : 3;  // a repeat would restart the board twice
     for (let attempt = 1; attempt <= attempts && !waiting.has(kind); attempt++) {
       try { const s = await request(next, 'POST'); if (!waiting.has(kind)) show(s); break; }
       catch (e) { if (attempt === attempts) offline(); }
@@ -685,7 +685,7 @@ function show(s) {
   last = s;
   $('dot').className = 'dot on';
   $('state').className = 'pill on';
-  $('link').textContent = 'на связи';
+  $('link').textContent = 'online';
   $('live').style.opacity = '';
   showClock(s);
   showView(s);
@@ -694,49 +694,45 @@ function show(s) {
   document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === now));
   if (!dragging && !active.has('brightness')) level(s.brightness);
   if (!active.has('interval')) interval(s.coco_interval_s);
-  $('version').textContent = `${s.firmware} от ${s.built}`;
+  $('version').textContent = `${s.firmware} built ${s.built}`;
   s.cpu.forEach((percent, core) => usage('cpu' + core, percent));
   usage('ram', 100 - 100 * s.heap / s.heap_total);
   usage('psram', 100 - 100 * s.psram / s.psram_total);
   usage('flash', 100 * s.app_size / s.app_slot_size);
-  $('ramText').textContent = 'свободно ' + kb(s.heap);
-  $('ramMin').textContent = 'минимум ' + kb(s.heap_min);
-  $('psramText').textContent = 'свободно ' + mb(s.psram);
-  $('flashText').textContent = `прошивка ${mb(s.app_size)}`;
-  $('temp').textContent = s.chip_temp_c === null ? 'нет данных' : s.chip_temp_c.toFixed(1).replace('.', ',') + ' °C';
-  $('wifi').textContent = `${s.rssi} дБм, ${s.rssi >= -60 ? 'сильный' : s.rssi >= -72 ? 'средний' : 'слабый'}, канал\u00a0${s.wifi_channel}`;
-  $('drops').textContent = s.wifi_drops || 'не было';
+  $('ramText').textContent = 'free ' + kb(s.heap);
+  $('ramMin').textContent = 'minimum ' + kb(s.heap_min);
+  $('psramText').textContent = 'free ' + mb(s.psram);
+  $('flashText').textContent = `firmware ${mb(s.app_size)}`;
+  $('temp').textContent = s.chip_temp_c === null ? 'no data' : s.chip_temp_c.toFixed(1) + ' °C';
+  $('wifi').textContent = `${s.rssi} dBm, ${s.rssi >= -60 ? 'strong' : s.rssi >= -72 ? 'medium' : 'weak'}, channel\u00a0${s.wifi_channel}`;
+  $('drops').textContent = s.wifi_drops || 'none';
   $('ip').textContent = s.ip;
-  $('reset').textContent = RESET_TEXT[s.reset] || 'причина неизвестна';
+  $('reset').textContent = RESET_TEXT[s.reset] || 'unknown reason';
   $('reset').className = ['crash', 'watchdog', 'brownout'].includes(s.reset) ? 'bad' : '';
   $('uptime').textContent = ago(s.uptime_s);
   const sd = s.sd_test;
-  $('sd').textContent = {none: 'не проверялась', running: 'проверяю…'}[sd.state] || SD_TEXT.reduce((t, [en, ru]) => t.replace(en, ru), sd.report);
+  $('sd').textContent = {none: 'not tested', running: 'testing…'}[sd.state] || sd.report;
   $('sd').className = sd.state === 'failed' ? 'bad' : '';
   $('sdTest').disabled = sd.state === 'running';
 }
-const RESET_TEXT = {power_on: 'включили питание или нажали RST', restart: 'команда или обновление',
-  crash: 'сбой прошивки', watchdog: 'зависание, сработал сторожевой таймер', brownout: 'просело питание'};
+const RESET_TEXT = {power_on: 'power-on or the RST button', restart: 'a command or an update',
+  crash: 'firmware crash', watchdog: 'hang, the watchdog fired', brownout: 'supply voltage dropped'};
 function usage(id, percent) {
   $(id).textContent = Math.round(percent) + ' %';
   $(id).parentNode.style.setProperty('--used', percent + '%');
 }
-function kb(bytes) { return Math.round(bytes / 1024) + '\u00a0КБ'; }
-function mb(bytes) { return (bytes / 1048576).toFixed(2).replace('.', ',') + '\u00a0МБ'; }
-// На дисплее нет кириллицы, поэтому отчёт плата пишет по-английски.
-const SD_TEXT = [['no card, wrong wiring or not FAT32', 'нет карты, ошибка в проводах или не FAT32'], ['MB', 'МБ'],
-  ['write', 'запись'], ['read', 'чтение'], ['KB/s', 'КБ/с'], ['KB/s', 'КБ/с'], ['data OK', 'данные целы'],
-  ['WRITE FAILED', 'ОШИБКА ЗАПИСИ'], ['DATA CORRUPTED', 'ДАННЫЕ ИСПОРЧЕНЫ']];
+function kb(bytes) { return Math.round(bytes / 1024) + '\u00a0KB'; }
+function mb(bytes) { return (bytes / 1048576).toFixed(2) + '\u00a0MB'; }
 function offline() {
   last = null;
   forgetClock();
   $('dot').className = 'dot';
   $('state').className = 'pill';
-  $('link').textContent = 'плата не отвечает';
+  $('link').textContent = 'the board does not answer';
   $('clock').className = 'stale';
   $('live').style.opacity = .4;
 }
-function ago(s) { return s < 60 ? s + ' с' : s < 3600 ? Math.floor(s / 60) + ' мин' : Math.floor(s / 3600) + ' ч ' + Math.floor(s % 3600 / 60) + ' мин'; }
+function ago(s) { return s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min'; }
 function level(p) {
   $('level').value = p;
   $('level').style.setProperty('--level', (p - 1) / .99 + '%');
@@ -744,7 +740,7 @@ function level(p) {
   document.querySelectorAll('[data-level]').forEach(b => b.classList.toggle('on', +b.dataset.level === +p));
 }
 function interval(seconds) {
-  $('cocoText').textContent = `Менять фото COCO каждые ${seconds}\u00a0с`;
+  $('cocoText').textContent = `Change the COCO photo every ${seconds}\u00a0s`;
   document.querySelectorAll('[data-interval]').forEach(b => b.classList.toggle('on', +b.dataset.interval === +seconds));
 }
 
@@ -756,12 +752,12 @@ document.addEventListener('click', ev => {
   if (b.dataset.level) { level(b.dataset.level); send('brightness', 'brightness?percent=' + b.dataset.level); }
   if (b.dataset.interval) { interval(b.dataset.interval); send('interval', 'coco_interval?seconds=' + b.dataset.interval); }
   if (b.id === 'sdTest') send('sd', 'sd_test');
-  if (b.id === 'restart' && confirm('Перезагрузить плату?')) send('restart', 'restart');
+  if (b.id === 'restart' && confirm('Restart the board?')) send('restart', 'restart');
 });
 $('level').addEventListener('input', ev => { dragging = true; level(ev.target.value); send('brightness', 'brightness?percent=' + ev.target.value); });
 $('level').addEventListener('change', () => { dragging = false; });
 
-// Скрытая вкладка плату не опрашивает: во время замеров это лишний трафик.
+// A hidden tab does not poll the board: during measurements that is unwanted traffic.
 async function poll() {
   if (!document.hidden) {
     const before = commands;

@@ -1,1 +1,1 @@
-"""Проверка модели, которая ищет людей, машины, кошек и собак."""
+"""Checking the model that looks for people, cars, cats and dogs."""

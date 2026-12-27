@@ -1,4 +1,4 @@
-"""Программы, которые работают в фоне, пока идёт проверка: сервер видео, ``ffmpeg``."""
+"""Programs that run in the background during a check: the video server, ``ffmpeg``."""
 
 from __future__ import annotations
 
@@ -8,13 +8,13 @@ from collections.abc import Sequence
 from types import TracebackType
 from typing import IO
 
-STOP_S = 5  # столько программа завершается сама, потом её убивают
+STOP_S = 5  # how long a program may take to exit by itself, then it is killed
 
 
 class Background:
-    """Запускает программу и останавливает её при выходе из ``with``.
+    """Starts a program and stops it on leaving ``with``.
 
-    Вывод собирается во временный файл, после остановки он весь в ``log``.
+    The output goes to a temporary file; once the program has stopped, ``log`` holds all of it.
     """
 
     def __init__(self, command: Sequence[str], stdin: int = subprocess.DEVNULL) -> None:
@@ -30,24 +30,24 @@ class Background:
         return self._process.stdin
 
     def _read_output(self) -> str:
-        """Только когда программа завершилась: место в файле у нас с ней общее."""
+        """Only after the program has exited: we share the position in the file with it."""
         assert self._output is not None
         self._output.seek(0)
         return self._output.read().decode(errors="replace")
 
     def check(self) -> None:
-        """RuntimeError с последними строками вывода, если программа уже завершилась."""
+        """RuntimeError with the last lines of the output if the program has already exited."""
         assert self._process is not None
         if self._process.poll() is None:
             return
         lines = self._read_output().strip().splitlines()
-        message = f"{self.command[0]} завершился с кодом {self._process.returncode}"
+        message = f"{self.command[0]} exited with code {self._process.returncode}"
         raise RuntimeError("\n  ".join([message, *lines[-5:]]))
 
     def __enter__(self) -> Background:
         self._output = tempfile.TemporaryFile()
         try:
-            # Своя сессия: Ctrl+C получает только стенд и сам останавливает программы по порядку.
+            # Its own session: only the stand gets Ctrl+C, and it stops the programs in order.
             self._process = subprocess.Popen(
                 self.command,
                 stdin=self._stdin,
@@ -57,7 +57,7 @@ class Background:
             )
         except OSError as e:
             self._output.close()
-            raise RuntimeError(f"не запускается {self.command[0]}: {e.strerror}") from e
+            raise RuntimeError(f"cannot start {self.command[0]}: {e.strerror}") from e
         return self
 
     def __exit__(

@@ -1,9 +1,9 @@
-// TestCard: экран — источник картинки для камеры. ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
-// Измерительный экран (AprilTag с номером кадра и точка, оборот за секунду), неподвижные картинки
-// для настройки камеры, яркость и проверка платы. Всё то же доступно по HTTP, см. net.cpp.
+// TestCard: a screen that is the picture source for the camera. ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
+// The measuring screen (an AprilTag with the frame number and a dot, one turn a second), still pictures for
+// setting up the camera, brightness and a board test. All of it is also available over HTTP, see net.cpp.
 //
-// Цикл экрана нигде не ждёт касания: каждый проход принимает команды из сети, поэтому с любого
-// экрана можно уйти из браузера. Дисплей рисует только он (и задача Measure, пока она жива).
+// The screen loop never waits for a touch: every pass takes commands from the network, so any screen can be left
+// from the browser. Only this loop draws on the display (and the Measure task, while it is alive).
 #include <Arduino.h>
 #include <SD.h>
 #include <SPI.h>
@@ -15,11 +15,11 @@
 #include "tag36h11.h"
 
 static LGFX lcd;
-static SPIClass sdSPI(HSPI);  // на S3 это SPI3: дисплей и тач на SPI2
+static SPIClass sdSPI(HSPI);  // on the S3 this is SPI3: the display and touch are on SPI2
 Preferences prefs;
 
 static const int HDR_H = 40;
-static const uint16_t HDR_BG = 0x2129;  // тёмно-синий
+static const uint16_t HDR_BG = 0x2129;  // dark blue
 static const uint16_t BTN_GREY = 0x4208;
 static const uint16_t BTN_BLUE = 0x0451;
 static const uint16_t BTN_PURPLE = 0x7213;
@@ -37,7 +37,7 @@ const char* pictureName(int i) {
 
 static void openScreen(Screen next, int pic = 0, bool label = false);
 
-// ---------------- команды из сети ----------------
+// ---------------- commands from the network ----------------
 
 struct Command {
   enum Type : uint8_t { Show, TestSd, Restart } type;
@@ -46,9 +46,9 @@ struct Command {
   uint32_t id;
 };
 static QueueHandle_t commands;
-static std::atomic<uint32_t> commandDone{0};  // номер последней выполненной
+static std::atomic<uint32_t> commandDone{0};  // number of the last one that was carried out
 
-// Зовёт только задача сервера HTTP, поэтому счётчик без защиты.
+// Called only by the HTTP server task, so the counter has no protection.
 static uint32_t sendCommand(Command c) {
   static uint32_t lastId = 0;
   c.id = lastId + 1;
@@ -65,10 +65,10 @@ bool showScreen(Screen next, int pic) {
 
 void requestRestart() { sendCommand({Command::Restart, Screen::Menu, 0, 0}); }
 
-// ---------------- подсветка ----------------
+// ---------------- backlight ----------------
 
 static std::atomic<int> blPercent{LCD_BRIGHTNESS};
-static std::atomic<uint32_t> blChangedAt{0};  // 0 — уже записана
+static std::atomic<uint32_t> blChangedAt{0};  // 0: already saved
 
 int backlight() { return blPercent; }
 
@@ -78,11 +78,11 @@ void setBacklight(int percent) {
   percent = constrain(percent, 1, 100);
   if (percent == blPercent) return;
   blPercent = percent;
-  applyBacklight();  // отдельный вывод ШИМ: дисплею и тачу не мешает
+  applyBacklight();  // a separate PWM pin: does not disturb the display and touch
   blChangedAt = millis() | 1;
 }
 
-// Запись во flash — когда ползунок отпустили, а не на каждый шаг.
+// Write to flash when the slider is released, not on every step.
 static void saveBacklight(bool now = false) {
   const uint32_t at = blChangedAt;
   if (!at || (!now && millis() - at < 2000)) return;
@@ -90,14 +90,14 @@ static void saveBacklight(bool now = false) {
   prefs.putUChar("bl", blPercent);
 }
 
-// ---------------- тачскрин ----------------
+// ---------------- touch screen ----------------
 
 struct Touch {
   int x, y;
-  bool down;     // палец на экране
-  bool pressed;  // только что коснулся
+  bool down;     // a finger is on the screen
+  bool pressed;  // has just touched
 };
-static int touchEmpty = 3;  // пустых опросов подряд: меньше трёх — дребезг, палец ещё не убрали
+static int touchEmpty = 3;  // empty polls in a row: fewer than three is bounce, the finger is still there
 
 static Touch readTouch() {
   Touch t = {};
@@ -111,7 +111,7 @@ static Touch readTouch() {
   return t;
 }
 
-// ---------------- кнопки и текст ----------------
+// ---------------- buttons and text ----------------
 
 struct Button {
   int16_t x, y, w, h;
@@ -128,7 +128,7 @@ static void drawButton(const Button& b) {
   lcd.drawString(b.label, b.x + b.w / 2, b.y + b.h / 2);
 }
 
-// Кнопки в шапке справа: 0 — крайняя правая.
+// Buttons on the right of the header: 0 is the rightmost.
 static Button headerBtn(int slot, const char* label, uint16_t color = BTN_GREY) {
   return {int16_t(lcd.width() - 104 * (slot + 1)), 4, 100, 32, label, color};
 }
@@ -142,7 +142,7 @@ static void header(const char* title) {
   lcd.drawString(title, 10, HDR_H / 2);
 }
 
-// Строка поверх прежней: остаток старого текста закрашивается.
+// A line over the previous one: what is left of the old text is painted over.
 static void textLine(int y, uint16_t color, const String& text, const lgfx::IFont* font = &fonts::FreeSans9pt7b) {
   lcd.setFont(font);
   lcd.setTextDatum(textdatum_t::top_left);
@@ -152,13 +152,13 @@ static void textLine(int y, uint16_t color, const String& text, const lgfx::IFon
   lcd.setTextPadding(0);
 }
 
-// ---------------- меню: четыре плитки и яркость ----------------
+// ---------------- menu: four tiles and brightness ----------------
 
 static struct MenuLayout {
   Button measure, pictures, coco, service, minus, plus;
   int16_t barX, barY, barW, barH;
 } menu;
-static int menuBrightness;  // что нарисовано на полосе
+static int menuBrightness;  // what is drawn on the bar
 
 static void drawBrightness() {
   menuBrightness = backlight();
@@ -196,7 +196,7 @@ static void tickMenu(const Touch& t, bool opened) {
     shownStatus = "";
     dragging = false;
   }
-  if (opened || millis() - statusAt > 250) {  // адрес появится в шапке, когда Wi-Fi подключится
+  if (opened || millis() - statusAt > 250) {  // the address appears in the header when Wi-Fi connects
     statusAt = millis();
     const String status = netStatus();
     if (status != shownStatus) {
@@ -217,23 +217,24 @@ static void tickMenu(const Touch& t, bool opened) {
   }
   if (t.down) {
     const int step = menu.plus.hit(t) - menu.minus.hit(t);
-    if (dragging) {  // пальцем точнее не попасть, поэтому шаг 5 %
+    if (dragging) {  // a finger cannot aim any better, so the step is 5 %
       setBacklight((t.x - menu.barX) * 20 / (menu.barW - 1) * 5);
-    } else if (step && (t.pressed || int32_t(millis() - stepAt) > 0)) {  // удержание — повтор
+    } else if (step && (t.pressed || int32_t(millis() - stepAt) > 0)) {  // holding repeats
       stepAt = millis() + (t.pressed ? 400 : 60);
       setBacklight(backlight() + step);
     }
   }
-  if (menuBrightness != backlight()) drawBrightness();  // могли поменять и из браузера
+  if (menuBrightness != backlight()) drawBrightness();  // it may have been changed from the browser too
 }
 
-// ---------------- картинки ----------------
+// ---------------- pictures ----------------
 
-// Часть экрана, которую видит камера стенда; по высоте видно всё.
+// The part of the screen that the stand's camera sees; in height it sees everything.
 static const int VIEW_X = 28, VIEW_W = 368;
 
-// JPEG в середине видимой части, цвета — какими их увидит камера. На стенде экран стоит вертикально, его
-// левый край сверху, поэтому и верх картинки — слева: в кадре камеры она стоит ровно. false — не прочитался.
+// A JPEG in the middle of the visible part, in the colors that the camera will see. On the stand the screen is upright
+// with its left edge at the top, so the top of the picture is on the left too: it is level in the camera's frame.
+// false: could not be read.
 static bool drawJpeg(const uint8_t* jpg, size_t size) {
   int w = 0, h = 0;
   LGFX_Sprite image;
@@ -245,7 +246,7 @@ static bool drawJpeg(const uint8_t* jpg, size_t size) {
   const int left = h <= VIEW_W ? VIEW_X + (VIEW_W - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
   static lgfx::bgr888_t line[480];
   lcd.startWrite();
-  for (int y = 0; y < w; y++) {  // строка экрана — столбец картинки, начиная с правого
+  for (int y = 0; y < w; y++) {  // a row of the screen is a column of the picture, starting from the right one
     image.readRectRGB(w - 1 - y, 0, 1, h, line);
     for (int x = 0; x < h; x++) {
       const uint32_t c = cameraColor(left + x, line[x].r, line[x].g, line[x].b);
@@ -257,7 +258,7 @@ static bool drawJpeg(const uint8_t* jpg, size_t size) {
   return true;
 }
 
-// Картинка COCO из памяти платы или присланная по сети.
+// A COCO picture from the board's memory or one sent over the network.
 static void drawImage(int i) {
   size_t size = 0;
   uint8_t* jpg = i == SENT_PICTURE ? loadSent(size) : loadImage(i - PICTURE_COUNT, size);
@@ -287,7 +288,7 @@ static void drawPicture(int i, bool label) {
       for (int k = 0; k < 8; k++) lcd.fillRect(k * W / 8, 0, (k + 1) * W / 8 - k * W / 8, H, c[k]);
       break;
     }
-    case 6: {  // плавность: полосы не должны распадаться на ступеньки; уровни — какими их видит камера
+    case 6: {  // smoothness: the bands must not break up into steps; the levels are what the camera sees
       const int bh = H / 4;
       lcd.startWrite();
       for (int x = 0; x < W; x++) {
@@ -300,7 +301,7 @@ static void drawPicture(int i, bool label) {
       lcd.endWrite();
       break;
     }
-    case 7: {  // геометрия: рамка по крайним пикселям, круг должен быть кругом
+    case 7: {  // geometry: a border along the outermost pixels, the circle must be a circle
       lcd.fillScreen(TFT_BLACK);
       for (int x = 0; x < W; x += 20) lcd.drawFastVLine(x, 0, H, TFT_DARKGREY);
       for (int y = 0; y < H; y += 20) lcd.drawFastHLine(0, y, W, TFT_DARKGREY);
@@ -308,11 +309,11 @@ static void drawPicture(int i, bool label) {
       lcd.drawFastHLine(0, H / 2, W, TFT_YELLOW);
       lcd.drawFastVLine(W / 2, 0, H, TFT_YELLOW);
       lcd.drawCircle(W / 2, H / 2, min(W, H) / 2 - 10, TFT_GREEN);
-      lcd.fillTriangle(1, 1, 40, 1, 1, 40, TFT_RED);  // угол (0,0)
+      lcd.fillTriangle(1, 1, 40, 1, 1, 40, TFT_RED);  // corner (0,0)
       break;
     }
   }
-  if (!label) return;  // по команде из сети — чистая картинка: надпись попала бы в кадр камеры
+  if (!label) return;  // a command from the network gives a clean picture: a caption would get into the camera's frame
   const bool coco = i >= PICTURE_COUNT;
   String text = String("  < ") + (coco ? i - PICTURE_COUNT + 1 : i + 1) + "/" + (coco ? imageCount() : PICTURE_COUNT) + " " +
                 pictureName(i) + " >  ";
@@ -322,19 +323,19 @@ static void drawPicture(int i, bool label) {
   lcd.drawString(text, W - 30, H - 30);
 }
 
-// Касание справа — следующая, слева — предыдущая, за крайними — меню. Присланная одна, листать нечего.
+// A touch on the right is the next one, on the left the previous one, past the ends is the menu. A sent one is single, nothing to page through.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
   if (picture == SENT_PICTURE) return openScreen(Screen::Menu);
   const int step = t.x < lcd.width() / 2 ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
   const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
   int next = picture + step;
-  while (next >= first && next < end && !*pictureName(next)) next += step;  // удалённая
+  while (next >= first && next < end && !*pictureName(next)) next += step;  // deleted
   if (next < first || next >= end) return openScreen(Screen::Menu);
   openScreen(Screen::Picture, next, true);
 }
 
-// ---------------- картинки COCO по кругу ----------------
+// ---------------- COCO pictures in a loop ----------------
 
 static std::atomic<int> cocoSeconds{COCO_INTERVAL_S};
 int cocoInterval() { return cocoSeconds; }
@@ -345,7 +346,7 @@ void setCocoInterval(int seconds) {
   prefs.putUShort("coco", seconds);
 }
 
-// Картинка после i, за последней — снова первая. Нет ни одной — 0: drawImage так и напишет.
+// The picture after i, after the last one the first again. If there are none, 0: drawImage will say so.
 static int nextImage(int i) {
   const int n = imageCount();
   for (int k = 1; k <= n; k++)
@@ -353,7 +354,7 @@ static int nextImage(int i) {
   return 0;
 }
 
-// Интервал — сколько картинка стоит на экране целиком, время рисования в него не входит.
+// The interval is how long the whole picture stays on the screen, the drawing time does not count.
 static void tickCoco(const Touch& t, bool opened) {
   static uint32_t shownAt = 0;
   if (t.pressed) return openScreen(Screen::Menu);
@@ -365,7 +366,7 @@ static void tickCoco(const Touch& t, bool opened) {
   shownAt = millis();
 }
 
-// ---------------- карта microSD ----------------
+// ---------------- microSD card microSD ----------------
 
 static std::atomic<SdTest> sdState{SdTest::None};
 static char sdReport[96] = "";
@@ -380,7 +381,7 @@ bool startSdTest() {
   return false;
 }
 
-// Запись и чтение 512 КБ с проверкой содержимого.
+// Writing and reading 512 KB with a check of the contents.
 static bool testSdCard() {
   if (!SD.begin(PIN_SD_CS, sdSPI, SD_SPI_FREQ)) {
     strlcpy(sdReport, "no card, wrong wiring or not FAT32", sizeof sdReport);
@@ -419,7 +420,7 @@ static bool testSdCard() {
   return written == TOTAL && good == TOTAL;
 }
 
-// ---------------- экран «Service»: сеть, часы, память, тач, карта ----------------
+// ---------------- the Service screen: network, clock, memory, touch, card ----------------
 
 static const int SERVICE_Y = HDR_H + 14, SERVICE_ROW = 28;
 
@@ -480,13 +481,13 @@ static void tickService(const Touch& t, bool opened) {
     row(TFT_DARKGREY, "Touch: press anywhere");
 }
 
-// ---------------- калибровка тачскрина ----------------
-// Своя, а не calibrateTouch() из LovyanGFX: та не отпускает программу, пока не коснутся всех углов.
+// ---------------- touch screen calibration ----------------
+// Our own instead of calibrateTouch() from LovyanGFX: that one holds up the program until all the corners are touched.
 
 static struct {
   int corner, samples, empty;
   int32_t sumX, sumY;
-  uint16_t raw[8];     // углы в порядке LovyanGFX: (0,0), (0,H), (W,0), (W,H) без поворота
+  uint16_t raw[8];     // corners in the LovyanGFX order: (0,0), (0,H), (W,0), (W,H) without rotation
   uint32_t deadline;
 } cal;
 
@@ -505,26 +506,26 @@ static void drawCalibrate() {
   lcd.setTextColor(TFT_WHITE);
   lcd.drawString("Touch the tip of each arrow", lcd.width() / 2, lcd.height() / 2 - 12);
   lcd.drawString("(a stylus works best)", lcd.width() / 2, lcd.height() / 2 + 12);
-  lcd.setRotation(0);  // углы считаются без поворота; прежний вернёт openScreen
+  lcd.setRotation(0);  // the corners are counted without rotation; openScreen brings the old one back
   cal = {};
   cal.deadline = millis() + 60000;
   drawCorner(TFT_MAGENTA);
 }
 
 static void tickCalibrate() {
-  if (int32_t(millis() - cal.deadline) > 0) return openScreen(Screen::Menu);  // прежняя калибровка остаётся
+  if (int32_t(millis() - cal.deadline) > 0) return openScreen(Screen::Menu);  // the previous calibration stays
   lgfx::touch_point_t tp;
   if (!lcd.getTouchRaw(&tp)) {
     cal.samples = cal.sumX = cal.sumY = 0;
     cal.empty++;
     return;
   }
-  if (cal.empty < 10) {  // палец ещё не убрали с прошлого места
+  if (cal.empty < 10) {  // the finger has not left the previous place yet
     cal.empty = 0;
     return;
   }
   if (cal.samples && (abs(tp.x - cal.sumX / cal.samples) > 40 || abs(tp.y - cal.sumY / cal.samples) > 40))
-    cal.samples = cal.sumX = cal.sumY = 0;  // палец ещё едет
+    cal.samples = cal.sumX = cal.sumY = 0;  // the finger is still moving
   cal.sumX += tp.x;
   cal.sumY += tp.y;
   if (++cal.samples < 16) return;
@@ -539,21 +540,21 @@ static void tickCalibrate() {
     return abs(cal.raw[a * 2] - cal.raw[b * 2]) + abs(cal.raw[a * 2 + 1] - cal.raw[b * 2 + 1]);
   };
   if (distance(0, 1) < 1000 || distance(0, 2) < 1000 || distance(3, 1) < 1000 || distance(3, 2) < 1000) {
-    cal.corner = 0;  // касались не углов: с такой калибровкой в кнопки не попасть
+    cal.corner = 0;  // it was not the corners that were touched: with such a calibration the buttons cannot be hit
     return drawCorner(TFT_MAGENTA);
   }
   lcd.setTouchCalibrate(cal.raw);
   prefs.putBytes("cal", cal.raw, sizeof cal.raw);
   prefs.putUChar("rot", LCD_ROTATION);
   Serial.println("touch calibrated");
-  touchEmpty = 0;  // палец ещё на экране
+  touchEmpty = 0;  // the finger is still on the screen
   openScreen(Screen::Menu);
 }
 
-// ---------------- экран «Measure» ----------------
-// Единственная картинка, по которой стенд меряет задержку. Рисует отдельная задача с приоритетом
-// выше основного цикла: команды из сети не сбивают кадры. Пока она жива, дисплей и тачскрин
-// трогает только она.
+// ---------------- the Measure screen ----------------
+// The only picture by which the stand measures the latency. It is drawn by a separate task with a priority above
+// the main loop: commands from the network do not disturb the frames. While it is alive, only this task touches
+// the display and the touch screen.
 
 ShownFrame* shown = nullptr;
 std::atomic<uint32_t> shownNext{0}, measureSession{0};
@@ -561,9 +562,9 @@ static std::atomic<bool> measureRunning{false}, measureStopReq{false}, measureTo
 
 static void measureTask(void*) {
   const int W = lcd.width(), H = lcd.height(), S = min(W, H);
-  const int m = S * 7 / 80;                      // клетка метки: 28 px при 320
-  const int q = (S - TAG_BORDER * m) / 2;        // отступ чёрного квадрата: 48 px, рамка с запасом
-  const int R = S * 23 / 100, r = S * 11 / 320;  // радиус круга и точки: 73 и 11 px
+  const int m = S * 7 / 80;                      // cell of the tag: 28 px at 320
+  const int q = (S - TAG_BORDER * m) / 2;        // margin of the black square: 48 px, room to spare for the border
+  const int R = S * 23 / 100, r = S * 11 / 320;  // radius of the circle and of the dot: 73 and 11 px
   const int cx = W > H ? W - R - r - 6 : W / 2, cy = W > H ? H / 2 : H - R - r - 6;
 
   lcd.fillRect(q, q, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
@@ -575,14 +576,14 @@ static void measureTask(void*) {
     const uint32_t t0 = micros();
     const uint64_t code = TAG_CODES[n % TAG_COUNT];
     lcd.startWrite();
-    for (int i = 0; i < TAG_BITS; i++) {  // только изменившиеся клетки: весь экран рисовался бы >100 мс
+    for (int i = 0; i < TAG_BITS; i++) {  // only the cells that changed: the whole screen would take >100 ms to draw
       const bool w = tagBitWhite(code, i);
       if (w == white[i]) continue;
       white[i] = w;
       lcd.fillRect(q + TAG_BIT_X[i] * m, q + TAG_BIT_Y[i] * m, m, m, w ? TFT_WHITE : TFT_BLACK);
     }
     lcd.waitDMA();
-    // Метка уже на экране; угол точки — доля секунды этого же момента (0 — вверху, по часовой).
+    // The tag is already on the screen; the angle of the dot is the fraction of a second of this same moment (0 is up, clockwise).
     const int64_t us = clockUs();
     const float a = float(us % 1000000) * (2 * PI / 1e6f);
     if (dotX >= 0) lcd.fillCircle(dotX, dotY, r, TFT_WHITE);
@@ -596,7 +597,7 @@ static void measureTask(void*) {
     shown[n % SHOWN_CAP] = {us, uint32_t(micros() - t0), synced};
     shownNext.store(n + 1, std::memory_order_release);
 
-    if (shownSync != synced) {  // в центре круга: точка и метка сюда не заходят
+    if (shownSync != synced) {  // at the center of the circle: the dot and the tag do not reach here
       shownSync = synced;
       lcd.setFont(&fonts::Font2);
       lcd.setTextDatum(textdatum_t::middle_center);
@@ -607,7 +608,7 @@ static void measureTask(void*) {
     if (lcd.getTouch(&tp)) measureTouched = true;
 
     const TickType_t period = pdMS_TO_TICKS(MEASURE_PERIOD_MS), now = xTaskGetTickCount();
-    if (now - wake >= period) {  // не успели: не догоняем пачкой, а продолжаем от текущего момента
+    if (now - wake >= period) {  // too late: do not catch up in a burst, go on from the current moment
       wake = now;
       vTaskDelay(1);
     } else {
@@ -635,19 +636,19 @@ static bool measureStart() {
   return false;
 }
 
-// ---------------- переключение экранов ----------------
+// ---------------- switching screens ----------------
 
-static bool screenOpened;  // первый проход цикла на новом экране
+static bool screenOpened;  // the first pass of the loop on a new screen
 
-// label — подписать картинку: её листают пальцем.
+// label: put a caption on the picture, it is being paged by a finger.
 static void openScreen(Screen next, int pic, bool label) {
   static bool labelled = false;
-  // Картинку COCO и присланную рисуем заново и по повторной команде: файл мог стать другим.
+  // A COCO picture and a sent one are drawn anew even when the command repeats: the file may be another one now.
   const bool fixed = pic >= 0 && pic < PICTURE_COUNT;
   if (next == screen && (next != Screen::Picture || (pic == picture && fixed && label == labelled))) return;
   measureStop();
   lcd.setRotation(LCD_ROTATION);
-  if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // причина — на экране Service
+  if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // the reason is on the Service screen
   switch (next) {
     case Screen::Menu: drawMenu(); break;
     case Screen::Measure: break;
@@ -663,8 +664,8 @@ static void openScreen(Screen next, int pic, bool label) {
   Serial.printf("screen: %s\n", next == Screen::Picture ? pictureName(pic) : SCREEN_NAMES[int(next)]);
 }
 
-// ---------------- прошивка по воздуху ----------------
-// Идёт целиком внутри netLoop(), то есть в основном цикле, поэтому рисовать здесь можно.
+// ---------------- firmware over the air ----------------
+// It all runs inside netLoop(), that is in the main loop, so drawing is allowed here.
 
 static void otaText(const char* line1, const char* line2, uint16_t color) {
   const int W = lcd.width(), H = lcd.height();
@@ -694,20 +695,20 @@ void otaProgress(int percent) {
 
 void otaEnd(const char* error) {
   otaText(error ? "OTA error" : "Done", error ? error : "rebooting...", error ? TFT_RED : TFT_GREEN);
-  if (!error) return;  // перезагрузит ArduinoOTA
+  if (!error) return;  // ArduinoOTA will restart the board
   delay(3000);
-  ESP.restart();  // экран, на котором шло обновление, уже затёрт
+  ESP.restart();  // the screen that was open when the update started is already painted over
 }
 
-// ---------------- запуск ----------------
+// ---------------- startup ----------------
 
-// Держат ли палец на экране: так запускают калибровку, когда в кнопки уже не попасть.
+// Whether a finger is held on the screen: this starts the calibration when the buttons can no longer be hit.
 static bool heldAtStart() {
   int held = 0;
   for (const uint32_t t0 = millis(); millis() - t0 < 1200; delay(10)) {
     lgfx::touch_point_t tp;
     held = lcd.getTouchRaw(&tp) ? held + 1 : 0;
-    if (held >= 20) return true;  // 0.2 с подряд: одиночная помеха не считается
+    if (held >= 20) return true;  // 0.2 s in a row: a single glitch does not count
   }
   return false;
 }
@@ -726,7 +727,7 @@ void setup() {
   blPercent = constrain(prefs.getUChar("bl", LCD_BRIGHTNESS), 1, 100);
   applyBacklight();
   cocoSeconds = constrain(prefs.getUShort("coco", COCO_INTERVAL_S), 1, COCO_INTERVAL_MAX);
-  netBegin();  // подключение идёт в фоне
+  netBegin();  // the connection goes on in the background
 
   lcd.fillScreen(TFT_BLACK);
   lcd.setTextDatum(textdatum_t::middle_center);
@@ -745,7 +746,7 @@ void setup() {
     prefs.getBytes("cal", saved, sizeof saved);
     lcd.setTouchCalibrate(saved);
   }
-  drawMenu();  // screen уже Menu, openScreen не стал бы рисовать
+  drawMenu();  // screen is already Menu, openScreen would not draw it
   screenOpened = true;
   if (held || !calibrated) openScreen(Screen::Calibrate);
 }
@@ -761,7 +762,7 @@ void loop() {
       case Command::TestSd: runSdTest(); break;
       case Command::Restart:
         saveBacklight(true);
-        delay(300);  // ответ на запрос ещё уходит
+        delay(300);  // the answer to the request is still on its way out
         ESP.restart();
     }
     commandDone = c.id;
@@ -777,7 +778,7 @@ void loop() {
     case Screen::Calibrate: tickCalibrate(); break;
     case Screen::Measure:
       if (!measureTouched) break;
-      touchEmpty = 0;  // палец ещё на экране: это не нажатие в меню
+      touchEmpty = 0;  // the finger is still on the screen: this is not a press in the menu
       openScreen(Screen::Menu);
   }
   delay(5);

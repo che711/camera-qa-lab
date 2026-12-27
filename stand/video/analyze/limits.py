@@ -1,4 +1,4 @@
-"""Правила, по которым тест на железе решает, годится ли прошивка."""
+"""The rules by which the hardware test decides whether the firmware is good enough."""
 
 from __future__ import annotations
 
@@ -13,21 +13,21 @@ MAX_PAUSE_MS = 1500
 
 
 def longest_pause_ms(run_dir: Path, scenario: str) -> float:
-    """Самая долгая пауза (``freeze_max_ms``) одного профиля в записанном прогоне."""
+    """The longest pause (``freeze_max_ms``) of one profile in a recorded run."""
     found = [
         m.value
         for m in read_metrics(run_dir / METRICS_FILE)
         if (m.scenario, m.metric) == (scenario, "freeze_max_ms")
     ]
     if len(found) != 1:
-        raise ValueError(f"{run_dir.name}: freeze_max_ms у {scenario} — {len(found)} шт., нужно 1")
+        raise ValueError(f"{run_dir.name}: {len(found)} freeze_max_ms for {scenario}, need 1")
     return found[0]
 
 
 def typical_pause_ms(pauses_ms: Sequence[float]) -> float:
-    """Средняя по величине из трёх: одна случайно долгая или короткая пауза её не сдвинет."""
+    """The middle one of three: a single unusually long or short pause does not shift it."""
     if len(pauses_ms) != PAUSE_RUNS:
-        raise ValueError(f"нужно прогонов: {PAUSE_RUNS}, получено: {len(pauses_ms)}")
+        raise ValueError(f"runs needed: {PAUSE_RUNS}, got: {len(pauses_ms)}")
     return median(pauses_ms)
 
 
