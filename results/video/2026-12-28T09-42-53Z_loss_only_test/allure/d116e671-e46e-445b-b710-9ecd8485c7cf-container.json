@@ -1,0 +1,28 @@
+{
+ "uuid": "817d9357-dc74-453b-9768-09696126941f",
+ "children": [
+  "a3744e50-0bdc-4977-9815-f820593151c7"
+ ],
+ "befores": [
+  {
+   "name": "Camera settings are put back after the test",
+   "status": "passed",
+   "start": 1798450860156,
+   "stop": 1798450860168
+  }
+ ],
+ "afters": [
+  {
+   "name": "Camera settings are put back after the test::1",
+   "status": "passed",
+   "start": 1798450860934,
+   "stop": 1798450860972
+  },
+  {
+   "name": "Camera settings are put back after the test::<lambda>",
+   "start": 1798450860972
+  }
+ ],
+ "start": 1798450860156,
+ "stop": 1798450860972
+}

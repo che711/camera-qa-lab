@@ -1,0 +1,47 @@
+{
+ "name": "Refuses a mode without height",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a mode without height'"
+  }
+ ],
+ "start": 1798450866514,
+ "stop": 1798450866874,
+ "uuid": "1e7bd64b-9cde-46cf-96ab-0baeabe6578d",
+ "historyId": "6e314f7504b9fe0178a569de60512126",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

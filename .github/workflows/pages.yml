@@ -8,6 +8,7 @@ on:
     paths:
       - "results/video/*_loss_only_test/**"
       - "stand/**"
+      - images/stand.png
       - Makefile
       - pyproject.toml
       - .github/workflows/pages.yml

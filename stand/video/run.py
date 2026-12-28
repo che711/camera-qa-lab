@@ -23,8 +23,9 @@ import subprocess
 import sys
 import time
 import urllib.request
+from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
@@ -59,12 +60,17 @@ class ProfileRun:
     step_starts_us: list[int]
     breaks: int
     check: LogCheck
+    pictures: list[bytes] = field(default_factory=list, repr=False)  # JPEG of every frame
+
+    @property
+    def started_us(self) -> int:
+        """The first frame; the wait for it is a separate number."""
+        return self.frames[0].arrived_us if self.frames else self.opened_us
 
     @property
     def total(self) -> ViewStats:
-        """From the first frame to the end; the wait for the first frame is a separate number."""
-        start = self.frames[0].arrived_us if self.frames else self.opened_us
-        return measure(self.frames, start, self.closed_us)
+        """From the first frame to the end."""
+        return measure(self.frames, self.started_us, self.closed_us)
 
     @property
     def steps(self) -> list[tuple[Step, ViewStats]]:
@@ -125,6 +131,7 @@ def run_profile(
         step_starts_us=starts,
         breaks=recorder.breaks,
         check=check_against_log(good, log.frames, before.next, log.period_ms),
+        pictures=[f.jpeg for f in recorder.frames],
     )
 
 
@@ -271,8 +278,16 @@ def result_dir(root: Path, run_id: str, name: str) -> Path:
     return root / f"{run_id.replace(':', '-')}_{name}"
 
 
-def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, int]:
-    """Runs the profiles one by one. Returns the run folder and the count of tags not in the log."""
+def run_all(
+    args: argparse.Namespace,
+    profiles: list[Profile],
+    on_run: Callable[[ProfileRun], None] = lambda run: None,
+) -> tuple[Path, int]:
+    """Runs the profiles one by one. Returns the run folder and the count of tags not in the log.
+
+    ``on_run`` gets every recording with its pictures, they are not kept after it: a run over all
+    the profiles would take a gigabyte of memory.
+    """
     # The terminal was closed or the process stopped: the tc rules must be removed anyway.
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
@@ -318,6 +333,7 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
                     write_metrics(writer, run, clean)
                     write_frames(out_dir / f"frames_{profile.name}.csv", run)
                     wrong += run.check.wrong
+                    on_run(run)
         finally:
             _check_clean(dev)
     out_dir.rename(done_dir)

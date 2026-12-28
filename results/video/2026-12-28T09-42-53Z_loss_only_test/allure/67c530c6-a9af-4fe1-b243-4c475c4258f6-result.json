@@ -1,0 +1,47 @@
+{
+ "name": "Refuses quality 296, in one byte it turns into 40",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'quality 296, in one byte it turns into 40'"
+  }
+ ],
+ "start": 1798450865297,
+ "stop": 1798450865678,
+ "uuid": "2cefbb59-facc-4f42-b67e-336d7649781d",
+ "historyId": "3412f81dc037adeb20508c41b9c833a1",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

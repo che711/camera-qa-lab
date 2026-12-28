@@ -169,14 +169,20 @@ def match_cells(cells: np.ndarray) -> TagReading | None:
     return TagReading(first=int(first), share=float(share[turn, first]), error=best)
 
 
-def read_tag(image: np.ndarray) -> TagReading | None:
-    """Reads the tag in a frame (BGR or grayscale). None: there is no tag or it is unreadable."""
+def find_tag(image: np.ndarray) -> tuple[np.ndarray, TagReading] | None:
+    """The corners of the black square, clockwise from the top left one, and what the tag says."""
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY) if image.ndim == 3 else image
     for quad in _find_quads(gray):
         cells = _sample_cells(gray, quad)
         if cells is not None and (reading := match_cells(cells)) is not None:
-            return reading
+            return quad, reading
     return None
+
+
+def read_tag(image: np.ndarray) -> TagReading | None:
+    """Reads the tag in a frame (BGR or grayscale). None: there is no tag or it is unreadable."""
+    found = find_tag(image)
+    return found[1] if found else None
 
 
 def read_jpeg(jpeg: bytes) -> TagReading | None:

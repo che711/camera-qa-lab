@@ -1,0 +1,22 @@
+{
+ "uuid": "9f9c0f59-499e-46a1-ad03-cf4d072e0c7e",
+ "children": [
+  "03b74be3-36f2-4b55-b59e-571e7a80c8a2"
+ ],
+ "befores": [
+  {
+   "name": "Run on the camera",
+   "status": "passed",
+   "start": 1798450973223,
+   "stop": 1798451133177
+  }
+ ],
+ "afters": [
+  {
+   "name": "Run on the camera::<lambda>",
+   "start": 1798451133183
+  }
+ ],
+ "start": 1798450973223,
+ "stop": 1798451133183
+}
