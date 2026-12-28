@@ -32,7 +32,7 @@ from stand.video.run import CLEAN, CLEAN_AFTER, RESULTS
 
 REPOSITORY = "https://github.com/che711/camera-qa-lab"
 NOTE_FILE = "note.txt"
-STRIP_WIDTH, STRIP_HEIGHT = 260, 24
+STRIP_WIDTH, STRIP_HEIGHT = 220, 24
 
 
 @dataclass(frozen=True)
@@ -196,10 +196,11 @@ def _row(run: Run, longest_ms: float) -> str:
         f"<td>{_seconds(run.pauses_ms)}</td>"
         f"<td><b>{typical_pause_ms(run.pauses_ms) / 1000:.2f}</b></td>"
         f"<td>{_strip(run, longest_ms)}</td>"
-        f'<td class="muted">{_seconds(run.clean_ms)}</td></tr>'
+        f'<td class="muted">{_seconds(run.clean_ms)}</td>'
+        f'<td><a href="{escape(run.page)}">Allure report</a></td></tr>'
     )
     if run.note:
-        row += f'<tr><td class="note" colspan="7">{escape(run.note)}</td></tr>'
+        row += f'<tr><td class="note" colspan="8">{escape(run.note)}</td></tr>'
     return row
 
 
@@ -220,12 +221,12 @@ def index_html(runs: list[Run]) -> str:
 <p>Every row is one <code>make hil</code> run on a real ESP32-P4 camera. The network loses 2 % of
 packets, the stand watches the video three times and finds the longest pause of each. The firmware
 passes if the middle one of the three is not longer than {limit} s.</p>
-<p class="muted">The filled dot is the middle pause, the dashed line is the limit. The last column
-is the same video with no packet loss, before and after: long pauses there mean that the Wi-Fi is to
-blame, not the firmware. Since version 1.2.3 a run also checks settings, update and restart.</p>
+<p class="muted">The filled dot is the middle pause, the dashed line is the limit. “No loss” is the
+same video with no packet loss, before and after: long pauses there mean that the Wi-Fi is to blame,
+not the firmware. Since version 1.2.3 a run also checks settings, update and restart.</p>
 <div class="scroll"><table>
 <thead><tr><th>Run, UTC</th><th>Firmware</th><th>Answer</th><th>Longest pauses, s</th>
-<th>Middle</th><th>Limit {limit} s</th><th>No loss, s</th></tr></thead>
+<th>Middle</th><th>Limit {limit} s</th><th>No loss, s</th><th>Details</th></tr></thead>
 <tbody>
 {rows}
 </tbody></table></div>
