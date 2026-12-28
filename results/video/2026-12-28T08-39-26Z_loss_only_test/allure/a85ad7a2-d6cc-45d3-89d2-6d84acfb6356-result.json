@@ -1,0 +1,47 @@
+{
+ "name": "Refuses quality 0",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'quality 0'"
+  }
+ ],
+ "start": 1798447060918,
+ "stop": 1798447061328,
+ "uuid": "8836dce4-0add-4e32-84eb-b65ffa0863fe",
+ "historyId": "e74f7c02c44daaf03095d34d8cd2109c",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

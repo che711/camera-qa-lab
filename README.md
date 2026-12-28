@@ -6,7 +6,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
+**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. [All its runs](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -74,7 +74,7 @@ hardware/        cases and mounts for printing:
   enclosure-camera-lab/  closed enclosure of the stand, compact, with its own project for printing
   extras/                photodiode holder and wall pad
 stand/common/    shared code: results format, netem profiles
-stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware test
+stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
 stand/detection/ component 7: checking the models, for now only COCO pictures and showing them on the TestCard
                  later agent/, ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
@@ -177,13 +177,23 @@ Run the camera over a bad network (about 8 minutes, only the camera's traffic is
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Check whether the camera firmware is good enough: the test itself says whether it passed (about 3 minutes):
+Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 5 minutes):
 
 ```bash
-make hil
+make hil          # everything
+make hil-camera   # only settings, update and restart: no sudo, about 2 minutes
 ```
 
-The test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
+| Test | What it checks |
+|---|---|
+| settings | every mode, JPEG quality, flips and saturation change the picture itself; wrong values are refused and change nothing |
+| update over the network | the update is installed and confirmed; a new firmware that restarts too early is rolled back; a wrong password, a wrong or damaged file and a broken upload do no harm |
+| restart | the camera comes back by itself with the same settings and video |
+| bad network | the longest pause at 2 % packet loss |
+
+The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
+
+The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
 Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit and a chart. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
 
@@ -192,7 +202,11 @@ make report
 make report RUN=results/video/<run>      # the same for an older run that has an allure/ folder
 ```
 
-<!-- REMINDER: update together with the publishing on GitHub Pages, then delete. Add the link to the published make hil report. -->
+The reports of all the runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
+
+```bash
+make site                                # out/site/index.html
+```
 
 Upload to the TestCard the 120 COCO photos that the model is checked on. The board keeps them itself and shows them without the computer:
 

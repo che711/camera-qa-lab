@@ -1,0 +1,87 @@
+{
+ "name": "Longest pause when the network loses 2 % of packets",
+ "status": "passed",
+ "description": "Firmware **p4-camera-1.2.3**, run 2026-12-28T08:39:26Z, stand commit fc74bd7.\n\nThe network loses 2 % of packets, the camera is watched 3 times. Every time the stand finds the longest pause of the video. The firmware is good enough if the middle one of the 3 pauses is not longer than 1.50 s: one unlucky repeat does not decide.\n\nBefore and after the repeats the video is watched with no impairment. If the pauses are long there too, the Wi-Fi itself is to blame, not the firmware.",
+ "steps": [
+  {
+   "name": "before, no loss: 0.46 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  },
+  {
+   "name": "repeat 1, 2 % loss, middle: 0.93 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  },
+  {
+   "name": "repeat 2, 2 % loss: 1.23 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  },
+  {
+   "name": "repeat 3, 2 % loss: 0.84 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  },
+  {
+   "name": "after, no loss: 0.53 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  },
+  {
+   "name": "the middle one of 3: 0.93 s, limit 1.50 s",
+   "status": "passed",
+   "start": 1798447326954,
+   "stop": 1798447326954
+  }
+ ],
+ "attachments": [
+  {
+   "name": "Pauses and the limit",
+   "source": "0c3da248-71ac-4498-9290-414cdd5b256d-attachment.svg",
+   "type": "image/svg+xml"
+  }
+ ],
+ "start": 1798447326946,
+ "stop": 1798447326954,
+ "uuid": "42d78fdf-222d-41cc-ad5f-9d8a9f5a34e0",
+ "historyId": "41aaf57f3299a73fc2cb512070f1e49b",
+ "testCaseId": "41aaf57f3299a73fc2cb512070f1e49b",
+ "fullName": "stand.video.test_loss_only#test_longest_pause_with_packet_loss",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Video over a bad network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_loss_only"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_loss_only"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_loss_only.py"
+ ]
+}

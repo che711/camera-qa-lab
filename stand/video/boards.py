@@ -1,19 +1,40 @@
-"""Prepares the boards for a hardware test and puts the camera settings back as they were."""
+"""Takes the camera for one run, prepares the boards and puts the camera settings back."""
 
 from __future__ import annotations
 
+import fcntl
 import json
+import tempfile
 import time
 import urllib.request
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.client import HTTPException
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
+from stand.video.camera import Camera
 from stand.video.pattern.testcard import open_measure
 
 TIMEOUT_S = 10
 ATTEMPTS = 3
+
+
+@contextmanager
+def only_run(camera: str) -> Iterator[None]:
+    """Inside ``with`` no other run on this computer can take the same camera.
+
+    Two runs at once spoil each other: one restarts the camera while the other measures the video.
+    If the program dies, the system itself releases the camera.
+    """
+    name = urlsplit(camera).netloc.replace(":", "_")
+    with (Path(tempfile.gettempdir()) / f"camera-qa-lab_{name}.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as e:
+            raise RuntimeError("the camera is busy with another run: wait until it ends") from e
+        yield
 
 
 def _settings(camera: str, change: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -23,18 +44,28 @@ def _settings(camera: str, change: Mapping[str, Any] | None = None) -> dict[str,
         return json.load(response)
 
 
-def _restore(camera: str, before: Mapping[str, Any]) -> None:
+def _restore(camera: str, before: Mapping[str, Any]) -> bool:
     for attempt in range(ATTEMPTS):
         try:
             _settings(camera, before)
         except (OSError, HTTPException):
             time.sleep(attempt + 1)
         else:
-            print(f"camera settings restored: {json.dumps(before)}")
-            return
+            return True
     # Not an error: the test already has its answer, and it must not be lost.
     command = f"curl -X POST -d '{json.dumps(before)}' {camera}/api/settings"
     print(f"WARNING: the camera settings were not restored, do it yourself: {command}")
+    return False
+
+
+@contextmanager
+def settings_kept(camera: Camera) -> Iterator[None]:
+    """Inside ``with`` the camera settings may be changed, afterwards they are as before."""
+    before = camera.settings()
+    try:
+        yield
+    finally:
+        _restore(camera.url, before)
 
 
 @contextmanager
@@ -52,5 +83,5 @@ def prepared(camera: str, testcard: str, wanted: Mapping[str, Any]) -> Iterator[
         open_measure(testcard)
         yield
     finally:
-        if before:
-            _restore(camera, before)
+        if before and _restore(camera, before):
+            print(f"camera settings restored: {json.dumps(before)}")

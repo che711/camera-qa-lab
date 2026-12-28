@@ -1,0 +1,47 @@
+{
+ "name": "Refuses not JSON",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'not JSON'"
+  }
+ ],
+ "start": 1798447064266,
+ "stop": 1798447064637,
+ "uuid": "3c43b6db-0aea-4791-aa81-521aabc075ed",
+ "historyId": "8f1c2f1a98a1c5391032ba24347341ff",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

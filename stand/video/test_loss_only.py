@@ -19,6 +19,7 @@ from stand.common.netem import load_profiles
 from stand.common.results import METRICS_FILE, read_metrics
 from stand.video.analyze.limits import (
     MAX_PAUSE_MS,
+    PAUSE_REPEATS,
     PAUSE_RUNS,
     longest_pause_ms,
     pauses_ok,
@@ -33,8 +34,6 @@ PROFILE = "loss_only"
 # The limit was chosen from runs with a frame of this size. At quality 90 the frame is four times
 # bigger, and the pauses are longer with any firmware.
 SETTINGS = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
-# Every repeat has its own name: otherwise metrics.jsonl and frames_*.csv could not tell them apart.
-REPEATS = [f"{PROFILE}_run{i}" for i in range(1, PAUSE_RUNS + 1)]
 
 
 @pytest.fixture
@@ -44,9 +43,11 @@ def run_dir(request: pytest.FixtureRequest) -> Path:
     if recorded := request.config.getoption("--recorded"):
         return recorded
     profile = load_profiles()[PROFILE]
-    repeats = [replace(profile, name=name) for name in REPEATS]
+    repeats = [replace(profile, name=name) for name in PAUSE_REPEATS]
     args = make_parser().parse_args(["--name", f"{PROFILE}_test"])
-    with prepared(resolve(args.camera)[1], resolve(args.testcard)[1], SETTINGS):
+    args.camera = request.getfixturevalue("camera_url")
+    args.testcard = request.config.getoption("--testcard")
+    with prepared(args.camera, resolve(args.testcard)[1], SETTINGS):
         path, wrong = run_all(args, [CLEAN, *repeats, CLEAN_AFTER])
     request.config.stash[RUN_DIR] = path
     if wrong:
@@ -60,12 +61,12 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
     def seconds(scenario: str) -> str:
         return f"{longest_pause_ms(run_dir, scenario) / 1000:.2f}"
 
-    pauses = [longest_pause_ms(run_dir, name) for name in REPEATS]
+    pauses = [longest_pause_ms(run_dir, name) for name in PAUSE_REPEATS]
     typical = typical_pause_ms(pauses)
     middle, limit = f"{typical / 1000:.2f}", f"{MAX_PAUSE_MS / 1000:.2f}"
     before, after = seconds(CLEAN.name), seconds(CLEAN_AFTER.name)
     summary = (
-        f"longest pause, s: {', '.join(map(seconds, REPEATS))}; "
+        f"longest pause, s: {', '.join(map(seconds, PAUSE_REPEATS))}; "
         f"the middle one {middle}, allowed {limit}; no impairment: {before}, {after}"
     )
     print(f"\n{summary}")

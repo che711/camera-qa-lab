@@ -1,0 +1,1 @@
+Not the firmware's fault: the camera was left at JPEG quality 90 instead of 40. The frame is four times bigger, and the pauses are longer with any firmware. Since then the test sets the quality itself.

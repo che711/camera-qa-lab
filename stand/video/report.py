@@ -85,8 +85,9 @@ def pauses_svg(pauses_ms: Sequence[tuple[str, float]], limit_ms: float) -> str:
 # --- copying to the run folder -----------------------------------------------
 
 
-def _without_private(text: str) -> str:
-    """Error texts hold full paths and addresses of the boards."""
+def without_private(text: str) -> str:
+    """Error texts hold full paths and addresses of the boards, junit.xml the computer's name."""
+    text = re.sub(r' hostname="[^"]*"', "", text)
     text = text.replace(f"{ROOT}/", "").replace(str(Path.home()), "~")
     return re.sub(r"\b\d{1,3}(\.\d{1,3}){3}\b", "<address>", text)
 
@@ -101,7 +102,7 @@ def copy_allure(source: Path, target: Path) -> None:
         if path.suffix != ".json":
             shutil.copyfile(path, target / path.name)
             continue
-        data = json.loads(_without_private(path.read_text(encoding="utf-8")))
+        data = json.loads(without_private(path.read_text(encoding="utf-8")))
         if "labels" in data:
             data["labels"] = [x for x in data["labels"] if x["name"] not in ("host", "thread")]
         text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"

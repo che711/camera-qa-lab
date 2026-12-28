@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import multiprocessing
 import os
 import re
 import signal
@@ -36,6 +37,7 @@ from stand.common.results import METRICS_FILE, MetricsWriter, new_run_id
 from stand.video.analyze.check import LogCheck, check_against_log
 from stand.video.analyze.metrics import ViewedFrame, ViewStats, measure, recovery_ms
 from stand.video.analyze.tags import read_jpeg
+from stand.video.boards import only_run
 from stand.video.pattern.testcard import read_log
 from stand.video.viewer.mjpeg import Recorder
 
@@ -219,7 +221,7 @@ def _camera_status(camera: str) -> dict[str, Any]:
         return json.load(response)
 
 
-def _wait_no_viewers(camera: str) -> dict[str, Any]:
+def wait_no_viewers(camera: str) -> dict[str, Any]:
     """A second viewer takes a part of the bandwidth and spoils the measurement."""
     for _ in range(5):
         status = _camera_status(camera)
@@ -281,7 +283,7 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
     testcard = resolve(args.testcard)[1]
     dev = args.dev or _interface_to(ip)
     read_log(testcard, limit=1)  # is the Measure screen open?
-    status = _wait_no_viewers(camera)
+    status = wait_no_viewers(camera)
     stream = status["stream"]
 
     run_id = new_run_id()
@@ -296,8 +298,10 @@ def run_all(args: argparse.Namespace, profiles: list[Profile]) -> tuple[Path, in
 
     clean: ViewStats | None = None
     wrong = 0
+    # Not fork: if OpenCV has already worked in this process, forked workers hang.
+    spawn = multiprocessing.get_context("spawn")
     with (
-        ProcessPoolExecutor(initializer=_start_worker) as pool,
+        ProcessPoolExecutor(mp_context=spawn, initializer=_start_worker) as pool,
         MetricsWriter(
             out_dir / METRICS_FILE, component="video", version=version, run_id=run_id
         ) as writer,
@@ -345,7 +349,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--name: only lowercase Latin letters, digits and _")
 
     try:
-        _, wrong = run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
+        with only_run(resolve(args.camera)[1]):
+            _, wrong = run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
         return 1 if wrong else 0
     except KeyboardInterrupt:
         print("\nstopped, the network rules are removed", file=sys.stderr)

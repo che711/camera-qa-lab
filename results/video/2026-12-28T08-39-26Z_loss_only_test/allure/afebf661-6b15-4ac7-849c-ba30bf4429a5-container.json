@@ -1,0 +1,26 @@
+{
+ "uuid": "7b7a0594-f9df-4fce-83ca-56d4beb29b2e",
+ "children": [
+  "dc88d5eb-11cc-41c1-b63d-877fdfed7866",
+  "39361fd1-1ea4-4670-986b-a064d2e2c24f",
+  "d922eca2-1426-4c1e-83b8-9112c897a0dc",
+  "fc52c5c9-bcd9-4a05-82dd-eae2b504ec0b",
+  "129c40ff-8d39-4181-b9f9-143a8505a121"
+ ],
+ "befores": [
+  {
+   "name": "The TestCard shows the Measure screen",
+   "status": "passed",
+   "start": 1798447056091,
+   "stop": 1798447056563
+  }
+ ],
+ "afters": [
+  {
+   "name": "The TestCard shows the Measure screen::<lambda>",
+   "start": 1798447326955
+  }
+ ],
+ "start": 1798447056091,
+ "stop": 1798447326955
+}
