@@ -6,7 +6,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. [All its runs](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
+**Status:** v0.1 and v0.1.1 are ready. Next comes v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -203,6 +203,8 @@ make report RUN=results/video/<run>      # the same for an older run that has an
 ```
 
 `make hil` makes the clip itself, with `ffmpeg`. Without `ffmpeg` the test works as usual, only the report has no clip.
+
+Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
 
 The reports of all the runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 
