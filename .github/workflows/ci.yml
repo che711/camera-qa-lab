@@ -18,9 +18,9 @@ jobs:
     name: Stand (Python)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -42,7 +42,7 @@ jobs:
 
       - name: Test report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: junit-stand
           path: out/junit.xml
@@ -54,9 +54,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -72,7 +72,7 @@ jobs:
         run: make install
 
       # The key is computed from the Makefile, which holds the MediaMTX version: a new version gives a new key.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: .tools
           key: mediamtx-${{ runner.os }}-${{ hashFiles('Makefile') }}
@@ -93,7 +93,7 @@ jobs:
 
       - name: Logs and frames of the failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: demo-${{ github.run_attempt }}
           path: out/demo
@@ -104,13 +104,13 @@ jobs:
     name: testcard firmware
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/testcard/platformio.ini') }}
@@ -118,9 +118,16 @@ jobs:
       - name: PlatformIO
         run: pip install platformio
 
-      # Without secrets.h the firmware builds without Wi-Fi and OTA, which is exactly what CI has.
-      - name: Build
-        run: pio run -d firmware/testcard -e s3
+      # The template turns on the code of Wi-Fi, the web page and OTA: without secrets.h it is not compiled at all.
+      - name: Build with Wi-Fi
+        run: |
+          cp firmware/testcard/src/secrets.example.h firmware/testcard/src/secrets.h
+          pio run -d firmware/testcard -e s3
+
+      - name: Build without secrets.h, no Wi-Fi
+        run: |
+          rm firmware/testcard/src/secrets.h
+          pio run -d firmware/testcard -e s3
 
   firmware-p4-camera:
     name: p4-camera firmware
@@ -133,7 +140,7 @@ jobs:
         shell: bash
         working-directory: firmware/p4-camera
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The template turns on the Wi-Fi code: the stand uses it, and without secrets.h it is not compiled at all.
       - name: Build with Wi-Fi
