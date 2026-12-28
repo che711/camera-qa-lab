@@ -167,18 +167,17 @@ STYLE = """
   --mark: #257de0; --good: #0aac23; --bad: #dc3c3d; --warn: #fbb315; --link: #1b64be; }
 @media (prefers-color-scheme: dark) { :root { --page: #191919; --text: #efefef; --muted: #9c9c9c;
   --line: #303030; --mark: #338ced; --link: #84b9f3; } }
-body { margin: 0 auto; max-width: 1080px; padding: 32px 16px 48px; background: var(--page);
+body { margin: 0 auto; max-width: 720px; padding: 32px 16px 48px; background: var(--page);
   color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 h1 { font-size: 24px; margin: 0 0 8px; }
 h2 { font-size: 19px; margin: 36px 0 8px; }
-figure { margin: 20px 0 0; max-width: 640px; }
+figure { margin: 20px 0 0; }
 figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
 figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
-p { max-width: 70ch; margin: 0 0 12px; }
+p { margin: 0 0 12px; }
 a { color: var(--link); }
 .scroll { overflow-x: auto; margin: 16px 0 24px; }
-table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.runs { width: 100%; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
 th { text-align: left; font-weight: 400; color: var(--muted); }
 th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top;
   white-space: nowrap; }
