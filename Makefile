@@ -10,8 +10,16 @@ MEDIAMTX_VERSION := 1.22.1
 MEDIAMTX_SHA256  := 654fefeaefacec7af6b439ab918cddef24189111a50a6df23ee29aa0c0c31d13
 MEDIAMTX         := .tools/mediamtx-$(MEDIAMTX_VERSION)/mediamtx
 
+# For a new version: change the number and take the sha256 of allure-….tgz from the list of files
+# on the release page, https://github.com/allure-framework/allure2/releases
+ALLURE_VERSION := 2.46.2
+ALLURE_SHA256  := 83021e2c02e9a3487df249ef7bbf51c1b9f23b722bd288c6d1785609303e0df8
+ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
+# What make report shows: the last make hil, or the run folder given as RUN=
+ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
+
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil coco data firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil report coco data firmware clean
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -52,7 +60,19 @@ demo: install  ## video to the browser without hardware, about 15 seconds; once 
 
 hil: install  ## firmware test on the camera: needs the camera and the TestCard, about 3 minutes
 	sudo -v
-	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml stand/video/test_loss_only.py
+	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir stand/video/test_loss_only.py
+
+report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>
+	@test -d $(ALLURE_DATA) || { echo "no $(ALLURE_DATA): it appears after make hil"; exit 1; }
+	@ALLURE_NO_ANALYTICS=true $(ALLURE) generate --single-file --clean -o out/report $(ALLURE_DATA)
+	@echo "open in the browser: file://$(CURDIR)/out/report/index.html"
+
+$(ALLURE):
+	@mkdir -p .tools
+	curl -fL --retry 3 -o .tools/allure.tgz https://github.com/allure-framework/allure2/releases/download/$(ALLURE_VERSION)/allure-$(ALLURE_VERSION).tgz
+	@echo "$(ALLURE_SHA256)  .tools/allure.tgz" | sha256sum --check || { rm .tools/allure.tgz; exit 1; }
+	tar -xzf .tools/allure.tgz -C .tools
+	@rm .tools/allure.tgz
 
 coco: install  ## upload the COCO pictures to the TestCard
 	$(BIN)/python -m stand.detection.coco
