@@ -1,10 +1,10 @@
-// Nightly make hil on the computer of the stand. GitHub Actions cannot do it: it does not see the camera.
+// Daily make hil on the computer of the stand. GitHub Actions cannot do it: it does not see the camera.
 // The job takes this file and the code from the develop branch.
 pipeline {
     agent any
 
     triggers {
-        cron('H 3 * * *') // between 3 and 4 at night
+        cron('0 8 * * *') // every day at 8 in the morning
     }
 
     options {
@@ -16,7 +16,7 @@ pipeline {
     stages {
         stage('Python environment') {
             steps {
-                // First of all: if a later step fails, the report must not be from the previous night.
+                // First of all: if a later step fails, the report must not be from the previous build.
                 // out/started tells the folder of this run from the ones that came from git.
                 sh 'rm -rf out && mkdir out && touch out/started'
                 sh 'make install'

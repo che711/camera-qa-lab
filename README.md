@@ -30,7 +30,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 | Release | Ready when |
 |---|---|
 | **v0.1** Video over a bad network | there are runs for all network profiles and a comparison of two firmware versions, `make hil` decides by itself whether the firmware is good enough, `make demo` works in CI |
-| **v0.1.1** Reports and hardware tests | the `make hil` report shows the pauses next to the limit and is open to everyone on GitHub Pages; CI builds both firmwares; Jenkins has done a nightly `make hil` by itself and kept its report |
+| **v0.1.1** Reports and hardware tests | the `make hil` report shows the pauses next to the limit and is open to everyone on GitHub Pages; CI builds both firmwares; Jenkins has done a scheduled `make hil` by itself and kept its report |
 | **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 |
 | **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost |
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow |
