@@ -31,6 +31,7 @@ from stand.video.report import ALLURE_DIR, ROOT, copy_allure
 from stand.video.run import CLEAN, CLEAN_AFTER, RESULTS
 
 REPOSITORY = "https://github.com/che711/camera-qa-lab"
+DATA = f"{REPOSITORY}/tree/develop/results/video"  # the site is built from develop
 NOTE_FILE = "note.txt"
 STRIP_WIDTH, STRIP_HEIGHT = 220, 24
 
@@ -147,6 +148,8 @@ th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertic
 td.note { white-space: normal; padding-top: 0; color: var(--muted); }
 tr.noted td { border-bottom: 0; }
 .muted { color: var(--muted); }
+.links { font-size: 13px; }
+.links a { margin-right: 12px; }
 .badge::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
   border-radius: 50%; background: var(--warn); }
 .badge.passed::before { background: var(--good); }
@@ -189,18 +192,19 @@ def _row(run: Run, longest_ms: float) -> str:
     tests = "1 test" if run.tests == 1 else f"{run.tests} tests"
     noted = ' class="noted"' if run.note else ""
     row = (
-        f'<tr{noted}><td><a href="{escape(run.page)}">{run.time}</a></td>'
+        f'<tr{noted}><td>{run.time}<div class="links">'
+        f'<a href="{escape(run.page)}">Allure report</a>'
+        f'<a href="{DATA}/{escape(run.folder.name)}">raw data</a></div></td>'
         f"<td>{escape(run.version.removeprefix('p4-camera-'))}</td>"
         f'<td><span class="badge {run.verdict}">{run.verdict}</span> '
         f'<span class="muted">{tests}</span></td>'
         f"<td>{_seconds(run.pauses_ms)}</td>"
         f"<td><b>{typical_pause_ms(run.pauses_ms) / 1000:.2f}</b></td>"
         f"<td>{_strip(run, longest_ms)}</td>"
-        f'<td class="muted">{_seconds(run.clean_ms)}</td>'
-        f'<td><a href="{escape(run.page)}">Allure report</a></td></tr>'
+        f'<td class="muted">{_seconds(run.clean_ms)}</td></tr>'
     )
     if run.note:
-        row += f'<tr><td class="note" colspan="8">{escape(run.note)}</td></tr>'
+        row += f'<tr><td class="note" colspan="7">{escape(run.note)}</td></tr>'
     return row
 
 
@@ -226,7 +230,7 @@ same video with no packet loss, before and after: long pauses there mean that th
 not the firmware. Since version 1.2.3 a run also checks settings, update and restart.</p>
 <div class="scroll"><table>
 <thead><tr><th>Run, UTC</th><th>Firmware</th><th>Answer</th><th>Longest pauses, s</th>
-<th>Middle</th><th>Limit {limit} s</th><th>No loss, s</th><th>Details</th></tr></thead>
+<th>Middle</th><th>Limit {limit} s</th><th>No loss, s</th></tr></thead>
 <tbody>
 {rows}
 </tbody></table></div>

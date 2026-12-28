@@ -20,6 +20,7 @@ def test_every_recorded_run_is_on_the_page():
     assert [run.started for run in runs] == sorted((run.started for run in runs), reverse=True)
     page = index_html(runs)
     assert all(f'href="{name}.html">Allure report</a>' in page for name in folders)
+    assert all(f'/results/video/{name}">raw data</a>' in page for name in folders)
 
 
 def test_verdict_and_note():
