@@ -1,0 +1,47 @@
+{
+ "name": "Refuses contrast 256",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'contrast 256'"
+  }
+ ],
+ "start": 1798450866923,
+ "stop": 1798450867300,
+ "uuid": "7951286e-e9f7-4aed-b90f-41a71a611539",
+ "historyId": "2ed98203bcb3e2600c7fcc7eb8184a81",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "name": "Refuses a mode that does not exist",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a mode that does not exist'"
+  }
+ ],
+ "start": 1798450865705,
+ "stop": 1798450866081,
+ "uuid": "489a547e-8488-4e7b-8ca4-840414f5a05e",
+ "historyId": "d46a5117fb726cc807bd9a0dd8a909de",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

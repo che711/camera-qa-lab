@@ -1,0 +1,51 @@
+{
+ "uuid": "48b8250d-09b2-47df-8b64-b0980e2c02e6",
+ "children": [
+  "8229b731-05b2-4ea8-a5ba-17958bb7a5fb",
+  "a3744e50-0bdc-4977-9815-f820593151c7",
+  "69ecb5d2-4cc0-4864-9eeb-aa0b8dde3af1",
+  "976cc6eb-8afc-4625-ae81-c79d61b0f894",
+  "22148152-e32c-4a26-bf33-a0acd1da7923",
+  "da9f36c7-aaeb-4da4-981f-7603bc3b09fb",
+  "6a8dec75-9736-4b5a-bc57-b3381cfa22e8",
+  "2cefbb59-facc-4f42-b67e-336d7649781d",
+  "489a547e-8488-4e7b-8ca4-840414f5a05e",
+  "9964c1ba-599b-4896-a7dd-81e8c42897b2",
+  "1e7bd64b-9cde-46cf-96ab-0baeabe6578d",
+  "7951286e-e9f7-4aed-b90f-41a71a611539",
+  "9502fafc-d5a7-4729-bc2f-49de8025bec5",
+  "6adfbd7e-822a-41ef-9549-9ecafabcde18",
+  "e1b96ca6-7052-42d3-84ed-846d4e07b622",
+  "44390dad-61e2-4bd5-b01a-57002cc03569",
+  "d58461db-0a2c-4b5c-a63a-a88c1935c6a0",
+  "8aa3e925-5667-453f-8d64-cc20383adfe7",
+  "de4f7a9e-1376-4a31-ab37-dee970c514dc",
+  "b98a46fd-b926-4989-8d93-824b95216c65",
+  "d371f1e4-bbfd-4d57-af9e-80d4eb3fa5b5",
+  "bc7b5023-ab30-46a5-8bef-0fbbe097c14f",
+  "28a77a82-6e2b-4084-9bec-149436bf23c1",
+  "03b74be3-36f2-4b55-b59e-571e7a80c8a2"
+ ],
+ "befores": [
+  {
+   "name": "No other run uses the camera",
+   "status": "passed",
+   "start": 1798450854933,
+   "stop": 1798450855273
+  }
+ ],
+ "afters": [
+  {
+   "name": "No other run uses the camera::1",
+   "status": "passed",
+   "start": 1798451133184,
+   "stop": 1798451133184
+  },
+  {
+   "name": "No other run uses the camera::<lambda>",
+   "start": 1798451133184
+  }
+ ],
+ "start": 1798450854933,
+ "stop": 1798451133184
+}
