@@ -116,7 +116,7 @@ Example: 188 − 52 = 136 mm between the backs of the cases. The cases themselve
 
 ### 8. Adjusting by the picture
 
-Open the camera picture: <http://p4cam.local/>. The center of the TestCard screen must be in the center of the frame. If it is higher or lower, loosen the screws of the adapter and move it. If the picture is upside down, press "Rotate 180°" there.
+Open the camera picture: <http://p4cam.local/>. The center of the TestCard screen must be in the center of the frame. If it is higher or lower, loosen the screws of the adapter and move it. The picture will be upside down: by default the camera is set up for the narrow Camera Lab enclosure, where it stands the other way up. Press "Rotate 180°" on the same page.
 
 ## Limits
 

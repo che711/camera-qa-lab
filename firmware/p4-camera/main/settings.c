@@ -27,8 +27,8 @@ void settings_defaults(cam_settings_t *s)
         .height = 800,
         .fps = 50,
         .quality = 90,
-        .vflip = false,
-        .hmirror = false,
+        .vflip = true,         /* both: turned by 180°, in the Camera Lab enclosure the camera stands upside down */
+        .hmirror = true,
         .brightness = CAM_CTRL_UNSET,
         .contrast = CAM_CTRL_UNSET,
         .saturation = CAM_CTRL_UNSET,

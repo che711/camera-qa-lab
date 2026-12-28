@@ -154,6 +154,11 @@
   #files .button, #files button { padding: 8px 12px; font-size: 14px; min-height: 40px; flex: none; display: grid; place-items: center; }
   #volume { grid-template-columns: 8em minmax(0, 1fr) 2.6em; }
   #case .row > button { flex: 1 1 auto; padding: 10px 8px; white-space: nowrap; }
+  #case .checks { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  #tStop { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; margin-top: 8px;
+           color: var(--bad); background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+  #tStop:hover { background: var(--hover); }
+  #tStop svg { width: 12px; height: 12px; fill: currentColor; }
   #testOut { margin-top: 10px; }
   #testOut:empty { display: none; }
 
@@ -310,10 +315,10 @@
       <div class="row">
         <button id="tTone" title="1 kHz, 1 s">1 kHz tone</button>
         <button id="tSweep" title="200 Hz → 8 kHz in 5 s: listen for the case rattling">Sweep</button>
-        <button id="tMic" title="3 s of recording, then playback">Microphone</button>
-        <button id="tStop" title="Stop the tone, the sweep or the microphone test">Stop sound</button>
       </div>
-      <div class="row">
+      <button id="tStop" title="Stop the tone, the sweep or the microphone test"><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 1h12v12H1z"/></svg>Stop sound</button>
+      <div class="row checks">
+        <button id="tMic" title="3 s of recording, then playback">Microphone</button>
         <button id="tSd" title="8 MB: write, read, compare">microSD</button>
         <button id="tWifi" title="Signal of your access point and a scan of the air, 4–6 s">Wi-Fi</button>
       </div>

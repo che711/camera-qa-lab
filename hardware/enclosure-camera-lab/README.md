@@ -132,7 +132,7 @@ The handles on the end panels are only for the hood. Carry the whole enclosure b
 
 ## Checks and limits
 
-- **The picture is upside down.** That is how it should be, the camera stands upside down. Press "Rotate 180°" on its page, <http://p4cam.local/>.
+- **The picture is upside down.** The camera stands upside down here, and its firmware turns the picture by 180° by default since version 1.2.1. A camera with settings saved earlier keeps them: press "Rotate 180°" on its page, <http://p4cam.local/>.
 - **Camera carriage**: no further than 70 by the mark that faces the TestCard. Beyond that the USB-C plug runs into the rib at the joint of the panels.
 - **USB-C plug**: straight, up to 28 mm including the strain relief. If it is longer, use an angled one.
 - **Ethernet cable**: soft, without a long boot: there are about 36 mm under the camera.
