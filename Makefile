@@ -58,11 +58,15 @@ $(MEDIAMTX):
 demo: install  ## video to the browser without hardware, about 15 seconds; once before it: make mediamtx
 	@$(BIN)/python -m sim.demo --mediamtx $(MEDIAMTX)
 
-HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir
+# The update test takes build/p4-camera.bin and main/secrets.h from here. They are not in git, Jenkins has its own copy
+FIRMWARE     ?= firmware/p4-camera
+HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir \
+                --firmware=$(FIRMWARE)
 CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py
 
 hil: install  ## all firmware tests on the camera: needs the camera and the TestCard, about 5 minutes
-	sudo -v
+	@# No terminal: there is nobody to type the password. Jenkins has a rule for sudo instead, jenkins/sudoers
+	@[ ! -t 0 ] || sudo -v
 	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py
 
 hil-camera: install  ## only settings, update and restart of the camera, without sudo, about 2 minutes

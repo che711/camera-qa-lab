@@ -6,7 +6,8 @@ compared with the first one, the second one shows that nothing drifted during th
 
 Only the traffic from the camera to this computer is impaired, the rest of the network works as
 usual. Needs both boards, the Measure screen on the TestCard and ``sudo`` for ``tc``: run
-``sudo -v`` in the same terminal first.
+``sudo -v`` in the same terminal first. Jenkins has no password, it has the rule from
+``jenkins/sudoers`` instead.
 """
 
 from __future__ import annotations
@@ -33,7 +34,14 @@ from urllib.parse import urlsplit
 
 import cv2
 
-from stand.common.netem import Impairment, Netem, Profile, Step, load_profiles
+from stand.common.netem import (
+    Impairment,
+    Netem,
+    Profile,
+    Step,
+    load_profiles,
+    teardown_commands,
+)
 from stand.common.results import METRICS_FILE, MetricsWriter, new_run_id
 from stand.video.analyze.check import LogCheck, check_against_log
 from stand.video.analyze.metrics import ViewedFrame, ViewStats, measure, recovery_ms
@@ -258,6 +266,20 @@ def _interface_to(ip: str) -> str:
     return found[1]
 
 
+def check_rights(dev: str) -> None:
+    """Fails before the run if sudo would ask for a password in the middle of it.
+
+    Tries a command of the run itself: Jenkins may run only those. It turns on what is on anyway.
+    """
+    command = ["sudo", "-n", *teardown_commands(dev, ingress=True)[0]]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode:
+        raise RuntimeError(
+            "changing the network needs root rights: run sudo -v in this terminal first "
+            f"({done.stderr.strip()})"
+        )
+
+
 def _check_clean(dev: str) -> None:
     left = subprocess.run(["tc", "qdisc", "show", "dev", dev], capture_output=True, text=True)
     if "ingress" in left.stdout:
@@ -291,12 +313,12 @@ def run_all(
     # The terminal was closed or the process stopped: the tc rules must be removed anyway.
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
-    sudo = os.geteuid() != 0
-    if sudo and subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode:
-        raise RuntimeError("tc needs root rights: run sudo -v in this terminal first")
     ip, camera = resolve(args.camera)
     testcard = resolve(args.testcard)[1]
     dev = args.dev or _interface_to(ip)
+    sudo = os.geteuid() != 0
+    if sudo:
+        check_rights(dev)
     read_log(testcard, limit=1)  # is the Measure screen open?
     status = wait_no_viewers(camera)
     stream = status["stream"]
