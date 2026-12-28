@@ -1,4 +1,4 @@
-# camera-qa-lab
+  # camera-qa-lab
 
 An automated hardware-in-the-loop stand for an ESP32-P4 IP camera: how the camera behaves on a bad network and during network failures, and later during update and power failures. There is a mode without hardware, and CI.
 
