@@ -419,6 +419,14 @@ static esp_err_t apply_and_reply(httpd_req_t *req, const cam_settings_t *s)
     return send_json(req, settings_json());
 }
 
+/* A number that does not fit the field would be cut and turn into a valid one: quality 296 into 40. It becomes max
+ * instead, which is not a valid value of any setting, and camera_apply refuses it. */
+static int fit(const cJSON *number, int min, int max)
+{
+    int v = number->valueint;
+    return v < min || v > max ? max : v;
+}
+
 static esp_err_t settings_post_handler(httpd_req_t *req)
 {
     cJSON *j = recv_json(req);
@@ -436,13 +444,13 @@ static esp_err_t settings_post_handler(httpd_req_t *req)
             cJSON_Delete(j);
             return bad_request(req, "mode needs width and height");
         }
-        s.width = w->valueint;
-        s.height = h->valueint;
-        s.fps = cJSON_IsNumber(fps) ? fps->valueint : 0;
+        s.width = fit(w, 0, UINT16_MAX);
+        s.height = fit(h, 0, UINT16_MAX);
+        s.fps = cJSON_IsNumber(fps) ? fit(fps, 0, UINT8_MAX) : 0;
     }
     cJSON *it;
     if (cJSON_IsNumber(it = cJSON_GetObjectItem(j, "quality"))) {
-        s.quality = it->valueint;
+        s.quality = fit(it, 0, UINT8_MAX);
     }
     if (cJSON_IsBool(it = cJSON_GetObjectItem(j, "vflip"))) {
         s.vflip = cJSON_IsTrue(it);
@@ -462,7 +470,7 @@ static esp_err_t settings_post_handler(httpd_req_t *req)
             v = cJSON_GetObjectItem(j, ci->key);
         }
         if (cJSON_IsNumber(v)) {
-            *ctrl_field(&s, i) = v->valueint;
+            *ctrl_field(&s, i) = fit(v, CAM_CTRL_UNSET + 1, INT16_MAX);
         } else if (cJSON_IsNull(v)) {
             *ctrl_field(&s, i) = CAM_CTRL_UNSET;
         }
