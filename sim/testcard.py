@@ -19,7 +19,7 @@ _TAG = slice(48, 272), slice(104, 328)  # the black square of the tag: rows and 
 _DATA = tuple(slice(s.start + _CELL, s.stop - _CELL) for s in _TAG)  # the data cells inside it
 _TIME = slice(372, 409)  # the columns with the time, to the right of the tag
 _DATE = slice(414, 434)  # and with the date
-DATE = "01.01.2026"  # always the same: the pictures must not depend on the day of the run
+DATE = "18.12.2026"  # the first commit; the pictures must not depend on the day of the run
 
 
 def clock(frame: int) -> str:
