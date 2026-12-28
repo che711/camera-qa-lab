@@ -15,10 +15,14 @@ bool audio_ready(void);
  * (logarithmic). volume 0..100. ESP_ERR_INVALID_STATE: a sound is already playing. */
 esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume);
 
+/* Stop the sound or the recording that is running now; it falls silent within 0.2 s. false: nothing was running. */
+bool audio_stop(void);
+
 typedef struct {
     float rms_dbfs;   /* average level, dB relative to full scale */
     float peak_dbfs;
-    int ms;
+    int ms;           /* 0: stopped during the recording, there is no level */
+    bool stopped;     /* audio_stop() cut the recording or its playback short */
 } audio_level_t;
 
 /* Record ms from the microphone and return the level; playback: then play the recording to the speaker.

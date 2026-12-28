@@ -426,6 +426,7 @@ function showClock(s) {
 // Coordinates are pixels of the display. The menu and the text are drawn upright, 320×480; the measuring screen and the
 // pictures lie on their side, 480×320, and are turned here.
 const UPRIGHT = ['menu', 'service', 'calibrate'];
+const TOP = 84;  // the first row that the camera sees, VIEW_TOP in the firmware
 const flat = Object.assign(document.createElement('canvas'), {width: 320, height: 480}).getContext('2d', {willReadFrequently: true});
 let lcd = flat;
 function turnScreen(screen, scale = 1, top = 0) {
@@ -455,7 +456,7 @@ function area(x, y, w, h, press) { areas.push({x, y, w, h, press}); }
 function openScreen(name) { $('live').classList.add('wait'); send('screen', 'screen?name=' + name); }
 function brightness(percent) { percent = Math.min(100, Math.max(1, percent)); level(percent); send('brightness', 'brightness?percent=' + percent); }
 function key(label, x, y, w, h, press, color = '#424142') { area(x, y, w, h, press); box(color, x, y, w, h, 8); text(label, x + w / 2, y + h / 2, '#fff', 18, 'center', 700); }
-function title(name) { box('#000'); box('#21244a', 0, 28, 320, 40); text(name, 10, 48, '#fff', 23, 'left', 700); }
+function title(name) { box('#000'); box('#21244a', 0, TOP, 320, 40); text(name, 10, TOP + 20, '#fff', 23, 'left', 700); }
 
 // The live view is not the bare drawing but what the camera would see. The camera itself is not asked: it may be off, and one
 // more viewer would take a part of its link during a run. All the numbers are fitted to its shots of 2026-12-27.
@@ -463,13 +464,13 @@ const SHOT = 800, shot = new ImageData(SHOT, SHOT);
 // The pixel of the display behind a point of the shot: the screen is a little off the center, turned and bulging.
 function behind(u, v) {
   const x = u / 400 - 1, y = v / 400 - 1, scale = 183.6 * (1 + .0131 * (x * x + y * y));
-  return [175.3 + (x - .0038 * y) * scale, 211.6 + (y + .0038 * x) * scale];
+  return [144.7 + (x - .0038 * y) * scale, 268.4 + (y + .0038 * x) * scale];
 }
-// The display changes halftones with the viewing angle: at the top they are lighter for the camera, at the bottom darker.
+// The display changes halftones with the viewing angle: at the top they are darker for the camera, at the bottom lighter.
 // camera_view.h has the exact table, a power is close enough here. White is slightly gray, the darkest tones are lost.
 const TONES = new Uint8ClampedArray(481 * 3 * 256);  // [row, 480: no change with the angle][channel][level]
 for (let i = 0; i < TONES.length; i++) {
-  const row = i / 768 | 0, power = row < 480 ? Math.exp([-.45, -.6, -1][(i >> 8) % 3] + [1.2, 1.2, 1.45][(i >> 8) % 3] * row / 480) : 1;
+  const row = i / 768 | 0, power = row < 480 ? Math.exp([.75, .6, .45][(i >> 8) % 3] - [1.2, 1.2, 1.45][(i >> 8) % 3] * row / 480) : 1;
   TONES[i] = 262 * ((i & 255) / 255) ** power - 18;
 }
 const GLASS = 4 * 320 * 478;  // here, below what the camera sees, look() puts the average color of the screen
@@ -484,7 +485,7 @@ for (let i = 0; i < FROM.length; i++) {
   LIGHT[i] = 256 * (.98 + .015 * Math.cos(2 * Math.PI * x) + .01 * Math.random());
   if (x < 0 || x > 320) {  // the glass around the display reflects a little of the whole screen
     FROM[i] = GLASS;
-    LIGHT[i] = 256 * (x < 0 ? .22 : x > 327 && x < 331 ? .16 : .02);
+    LIGHT[i] = 256 * (x > 320 ? .22 : x > -11 && x < -7 ? .16 : .02);
   }
 }
 // corrected: the board has already made up for the viewing angle (cameraColor in the firmware).
@@ -494,7 +495,7 @@ function look(corrected) {
     const row = 768 * (corrected ? 480 : i / 1280 | 0), x = i / 4 % 320;
     const g = TONES[row + 256 + from[i + 1]];
     let r = TONES[row + from[i]];
-    if (!corrected && x < 250 && g > r) r += .5 * (1 - x / 250) * (g - r);  // on the left green and blue get into red
+    if (!corrected && x > 70 && g > r) r += .5 * (x - 70) / 250 * (g - r);  // on the right green and blue get into red
     from[i] = r;
     from[i + 1] = g;
     from[i + 2] = TONES[row + 512 + from[i + 2]];
@@ -515,34 +516,34 @@ function look(corrected) {
 const DRAW = {
   menu(s) {
     title('Test card');
-    text(s.ip, 310, 48, '#d6d3d6', 18, 'right');
+    text(s.ip, 310, TOP + 20, '#d6d3d6', 18, 'right');
     [['Measure', '#008a8c', 'measure'], ['Pictures', '#007500', PICTURES[0][0]], ['COCO', '#73419c', 'coco'], ['Service', '#636163', 'service']]
-      .forEach(([name, color, screen], i) => key(name, i % 2 ? 165 : 10, i < 2 ? 78 : 188, 145, 100, () => openScreen(screen), color));
-    text(`Brightness ${s.brightness}%`, 10, 307);
-    key('-', 10, 324, 60, 54, () => brightness(+$('level').value - 1));
-    key('+', 250, 324, 60, 54, () => brightness(+$('level').value + 1));
-    area(80, 324, 160, 54, x => brightness(Math.round((x - 80) / 8) * 5));  // a step of 5 %, as with a finger
-    box('#424142', 80, 324, 160, 54);
-    box('#fff', 80, 324, 160 * s.brightness / 100, 54);
+      .forEach(([name, color, screen], i) => key(name, i % 2 ? 165 : 10, TOP + (i < 2 ? 50 : 160), 145, 100, () => openScreen(screen), color));
+    text(`Brightness ${s.brightness}%`, 10, TOP + 279);
+    key('-', 10, TOP + 296, 60, 54, () => brightness(+$('level').value - 1));
+    key('+', 250, TOP + 296, 60, 54, () => brightness(+$('level').value + 1));
+    area(80, TOP + 296, 160, 54, x => brightness(Math.round((x - 80) / 8) * 5));  // a step of 5 %, as with a finger
+    box('#424142', 80, TOP + 296, 160, 54);
+    box('#fff', 80, TOP + 296, 160 * s.brightness / 100, 54);
   },
   service(s) {
     title('Service');
-    key('Back', 216, 32, 100, 32, () => openScreen('menu'));
-    key('Calibrate', 10, 342, 145, 44, () => document.querySelector('[data-screen=calibrate]').click());
-    key('SD test', 165, 342, 145, 44, () => $('sdTest').click());
+    key('Back', 216, TOP + 4, 100, 32, () => openScreen('menu'));
+    key('Calibrate', 10, TOP + 314, 145, 44, () => document.querySelector('[data-screen=calibrate]').click());
+    key('SD test', 165, TOP + 314, 145, 44, () => $('sdTest').click());
     const sd = s.sd_test, [state, color] = {none: ['not tested', '#7b7d7b'], running: ['testing...', '#ff0'], ok: ['OK', '#0f0'], failed: ['FAILED', '#f00']}[sd.state];
     [[`Wi-Fi: ${s.rssi} dBm`, '#fff'], ['Address: ' + s.ip, '#fff'],
       [s.synced ? `Time: ${s.time}  ${s.date}` : 'Time: waiting for the network', s.synced ? '#fff' : '#ffb600'],
       [s.synced ? `Clock checked ${s.ntp_age_s} s ago` : '', '#fff'],
       [`Uptime ${Math.floor(s.uptime_s / 60)} min, free memory ${Math.floor(s.heap / 1024)} KB`, '#fff'],
       ['Frame log: ready', '#fff'], ['Touch: press anywhere', '#7b7d7b'], ['SD card: ' + state, color]]
-      .forEach(([line, c], i) => text(line, 10, 88 + 27 * i, c));
-    sd.report.split(/, (?=read)/).forEach((line, i) => text(line, 10, 300 + 17 * i, '#d6d3d6', 13));
+      .forEach(([line, c], i) => text(line, 10, TOP + 60 + 27 * i, c));
+    sd.report.split(/, (?=read)/).forEach((line, i) => text(line, 10, TOP + 272 + 17 * i, '#d6d3d6', 13));
   },
   calibrate() {
     box('#000');
-    text('Touch the tip of each arrow', 160, 200, '#fff', 18, 'center');
-    text('(a stylus works best)', 160, 224, '#fff', 18, 'center');
+    text('Touch the tip of each arrow', 160, TOP + 172, '#fff', 18, 'center');
+    text('(a stylus works best)', 160, TOP + 196, '#fff', 18, 'center');
   },
   bars() { ['#fff', '#ff0', '#0ff', '#0f0', '#f0f', '#f00', '#00f', '#000'].forEach((c, i) => box(c, 60 * i, 0, 60)); },
   gradients() {
@@ -622,7 +623,7 @@ function showPhoto(s) {
   const w = img.naturalWidth, h = img.naturalHeight;
   if (!w) return;  // still loading
   lcd.save();
-  lcd.translate(h <= 368 ? 28 + (368 - h >> 1) : 480 - h >> 1, (320 - w >> 1) + w);
+  lcd.translate(h <= 368 ? TOP + (368 - h >> 1) : 480 - h >> 1, (320 - w >> 1) + w);
   lcd.rotate(-Math.PI / 2);
   lcd.drawImage(img, 0, 0);
   lcd.restore();
@@ -632,11 +633,11 @@ function showPhoto(s) {
 const BIT_X = '123452343666665554654325434111112223', BIT_Y = '111112223123452343666665554654325434', TAGS = 587;
 function drawFrame(f, time = f.synced && zone !== null ? boardTime(f.shown_us / 1000) : '--:--:--.---') {
   box('#fff');
-  box('#000', 48, 48, 224, 224);
+  box('#000', TOP + 20, 48, 224, 224);
   const code = BigInt('0x' + f.code);
-  for (let i = 0; i < 36; i++) if (code >> BigInt(35 - i) & 1n) box('#fff', 48 + 28 * BIT_X[i], 48 + 28 * BIT_Y[i], 28, 28);
+  for (let i = 0; i < 36; i++) if (code >> BigInt(35 - i) & 1n) box('#fff', TOP + 20 + 28 * BIT_X[i], 48 + 28 * BIT_Y[i], 28, 28);
   lcd.save();
-  lcd.translate(335, 160);
+  lcd.translate(TOP + 307, 160);
   lcd.rotate(-Math.PI / 2);
   text(time, 0, 0, '#000', 47, 'center', 700);
   lcd.restore();
@@ -666,7 +667,7 @@ function tile(name, label, picture) {
   if (picture) {
     const canvas = Object.assign(document.createElement('canvas'), {width: 640, height: 736});
     lcd = canvas.getContext('2d');
-    turnScreen(name, 2, 28);
+    turnScreen(name, 2, TOP);
     picture();
     lcd = flat;
     i.append(canvas);

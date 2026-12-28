@@ -8,6 +8,7 @@
 #include "audio.h"
 
 #include <math.h>
+#include <stdatomic.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -37,6 +38,7 @@ static esp_codec_dev_handle_t s_dev;
 /* One sound or recording at a time. A binary semaphore, not a mutex: a tone takes it in the HTTP handler and
  * tone_task releases it, a FreeRTOS mutex cannot do that (assert in xTaskPriorityDisinherit). */
 static SemaphoreHandle_t s_lock;
+static atomic_bool s_stop;   /* audio_stop() asks whoever holds s_lock to finish */
 
 typedef struct {
     int freq, freq_to, ms, volume;
@@ -125,10 +127,14 @@ static void tone_task(void *arg)
     int16_t *buf = heap_caps_malloc(CHUNK * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
     if (buf && open_dev(job.volume) == ESP_OK) {
         const int total = job.ms * AUD_RATE / 1000;
+        int end = total;
         const int fade = AUD_RATE / 100; /* 10 ms of fade in and fade out: no clicks */
         double phase = 0;
         int f_to = job.freq_to > 0 ? job.freq_to : job.freq;
-        for (int n = 0; n < total; n += CHUNK) {
+        for (int n = 0; n < end; n += CHUNK) {
+            if (s_stop && end > n + fade) {
+                end = n + fade;
+            }
             for (int i = 0; i < CHUNK; i++) {
                 int k = n + i;
                 double t = (double)k / total;
@@ -140,10 +146,10 @@ static void tone_task(void *arg)
                 double env = 1.0;
                 if (k < fade) {
                     env = (double)k / fade;
-                } else if (total - k < fade) {
-                    env = (double)(total - k) / fade;
+                } else if (end - k < fade) {
+                    env = (double)(end - k) / fade;
                 }
-                buf[i] = k < total ? (int16_t)(sin(phase) * env * 0.7 * 32767) : 0;
+                buf[i] = k < end ? (int16_t)(sin(phase) * env * 0.7 * 32767) : 0;
             }
             esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
         }
@@ -173,6 +179,7 @@ esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume)
     if (xSemaphoreTake(s_lock, 0) != pdTRUE) {
         return ESP_ERR_INVALID_STATE;
     }
+    s_stop = false;
     tone_job_t *job = malloc(sizeof(*job));
     if (!job) {
         xSemaphoreGive(s_lock);
@@ -188,6 +195,15 @@ esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume)
     return ESP_OK;
 }
 
+bool audio_stop(void)
+{
+    if (!s_dev || uxSemaphoreGetCount(s_lock)) {
+        return false;
+    }
+    s_stop = true;
+    return true;
+}
+
 esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
 {
     if (!s_dev) {
@@ -199,6 +215,8 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
     if (xSemaphoreTake(s_lock, 0) != pdTRUE) {
         return ESP_ERR_INVALID_STATE;
     }
+    s_stop = false;
+    *out = (audio_level_t){0};
     const int n = ms * AUD_RATE / 1000;
     int16_t *rec = heap_caps_malloc(n * sizeof(int16_t), MALLOC_CAP_SPIRAM);
     esp_err_t err = rec ? open_dev(volume) : ESP_ERR_NO_MEM;
@@ -209,7 +227,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
         for (int i = 0; i < 5; i++) {
             esp_codec_dev_read(s_dev, skip, sizeof(skip));
         }
-        for (int i = 0; i < n; i += CHUNK) {
+        for (int i = 0; i < n && !s_stop; i += CHUNK) {
             int len = (n - i < CHUNK ? n - i : CHUNK) * sizeof(int16_t);
             if (esp_codec_dev_read(s_dev, rec + i, len) != ESP_CODEC_DEV_OK) {
                 err = ESP_FAIL;
@@ -217,7 +235,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
             }
         }
     }
-    if (err == ESP_OK) {
+    if (err == ESP_OK && !s_stop) {
         double mean = 0, sum2 = 0;
         int peak = 0;
         for (int i = 0; i < n; i++) {
@@ -235,7 +253,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
         out->peak_dbfs = 20 * log10f(fmaxf(peak, 1) / 32768.0f);
         ESP_LOGI(TAG, "mic %d ms: rms %.1f dBFS, peak %.1f dBFS", ms, out->rms_dbfs, out->peak_dbfs);
         if (playback) {
-            for (int i = 0; i < n; i += AUD_RATE / 50) {
+            for (int i = 0; i < n && !s_stop; i += AUD_RATE / 50) {
                 int len = (n - i < AUD_RATE / 50 ? n - i : AUD_RATE / 50) * sizeof(int16_t);
                 esp_codec_dev_write(s_dev, rec + i, len);
             }
@@ -245,6 +263,7 @@ esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)
         esp_codec_dev_close(s_dev);
     }
     free(rec);
+    out->stopped = s_stop;
     xSemaphoreGive(s_lock);
     return err;
 }

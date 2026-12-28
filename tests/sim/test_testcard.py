@@ -36,9 +36,9 @@ def test_clock_shows_the_time_of_the_frame(frame, time):
 def test_time_stands_next_to_the_tag_and_leaves_its_margin_white():
     now, later = draw(0), draw(TAG_COUNT)  # the same tag at another time
     _, columns = np.nonzero(now != later)
-    assert columns.min() > 300  # 272 is the edge of the tag, 28 more is its white margin
-    assert columns.max() < 396  # the camera sees no further
-    assert (now[:, 272:300] == 255).all()
+    assert columns.min() > 356  # 328 is the edge of the tag, 28 more is its white margin
+    assert columns.max() < 452  # the camera sees no further
+    assert (now[:, 328:356] == 255).all()
 
 
 def test_every_number_gets_into_the_video():

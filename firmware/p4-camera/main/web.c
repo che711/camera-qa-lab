@@ -15,6 +15,7 @@
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
  *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: microphone level, then the recording on the speaker
+ *   POST /api/test/stop   stop the sound or the microphone test that is running
  *   POST /api/test/sd     {"mb":8}: write, read and compare a file on the microSD card
  *   GET  /api/test/wifi   RSSI of our access point (20 readings in 2 s) and a scan of the air
  *
@@ -522,6 +523,16 @@ static esp_err_t send_err(httpd_req_t *req, esp_err_t err, const char *what)
     return httpd_resp_sendstr(req, buf);
 }
 
+static esp_err_t send_audio_err(httpd_req_t *req, esp_err_t err, const char *what)
+{
+    if (err != ESP_ERR_INVALID_STATE) {
+        return send_err(req, err, what);
+    }
+    httpd_resp_set_status(req, "409 Conflict");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_sendstr(req, "{\"error\":\"another sound is still playing\"}");
+}
+
 static esp_err_t tone_handler(httpd_req_t *req)
 {
     cJSON *j = req->content_len > 0 ? recv_json(req) : NULL;
@@ -530,11 +541,18 @@ static esp_err_t tone_handler(httpd_req_t *req)
     cJSON_Delete(j);
     esp_err_t err = audio_play_tone(freq, freq_to, ms, vol);
     if (err != ESP_OK) {
-        return send_err(req, err, "tone");
+        return send_audio_err(req, err, "tone");
     }
     cJSON *root = cJSON_CreateObject();
     cJSON_AddBoolToObject(root, "playing", true);
     cJSON_AddNumberToObject(root, "ms", ms);
+    return send_json(req, root);
+}
+
+static esp_err_t stop_handler(httpd_req_t *req)
+{
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "stopped", audio_stop());
     return send_json(req, root);
 }
 
@@ -585,12 +603,15 @@ static esp_err_t mic_job(httpd_req_t *req, cJSON *body)
     cJSON *pb = body ? cJSON_GetObjectItem(body, "playback") : NULL;
     esp_err_t err = audio_record(ms, pb ? cJSON_IsTrue(pb) : true, vol, &lv);
     if (err != ESP_OK) {
-        return send_err(req, err, "mic");
+        return send_audio_err(req, err, "mic");
     }
     cJSON *root = cJSON_CreateObject();
     cJSON_AddNumberToObject(root, "ms", lv.ms);
-    cJSON_AddNumberToObject(root, "rms_dbfs", (int)(lv.rms_dbfs * 10) / 10.0);
-    cJSON_AddNumberToObject(root, "peak_dbfs", (int)(lv.peak_dbfs * 10) / 10.0);
+    if (lv.ms) {
+        cJSON_AddNumberToObject(root, "rms_dbfs", (int)(lv.rms_dbfs * 10) / 10.0);
+        cJSON_AddNumberToObject(root, "peak_dbfs", (int)(lv.peak_dbfs * 10) / 10.0);
+    }
+    cJSON_AddBoolToObject(root, "stopped", lv.stopped);
     return send_json(req, root);
 }
 
@@ -1013,6 +1034,7 @@ esp_err_t web_start(void)
         {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
+        {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},
         {.uri = "/api/test/sd", .method = HTTP_POST, .handler = sd_handler},
         {.uri = "/api/test/wifi", .method = HTTP_GET, .handler = wifi_test_handler},
         {.uri = "/api/record", .method = HTTP_GET, .handler = record_get_handler},
