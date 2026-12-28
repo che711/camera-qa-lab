@@ -33,10 +33,10 @@ bool ota_enabled(void)
 bool ota_password_ok(const char *password)
 {
     static const char want[] = OTA_PASSWORD;
-    size_t len = strlen(password);
+    size_t len = strlen(password), want_len = strlen(want);
     /* Compare without an early exit: the password cannot be guessed from the response time. */
-    unsigned diff = len ^ (sizeof(want) - 1);
-    for (size_t i = 0; i < sizeof(want) - 1; i++) {
+    unsigned diff = len ^ want_len;
+    for (size_t i = 0; i < want_len; i++) {
         diff |= (unsigned char)want[i] ^ (unsigned char)(i < len ? password[i] : 0);
     }
     return ota_enabled() && diff == 0;

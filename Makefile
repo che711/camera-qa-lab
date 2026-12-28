@@ -64,7 +64,7 @@ hil: install  ## firmware test on the camera: needs the camera and the TestCard,
 
 report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>
 	@test -d $(ALLURE_DATA) || { echo "no $(ALLURE_DATA): it appears after make hil"; exit 1; }
-	@ALLURE_NO_ANALYTICS=1 $(ALLURE) generate --single-file --clean -o out/report $(ALLURE_DATA)
+	@ALLURE_NO_ANALYTICS=true $(ALLURE) generate --single-file --clean -o out/report $(ALLURE_DATA)
 	@echo "open in the browser: file://$(CURDIR)/out/report/index.html"
 
 $(ALLURE):

@@ -121,3 +121,34 @@ jobs:
       # Without secrets.h the firmware builds without Wi-Fi and OTA, which is exactly what CI has.
       - name: Build
         run: pio run -d firmware/testcard -e s3
+
+  firmware-p4-camera:
+    name: p4-camera firmware
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # The official image: ESP-IDF with the compiler. The version is the same as in README.md and dependencies.lock.
+    container: espressif/idf:v6.1.1
+    defaults:
+      run:
+        shell: bash
+        working-directory: firmware/p4-camera
+    steps:
+      - uses: actions/checkout@v4
+
+      # The template turns on the Wi-Fi code: the stand uses it, and without secrets.h it is not compiled at all.
+      - name: Build with Wi-Fi
+        run: |
+          cp dependencies.lock "$RUNNER_TEMP/"
+          cp main/secrets.example.h main/secrets.h
+          . "$IDF_PATH/export.sh"
+          idf.py build
+
+      # A changed file means that the build took other versions of the components or of ESP-IDF than the ones in git.
+      - name: Versions of the components
+        run: diff -u "$RUNNER_TEMP/dependencies.lock" dependencies.lock
+
+      - name: Build without secrets.h, Ethernet only
+        run: |
+          rm main/secrets.h
+          . "$IDF_PATH/export.sh"
+          idf.py build

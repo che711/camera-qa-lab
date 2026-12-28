@@ -6,7 +6,7 @@ The next stage is checking ML models: the stand will decide whether a new versio
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
 
-**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
+**Status:** v0.1 is ready, v0.1.1 comes next: test reports and more tests on the hardware. After it, v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -128,7 +128,7 @@ The stand checks the camera and how it copes with a bad connection. Everything r
 
 ### Format
 
-Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs add a `junit.xml` that says whether the firmware passed:
+Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs add a `junit.xml` that says whether the firmware passed, and an `allure/` folder with the data for the HTML report:
 
 ```json
 {"component": "video", "version": "p4-camera-4b5b34b", "commit": "5c776d6", "scenario": "lte_rural", "metric": "fps_mean", "value": 3.7, "run_id": "2026-12-25T19:17:48Z"}
@@ -185,7 +185,14 @@ make hil
 
 The test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
-<!-- REMINDER: update together with the Allure report, then delete. Add make report and the link to the published make hil report. -->
+Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit and a chart. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
+
+```bash
+make report
+make report RUN=results/video/<run>      # the same for an older run that has an allure/ folder
+```
+
+<!-- REMINDER: update together with the publishing on GitHub Pages, then delete. Add the link to the published make hil report. -->
 
 Upload to the TestCard the 120 COCO photos that the model is checked on. The board keeps them itself and shows them without the computer:
 
@@ -233,6 +240,8 @@ idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 ```
 
 After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
+
+CI builds both firmwares on every pull request and every push to `develop`.
 
 | Board | Page | State for scripts |
 |---|---|---|

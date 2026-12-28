@@ -47,6 +47,7 @@ def test_shows_pauses_next_to_the_limit(tmp_path):
 def test_bad_firmware_fails_and_nothing_private_is_left(tmp_path):
     result, _ = hil_report(FAILED, tmp_path)
     assert result["status"] == "failed"
+    assert result["steps"][2]["name"] == "repeat 2, 2 % loss: 1.92 s, over the limit"
     assert "the middle one 1.54, allowed 1.50" in result["statusDetails"]["message"]
     assert not {"host", "thread"} & {label["name"] for label in result["labels"]}
     raw, copied = (

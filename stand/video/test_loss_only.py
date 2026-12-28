@@ -91,7 +91,9 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
         pauses_svg(rows, MAX_PAUSE_MS), "Pauses and the limit", allure.attachment_type.SVG
     )
     for name, pause in rows:
-        with allure.step(f"{name}: {pause / 1000:.2f} s"):
+        # Allure marks these steps green: they are measurements, only the last step decides.
+        over = ", over the limit" if pause > MAX_PAUSE_MS else ""
+        with allure.step(f"{name}: {pause / 1000:.2f} s{over}"):
             pass
     with allure.step(f"the middle one of {PAUSE_RUNS}: {middle} s, limit {limit} s"):
         assert pauses_ok(pauses), summary
