@@ -9,7 +9,7 @@ from stand.video.analyze import tags
 from stand.video.analyze.tags import TAG_COUNT, match_cells, read_jpeg, read_tag, tag_cells
 
 ROOT = Path(__file__).resolve().parents[2]
-CELL = 28  # as on the 480 × 320 TestCard screen: the tag square is from (48, 48) to (272, 272)
+CELL = 28  # as on the 480 × 320 TestCard screen; the tag square here is from (48, 48) to (272, 272)
 
 
 def screen(cells: np.ndarray) -> np.ndarray:

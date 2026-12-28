@@ -54,7 +54,7 @@
 #define LCD_SPI_FREQ  27000000  // 27 MHz is reliable on Dupont wires; on short ones 40000000
 #endif
 #ifndef LCD_ROTATION
-#define LCD_ROTATION  1         // 1 or 3: horizontal 480×320, 0 or 2: vertical
+#define LCD_ROTATION  3         // 1 or 3: horizontal 480×320, 0 or 2: vertical
 #endif
 #ifndef LCD_INVERT
 #define LCD_INVERT    false     // true if the colors are negative (a white background is black)

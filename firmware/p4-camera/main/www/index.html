@@ -306,11 +306,14 @@
 
     <details id="case" open>
       <summary><h2>Case test</h2></summary>
-      <div class="slider" id="volume"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" step="5" value="60"><output>60</output></div>
+      <div class="slider" id="volume"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="100" step="5" value="60" autocomplete="off"><output>60</output></div>
       <div class="row">
         <button id="tTone" title="1 kHz, 1 s">1 kHz tone</button>
         <button id="tSweep" title="200 Hz → 8 kHz in 5 s: listen for the case rattling">Sweep</button>
         <button id="tMic" title="3 s of recording, then playback">Microphone</button>
+        <button id="tStop" title="Stop the tone, the sweep or the microphone test">Stop sound</button>
+      </div>
+      <div class="row">
         <button id="tSd" title="8 MB: write, read, compare">microSD</button>
         <button id="tWifi" title="Signal of your access point and a scan of the air, 4–6 s">Wi-Fi</button>
       </div>
@@ -726,7 +729,13 @@ $('tSweep').onclick = e => test(e.target, 'Sweep', async () => {
 });
 $('tMic').onclick = e => test(e.target, 'Microphone', async () => {
   const r = await api('test/mic', {ms: 3000, playback: true, volume: +vol.value});
-  return [['Average level', dec(r.rms_dbfs) + ' dBFS'], ['Peak', dec(r.peak_dbfs) + ' dBFS'], ['Speaker', 'playing this recording']];
+  if (!r.ms) return [['Microphone', 'stopped']];
+  return [['Average level', dec(r.rms_dbfs) + ' dBFS'], ['Peak', dec(r.peak_dbfs) + ' dBFS'],
+    ['Speaker', r.stopped ? 'stopped' : 'played this recording']];
+});
+$('tStop').onclick = e => test(e.target, 'Sound', async () => {
+  const r = await api('test/stop', {});
+  return [['Sound', r.stopped ? 'stopped' : 'nothing is playing']];
 });
 $('tSd').onclick = e => test(e.target, 'microSD', async () => {
   const r = await api('test/sd', {mb: 8});
@@ -867,6 +876,7 @@ const COMMANDS = [
   ['control', 'Restart', 'Comes back in a few seconds', () => post('restart')],
   ['test', 'Speaker', 'The sound starts right away', t => post('test/tone', `«${TESTS[t]}»`), [['tone', '1 kHz tone'], ['sweep', 'Sweep up to 8 kHz']]],
   ['test', 'Microphone', '3 s of recording, the level is in the answer', () => post('test/mic', '"ms":3000,"playback":true,"volume":60')],
+  ['test', 'Stop the sound', 'The tone, the sweep or the microphone test', () => post('test/stop')],
   ['test', 'microSD card', 'How many MB to write and compare', mb => post('test/sd', `"mb":«${mb}»`), number(1, 64, 8)],
   ['test', 'Wi-Fi', 'Signal and scan, the video freezes for 2–4 s', () => get('api/test/wifi')],
   ['data', 'Camera state', 'Frames, network, memory, card', () => get('api/status')],

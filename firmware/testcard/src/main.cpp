@@ -20,7 +20,7 @@ Preferences prefs;
 
 // On the stand the screen is upright with its left edge at the top, and in height the camera sees only a part of it: this
 // many pixels starting from this one. The menu and the text are drawn upright too and fit into that part.
-static const int VIEW_TOP = 28, VIEW_H = 368, VIEW_MID = VIEW_TOP + VIEW_H / 2;
+static const int VIEW_TOP = 84, VIEW_H = 368, VIEW_MID = VIEW_TOP + VIEW_H / 2;
 static const int UPRIGHT = LCD_ROTATION & 1 ? (LCD_ROTATION + 3) & 3 : LCD_ROTATION;
 
 static const int HDR_H = 40;
@@ -555,7 +555,6 @@ static void tickCalibrate() {
   }
   lcd.setTouchCalibrate(cal.raw);
   prefs.putBytes("cal", cal.raw, sizeof cal.raw);
-  prefs.putUChar("rot", LCD_ROTATION);
   Serial.println("touch calibrated");
   touchEmpty = 0;  // the finger is still on the screen
   openScreen(Screen::Menu);
@@ -606,10 +605,12 @@ static void measureTask(void*) {
   const int m = S * 7 / 80;                // cell of the tag: 28 px at 320
   const int q = (S - TAG_BORDER * m) / 2;  // margin of the black square: 48 px, room to spare for the border
   // The time is 276 × 37 px, in the middle between the tag and the end of what the camera sees. The white margin of the tag
-  // goes up to pixel 300.
-  static const int DIGIT_W = 26, SIGN_W = 14, TIME_H = 37, TIME_DOWN = 316;
+  // goes up to pixel VIEW_TOP + 272.
+  static const int DIGIT_W = 26, SIGN_W = 14, TIME_H = 37, TIME_DOWN = VIEW_TOP + 288;
+  const bool upright = lcd.width() > lcd.height();
+  const int tagX = upright ? VIEW_TOP + 20 : q, tagY = upright ? q : VIEW_TOP + 20;
 
-  lcd.fillRect(q, q, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
+  lcd.fillRect(tagX, tagY, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
   bool white[TAG_BITS] = {};
   char shownTime[24] = "";
 
@@ -622,7 +623,7 @@ static void measureTask(void*) {
       const bool w = tagBitWhite(code, i);
       if (w == white[i]) continue;
       white[i] = w;
-      lcd.fillRect(q + TAG_BIT_X[i] * m, q + TAG_BIT_Y[i] * m, m, m, w ? TFT_WHITE : TFT_BLACK);
+      lcd.fillRect(tagX + TAG_BIT_X[i] * m, tagY + TAG_BIT_Y[i] * m, m, m, w ? TFT_WHITE : TFT_BLACK);
     }
     lcd.waitDMA();
     // The tag is already on the screen; the digits show this same moment, and the log keeps it too.
@@ -780,8 +781,7 @@ void setup() {
   const bool held = heldAtStart();
 
   uint16_t saved[8];
-  const bool calibrated =
-      prefs.getBytesLength("cal") == sizeof saved && prefs.getUChar("rot", 255) == LCD_ROTATION;
+  const bool calibrated = prefs.getBytesLength("cal") == sizeof saved;  // good for any LCD_ROTATION
   if (calibrated) {
     prefs.getBytes("cal", saved, sizeof saved);
     lcd.setTouchCalibrate(saved);

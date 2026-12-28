@@ -13,6 +13,7 @@
 
 # CAD sources are not kept, the repository has only STL / 3MF for printing
 *.sc
+*.sc.bak
 *.step
 *.stp
 
