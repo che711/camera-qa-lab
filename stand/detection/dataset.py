@@ -31,7 +31,7 @@ ANNOTATIONS = "annotations_trainval2017.zip"
 ANNOTATIONS_SHA256 = "113a836d90195ee1f884e704da6304dfaaecff1f023f49b6ca93c4aaae470268"
 
 CLASSES = ("cat", "dog", "car", "person")  # from rare to common: train is filled in this order
-MAX_OBJECTS = 10  # the board will not find more in one picture: tz-ml-qa.md, section 3
+MAX_OBJECTS = 10  # the board keeps at most 10 boxes for one picture: top_k in coco_detect.cpp
 TRAIN_PER_CLASS = 1000
 THREADS = 16
 
@@ -50,27 +50,41 @@ def class_names(annotations: dict[str, Any]) -> list[str]:
     return [c["name"] for c in sorted(annotations["categories"], key=lambda c: c["id"])]
 
 
-def suitable(annotations: dict[str, Any]) -> list[Picture]:
-    """Pictures with at least one of our classes, without crowds and with at most 10 objects."""
+def parse(annotations: dict[str, Any]) -> list[Picture]:
+    """All the pictures with all their boxes, in the order of their numbers."""
     names = class_names(annotations)
     number = {c["id"]: names.index(c["name"]) for c in annotations["categories"]}
-    ours = {names.index(name) for name in CLASSES}
     pictures = {i["id"]: Picture(i["id"], i["width"], i["height"]) for i in annotations["images"]}
     for a in annotations["annotations"]:
         picture = pictures[a["image_id"]]
         picture.crowd |= bool(a["iscrowd"])
         if min(a["bbox"][2:]) > 0:
             picture.boxes.append((number[a["category_id"]], a["bbox"]))
+    return sorted(pictures.values(), key=lambda p: p.id)
+
+
+def has_ours(picture: Picture, names: list[str]) -> bool:
+    return any(names[c] in CLASSES for c, _ in picture.boxes)
+
+
+def suitable(annotations: dict[str, Any]) -> list[Picture]:
+    """Pictures with at least one of our classes, without crowds and with at most 10 objects."""
+    names = class_names(annotations)
     return [
         p
-        for p in sorted(pictures.values(), key=lambda p: p.id)
-        if not p.crowd and len(p.boxes) <= MAX_OBJECTS and ours & {c for c, _ in p.boxes}
+        for p in parse(annotations)
+        if not p.crowd and len(p.boxes) <= MAX_OBJECTS and has_ours(p, names)
     ]
+
+
+def shuffled(pictures: list[Picture]) -> list[Picture]:
+    """A random order, but always the same: it depends only on the numbers of the pictures."""
+    return sorted(pictures, key=lambda p: hashlib.sha256(str(p.id).encode()).digest())
 
 
 def pick(pictures: list[Picture], names: list[str], per_class: int) -> list[Picture]:
     """The same number of pictures for every class. The choice is random, but always the same."""
-    rest = sorted(pictures, key=lambda p: hashlib.sha256(str(p.id).encode()).digest())
+    rest = shuffled(pictures)
     chosen: list[Picture] = []
     for name in CLASSES:
         n = names.index(name)

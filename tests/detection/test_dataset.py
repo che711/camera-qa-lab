@@ -30,6 +30,12 @@ def test_only_suitable_pictures():
     assert [p.id for p in dataset.suitable(data)] == [1, 3]
 
 
+def test_picture_without_our_classes():
+    data = annotations(["cat", "bicycle"], ["bicycle"], [], ["person"], crowd={4})
+    empty = [p.id for p in dataset.parse(data) if not dataset.has_ours(p, NAMES)]
+    assert empty == [2, 3]  # a crowd of people is people too
+
+
 def test_box_without_area_is_dropped():
     data = annotations(["cat"], ["cat"])
     data["annotations"][0]["bbox"] = [20, 10, 0, 50]
