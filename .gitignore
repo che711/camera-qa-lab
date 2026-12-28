@@ -58,6 +58,9 @@ allure-report/
 assets/video/
 *.y4m
 *.mp4
+# The clip of a make hil run and its copy for the Allure report
+!results/video/*/clip.mp4
+!results/video/*/allure/*.mp4
 /datasets/
 ml/data/
 ml/runs/

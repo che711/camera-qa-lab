@@ -25,15 +25,33 @@ from stand.video.analyze.limits import (
     pauses_ok,
     typical_pause_ms,
 )
+from stand.video.analyze.metrics import FREEZE_MS
 from stand.video.boards import prepared
+from stand.video.clip import CLIP_FILE, write_clip
 from stand.video.conftest import RUN_DIR
 from stand.video.report import pauses_svg
-from stand.video.run import CLEAN, CLEAN_AFTER, make_parser, resolve, run_all
+from stand.video.run import CLEAN, CLEAN_AFTER, ProfileRun, make_parser, resolve, run_all
 
 PROFILE = "loss_only"
 # The limit was chosen from runs with a frame of this size. At quality 90 the frame is four times
 # bigger, and the pauses are longer with any firmware.
 SETTINGS = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
+
+CLIP_TEXT = (
+    "\n\nThe clip shows the longest pause of the three repeats, on the right. On the left are the "
+    "same seconds of the video with no loss. “Frozen” counts while no new picture comes for longer "
+    f"than {FREEZE_MS / 1000:g} s."
+)
+
+
+def save_clip(run_dir: Path, runs: dict[str, ProfileRun]) -> None:
+    """The clip only shows the answer: the test counts without it too."""
+    longest = max(PAUSE_REPEATS, key=lambda name: runs[name].total.longest_freeze_ms)
+    label = f"2 % loss, repeat {PAUSE_REPEATS.index(longest) + 1}"
+    try:
+        write_clip(run_dir / CLIP_FILE, ("no loss", runs[CLEAN.name]), (label, runs[longest]))
+    except (OSError, RuntimeError) as e:
+        print(f"WARNING: the report will have no clip: {e}")
 
 
 @pytest.fixture
@@ -47,11 +65,17 @@ def run_dir(request: pytest.FixtureRequest) -> Path:
     args = make_parser().parse_args(["--name", f"{PROFILE}_test"])
     args.camera = request.getfixturevalue("camera_url")
     args.testcard = request.config.getoption("--testcard")
+    runs: dict[str, ProfileRun] = {}
     with prepared(args.camera, resolve(args.testcard)[1], SETTINGS):
-        path, wrong = run_all(args, [CLEAN, *repeats, CLEAN_AFTER])
+        path, wrong = run_all(
+            args,
+            [CLEAN, *repeats, CLEAN_AFTER],
+            on_run=lambda run: runs.update({run.profile.name: run}),
+        )
     request.config.stash[RUN_DIR] = path
     if wrong:
         raise RuntimeError(f"tags not matching the TestCard log: {wrong}, do not trust the numbers")
+    save_clip(path, runs)
     return path
 
 
@@ -72,6 +96,7 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
     print(f"\n{summary}")
 
     run = read_metrics(run_dir / METRICS_FILE)[0]
+    clip = run_dir / CLIP_FILE  # runs before 2026-12-28 have none
     allure.dynamic.description(
         f"Firmware **{run.version}**, run {run.run_id}, stand commit {run.commit}.\n\n"
         f"The network loses 2 % of packets, the camera is watched {PAUSE_RUNS} times. Every time "
@@ -80,6 +105,7 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
         "does not decide.\n\n"
         "Before and after the repeats the video is watched with no impairment. If the pauses are "
         "long there too, the Wi-Fi itself is to blame, not the firmware."
+        f"{CLIP_TEXT if clip.exists() else ''}"
     )
     names = [f"repeat {i}, 2 % loss" for i in range(1, PAUSE_RUNS + 1)]
     names[pauses.index(typical)] += ", middle"
@@ -91,6 +117,12 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
     allure.attach(
         pauses_svg(rows, MAX_PAUSE_MS), "Pauses and the limit", allure.attachment_type.SVG
     )
+    if clip.exists():
+        allure.attach.file(
+            clip,
+            "The longest pause: no loss on the left, 2 % loss on the right",
+            allure.attachment_type.MP4,
+        )
     for name, pause in rows:
         # Allure marks these steps green: they are measurements, only the last step decides.
         over = ", over the limit" if pause > MAX_PAUSE_MS else ""

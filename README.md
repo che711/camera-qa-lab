@@ -128,7 +128,7 @@ The stand checks the camera and how it copes with a bad connection. Everything r
 
 ### Format
 
-Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs add a `junit.xml` that says whether the firmware passed, and an `allure/` folder with the data for the HTML report:
+Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs add a `junit.xml` that says whether the firmware passed, an `allure/` folder with the data for the HTML report and `clip.mp4`, the video from it:
 
 ```json
 {"component": "video", "version": "p4-camera-4b5b34b", "commit": "5c776d6", "scenario": "lte_rural", "metric": "fps_mean", "value": 3.7, "run_id": "2026-12-25T19:17:48Z"}
@@ -195,12 +195,14 @@ The update test uploads the firmware that is already on the camera, `firmware/p4
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
-Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit and a chart. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
+Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit, a chart and a clip of about 10 seconds around the longest pause: no loss on the left, 2 % loss on the right. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
 
 ```bash
 make report
 make report RUN=results/video/<run>      # the same for an older run that has an allure/ folder
 ```
+
+`make hil` makes the clip itself, with `ffmpeg`. Without `ffmpeg` the test works as usual, only the report has no clip.
 
 The reports of all the runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 

@@ -1,0 +1,9 @@
+# The main change in every firmware version of the camera, one line per version.
+# The site (publish.py) shows it above the runs of that version. No line here: the site shows only the version.
+# Keep the quotes, otherwise YAML can take a version for a number.
+"1.2.3": "refuses wrong settings; before, it took JPEG quality 296 as 40"
+"1.2.1": "the picture is turned by 180° by default, for a camera that stands upside down"
+"1.1.1": "exposure and colors are fixed by default, they no longer change with the picture"
+"1.0.0": "new web page; the camera also reports its CPU load, Wi-Fi drops and why it restarted"
+"caa7561": "can be updated over the network; goes back to the old version if the new one cannot connect"
+"4b5b34b": "sends a lost packet again sooner, this is the fix described above"

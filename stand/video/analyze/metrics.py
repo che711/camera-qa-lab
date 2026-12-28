@@ -51,16 +51,22 @@ def changes(frames: Sequence[ViewedFrame]) -> list[int]:
     return moments
 
 
-def measure(frames: Sequence[ViewedFrame], start_us: int, end_us: int) -> ViewStats:
-    """Statistics for a stretch. ``frames`` is the whole recording: a freeze may start before it."""
+def freezes(frames: Sequence[ViewedFrame], start_us: int, end_us: int) -> list[tuple[int, int]]:
+    """Begin and end of every freeze in a stretch. What is outside the stretch is cut off."""
     moments = changes(frames)
     # If nothing arrived before the end of the stretch, the picture stood still until the very end.
     edges = [min([start_us, *moments]), *moments, max([end_us, *moments])]
-    frozen = []
+    found = []
     for begin, end in pairwise(edges):
-        overlap = min(end, end_us) - max(begin, start_us)
-        if end - begin > FREEZE_MS * 1000 and overlap > 0:
-            frozen.append(overlap / 1000)
+        inside = max(begin, start_us), min(end, end_us)
+        if end - begin > FREEZE_MS * 1000 and inside[0] < inside[1]:
+            found.append(inside)
+    return found
+
+
+def measure(frames: Sequence[ViewedFrame], start_us: int, end_us: int) -> ViewStats:
+    """Statistics for a stretch. ``frames`` is the whole recording: a freeze may start before it."""
+    frozen = [(end - begin) / 1000 for begin, end in freezes(frames, start_us, end_us)]
     inside = [f for f in frames if start_us <= f.arrived_us < end_us]
     lags = [(f.arrived_us - f.camera_us) / 1000 for f in inside]
     seconds = (end_us - start_us) / 1e6

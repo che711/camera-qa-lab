@@ -2,6 +2,7 @@
 
 import json
 import re
+import shutil
 import socket
 import subprocess
 import sys
@@ -10,6 +11,7 @@ from xml.etree import ElementTree
 
 import pytest
 
+from stand.video.clip import CLIP_FILE
 from stand.video.report import ROOT, copy_allure, pauses_svg
 from stand.video.run import RESULTS
 
@@ -42,6 +44,7 @@ def test_shows_pauses_next_to_the_limit(tmp_path):
         "the middle one of 3: 0.69 s, limit 1.50 s",
     ]
     assert "limit 1.50" in chart
+    assert "The clip" not in result["description"]  # this run has none
 
 
 def test_bad_firmware_fails_and_nothing_private_is_left(tmp_path):
@@ -56,6 +59,16 @@ def test_bad_firmware_fails_and_nothing_private_is_left(tmp_path):
     )
     assert str(ROOT) in raw and socket.gethostname() in raw  # there was something to remove
     assert str(ROOT) not in copied and str(Path.home()) not in copied
+
+
+def test_clip_of_the_run_is_in_the_report(tmp_path):
+    run = tmp_path / PASSED.name
+    shutil.copytree(PASSED, run)
+    (run / CLIP_FILE).write_bytes(b"video")
+    result, _ = hil_report(run, tmp_path)
+    [clip] = [a for a in result["attachments"] if a["type"] == "video/mp4"]
+    assert (tmp_path / "allure" / clip["source"]).read_bytes() == b"video"
+    assert "The clip shows the longest pause" in result["description"]
 
 
 def test_addresses_are_removed(tmp_path):
