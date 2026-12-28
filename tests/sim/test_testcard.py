@@ -41,6 +41,12 @@ def test_time_stands_next_to_the_tag_and_leaves_its_margin_white():
     assert (now[:, 328:356] == 255).all()
 
 
+def test_date_stands_below_the_time_inside_what_the_camera_sees():
+    _, columns = np.nonzero(draw(0)[:, 409:] != 255)
+    assert 409 + columns.min() >= 414
+    assert 409 + columns.max() < 434
+
+
 def test_every_number_gets_into_the_video():
     shown = [shown_frame(i) for i in range(10 * FPS + 1)]
     assert sorted(set(shown)) == list(range(201))  # 10 s with 20 numbers each

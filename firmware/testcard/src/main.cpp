@@ -569,35 +569,36 @@ ShownFrame* shown = nullptr;
 std::atomic<uint32_t> shownNext{0}, measureSession{0};
 static std::atomic<bool> measureRunning{false}, measureStopReq{false}, measureTouched{false};
 
-// One character of the time in a w × h box. along and down are where the box starts on the upright screen: from the left edge
+// Text in the middle of a white w × h box. along and down are where the box starts on the upright screen: from the left edge
 // and from the top.
-static void drawTimeChar(char c, int along, int down, int w, int h) {
+static void drawBox(const char* text, const lgfx::IFont* font, uint16_t color, int along, int down, int w, int h) {
   const bool upright = lcd.width() > lcd.height();
   LGFX_Sprite box;
-  box.setColorDepth(8);
+  box.setColorDepth(16);
   if (!box.createSprite(upright ? h : w, upright ? w : h)) return;
   box.setRotation(upright ? 3 : 0);
   box.fillScreen(TFT_WHITE);
-  box.setFont(&fonts::FreeSansBold24pt7b);
-  box.setTextColor(TFT_BLACK);
+  box.setFont(font);
+  box.setTextColor(color);
   box.setTextDatum(textdatum_t::baseline_center);
-  const char text[] = {c, 0};
   box.drawString(text, w / 2, h - 2);
   if (upright) box.pushSprite(&lcd, down, lcd.height() - along - w);
   else box.pushSprite(&lcd, along, down);
   lcd.waitDMA();  // the display reads the memory of the box, and it is freed right here
 }
 
-// "12:34:56.789" by the clock of the board; dashes until the clock is set.
-static void measureClock(int64_t us, bool synced, char* text, size_t size) {
+// "12:34:56.789" and "28.12.2026" by the clock of the board; dashes until the clock is set.
+static void measureClock(int64_t us, bool synced, char* time, size_t timeSize, char* date, size_t dateSize) {
   if (!synced) {
-    strlcpy(text, "--:--:--.---", size);
+    strlcpy(time, "--:--:--.---", timeSize);
+    strlcpy(date, "--.--.----", dateSize);
     return;
   }
   const time_t seconds = us / 1000000;
   struct tm t;
   localtime_r(&seconds, &t);
-  snprintf(text, size, "%02d:%02d:%02d.%03d", t.tm_hour, t.tm_min, t.tm_sec, int(us / 1000 % 1000));
+  snprintf(time, timeSize, "%02d:%02d:%02d.%03d", t.tm_hour, t.tm_min, t.tm_sec, int(us / 1000 % 1000));
+  strftime(date, dateSize, "%d.%m.%Y", &t);
 }
 
 static void measureTask(void*) {
@@ -607,12 +608,14 @@ static void measureTask(void*) {
   // The time is 276 × 37 px, in the middle between the tag and the end of what the camera sees. The white margin of the tag
   // goes up to pixel VIEW_TOP + 272.
   static const int DIGIT_W = 26, SIGN_W = 14, TIME_H = 37, TIME_DOWN = VIEW_TOP + 288;
+  // The date is below the time, half its size and gray: it is only for people who look at a recording later.
+  static const int DATE_W = 140, DATE_H = 20, DATE_DOWN = TIME_DOWN + TIME_H + 5;
   const bool upright = lcd.width() > lcd.height();
   const int tagX = upright ? VIEW_TOP + 20 : q, tagY = upright ? q : VIEW_TOP + 20;
 
   lcd.fillRect(tagX, tagY, TAG_BORDER * m, TAG_BORDER * m, TFT_BLACK);
   bool white[TAG_BITS] = {};
-  char shownTime[24] = "";
+  char shownTime[24] = "", shownDate[16] = "";
 
   TickType_t wake = xTaskGetTickCount();
   for (uint32_t n = 0; !measureStopReq; n++) {
@@ -629,14 +632,19 @@ static void measureTask(void*) {
     // The tag is already on the screen; the digits show this same moment, and the log keeps it too.
     const int64_t us = clockUs();
     const bool synced = clockSynced();
-    char time[sizeof shownTime];
-    measureClock(us, synced, time, sizeof time);
+    char time[sizeof shownTime], date[sizeof shownDate];
+    measureClock(us, synced, time, sizeof time, date, sizeof date);
     for (int i = 0, along = (S - 9 * DIGIT_W - 3 * SIGN_W) / 2; time[i]; i++) {  // only the digits that changed
       const int w = time[i] == ':' || time[i] == '.' ? SIGN_W : DIGIT_W;
-      if (time[i] != shownTime[i]) drawTimeChar(time[i], along, TIME_DOWN, w, TIME_H);
+      const char digit[] = {time[i], 0};
+      if (time[i] != shownTime[i]) drawBox(digit, &fonts::FreeSansBold24pt7b, TFT_BLACK, along, TIME_DOWN, w, TIME_H);
       along += w;
     }
     memcpy(shownTime, time, sizeof shownTime);
+    if (strcmp(date, shownDate)) {  // when the screen opens, when the clock is set and at midnight
+      drawBox(date, &fonts::FreeSans12pt7b, TFT_DARKGREY, (S - DATE_W) / 2, DATE_DOWN, DATE_W, DATE_H);
+      strlcpy(shownDate, date, sizeof shownDate);
+    }
     lcd.endWrite();
     lcd.waitDMA();
 

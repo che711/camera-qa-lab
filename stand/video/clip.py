@@ -27,12 +27,12 @@ AROUND_S = 2  # a pause that does not fit into the clip: at least this much befo
 RESULT_S = 1.5  # how long the length of the longest pause stays on the screen after it
 
 # What is cut out of the frame, in pixels of the TestCard screen from the top left corner of the
-# tag: the tag and the time below it (measureTask in firmware/testcard/src/main.cpp). Only the
-# screen gets into the clip: the run is published, and there may be a room around the stand.
+# tag: the tag, the time and the date below it (measureTask in firmware/testcard/src/main.cpp).
+# Only the screen gets into the clip: the run is published, and there may be a room around it.
 TAG = 224
-LEFT, TOP, RIGHT, BOTTOM = -40, -16, 264, 328
+LEFT, TOP, RIGHT, BOTTOM = -40, -16, 264, 344
 SCALE = 1.25
-PICTURE = round((RIGHT - LEFT) * SCALE), round((BOTTOM - TOP) * SCALE)  # 380 × 430
+PICTURE = round((RIGHT - LEFT) * SCALE), round((BOTTOM - TOP) * SCALE)  # 380 × 450
 FINE = 2  # the screen is cut out this many times bigger and then reduced: no moire
 
 MARGIN, LINE = 12, 28

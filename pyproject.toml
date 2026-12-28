@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6",
     "numpy>=1.26",
+    "onnxruntime>=1.22",
     "opencv-python-headless>=4.8",
     "playwright>=1.49",
 ]
