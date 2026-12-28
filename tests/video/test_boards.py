@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from stand.video import boards
-from stand.video.boards import prepared
+from stand.video.boards import only_run, prepared
 
 WANTED = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
 
@@ -82,3 +82,13 @@ def test_lost_camera_does_not_hide_test_result(server, capsys):
     with prepared(server.url, server.url, WANTED):
         server.broken = True
     assert """curl -X POST -d '{"quality": 90}'""" in capsys.readouterr().out
+
+
+def test_second_run_does_not_get_the_camera():
+    with only_run("http://192.0.2.1:80"):
+        with pytest.raises(RuntimeError, match="busy"), only_run("http://192.0.2.1:80"):
+            pass
+        with only_run("http://192.0.2.2:80"):  # another camera
+            pass
+    with only_run("http://192.0.2.1:80"):  # released
+        pass

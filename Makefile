@@ -19,7 +19,7 @@ ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
 ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil report coco data firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data firmware clean
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -58,14 +58,23 @@ $(MEDIAMTX):
 demo: install  ## video to the browser without hardware, about 15 seconds; once before it: make mediamtx
 	@$(BIN)/python -m sim.demo --mediamtx $(MEDIAMTX)
 
-hil: install  ## firmware test on the camera: needs the camera and the TestCard, about 3 minutes
+HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir
+CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py
+
+hil: install  ## all firmware tests on the camera: needs the camera and the TestCard, about 5 minutes
 	sudo -v
-	$(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir stand/video/test_loss_only.py
+	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py
+
+hil-camera: install  ## only settings, update and restart of the camera, without sudo, about 2 minutes
+	$(HIL) $(CAMERA_TESTS)
 
 report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>
 	@test -d $(ALLURE_DATA) || { echo "no $(ALLURE_DATA): it appears after make hil"; exit 1; }
 	@ALLURE_NO_ANALYTICS=true $(ALLURE) generate --single-file --clean -o out/report $(ALLURE_DATA)
 	@echo "open in the browser: file://$(CURDIR)/out/report/index.html"
+
+site: install $(ALLURE)  ## the site with all make hil runs from results/, the same as on GitHub Pages
+	@$(BIN)/python -m stand.video.publish --allure $(ALLURE) --out out/site
 
 $(ALLURE):
 	@mkdir -p .tools

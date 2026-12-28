@@ -1,0 +1,55 @@
+name: Reports
+
+# The site with all make hil runs from results/. Turn it on once in the repository:
+# Settings → Pages → Source: GitHub Actions.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "results/video/*_loss_only_test/**"
+      - "stand/**"
+      - Makefile
+      - pyproject.toml
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+# A deployment that has started is not interrupted: the site would be left half updated.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  site:
+    name: Site with hardware runs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # First of all: if the site is not turned on, it stops here with a clear message.
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # Java for Allure is already on the GitHub machine.
+      - name: make site
+        run: make site
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out/site
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

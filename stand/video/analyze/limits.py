@@ -9,6 +9,8 @@ from statistics import median
 from stand.common.results import METRICS_FILE, read_metrics
 
 PAUSE_RUNS = 3
+# Every repeat has its own name: otherwise metrics.jsonl and frames_*.csv could not tell them apart.
+PAUSE_REPEATS = [f"loss_only_run{i}" for i in range(1, PAUSE_RUNS + 1)]
 MAX_PAUSE_MS = 1500
 
 

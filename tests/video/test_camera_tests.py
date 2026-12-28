@@ -1,0 +1,78 @@
+"""The hardware tests of settings, restart and update, checked on a camera without hardware."""
+
+import subprocess
+import sys
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+from fake_camera import DEFAULTS, PASSWORD, fake_camera, make_firmware
+
+from stand.video.report import ROOT
+
+FILES = ("test_settings.py", "test_restart.py", "test_ota.py")
+
+
+def hil(camera, out: Path, *options: str, firmware: bytes | None = None) -> tuple[dict, str]:
+    """The answers of the hardware tests, ``{test: passed | failed | skipped | error}``."""
+    (out / "build").mkdir()
+    (out / "main").mkdir()
+    (out / "build" / "p4-camera.bin").write_bytes(firmware or make_firmware())
+    (out / "main" / "secrets.h").write_text(f'#define OTA_PASSWORD "{PASSWORD}" // for updates\n')
+    command = [sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider"]
+    command += ["--camera", camera.url, "--testcard", camera.url, "--firmware", str(out)]
+    command += ["--junitxml", str(out / "junit.xml"), *options]
+    command += [f"stand/video/{name}" for name in FILES]
+    done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, timeout=60)
+    kinds = {"failure": "failed", "error": "error", "skipped": "skipped"}
+    answers = {
+        case.get("name"): next((kinds[x.tag] for x in case if x.tag in kinds), "passed")
+        for case in ElementTree.parse(out / "junit.xml").iter("testcase")
+    }
+    return answers, done.stdout + done.stderr
+
+
+def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
+    with fake_camera() as camera:
+        camera.settings["quality"] = 77
+        answers, text = hil(camera, tmp_path)
+        assert camera.settings == DEFAULTS | {"quality": 77}
+    assert set(answers.values()) == {"passed"}, text
+    assert len(answers) == 23
+    assert PASSWORD not in text
+
+
+@pytest.mark.parametrize(
+    ("fault", "test"),
+    [
+        ("cuts numbers to a byte", "test_wrong_values[quality 296, in one byte it turns into 40]"),
+        ("applies a refused request", "test_partly_wrong_request"),
+        ("ignores vflip", "test_flips[vflip]"),
+        ("forgets settings", "test_restart"),
+        ("takes a damaged file", "test_refuses[a damaged firmware-500]"),
+        ("no rollback", "test_rollback"),
+    ],
+)
+def test_bad_camera_is_caught(tmp_path, fault, test):
+    name = test.partition("[")[0]
+    with fake_camera(fault) as camera:
+        answers, text = hil(camera, tmp_path, "-k", name)
+    assert [name for name, answer in answers.items() if answer == "failed"] == [test], text
+    assert PASSWORD not in text
+
+
+def test_another_build_is_not_installed(tmp_path):
+    with fake_camera() as camera:
+        firmware = make_firmware(built=b"09:15:00")
+        answers, text = hil(camera, tmp_path, "-k", "rollback or update", firmware=firmware)
+        assert camera.slot == "ota_0"
+    assert answers == {"test_rollback": "skipped", "test_update": "skipped"}, text
+
+
+def test_does_not_break_a_recording(tmp_path):
+    with fake_camera() as camera:
+        camera.recording = True
+        answers, text = hil(camera, tmp_path, "-k", "test_restart")
+        assert camera.reset == "power_on"
+    assert answers == {"test_restart": "error"}
+    assert "the camera is recording to the card" in text

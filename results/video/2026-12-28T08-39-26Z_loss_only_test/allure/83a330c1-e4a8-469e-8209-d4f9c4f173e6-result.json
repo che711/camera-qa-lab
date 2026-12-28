@@ -1,0 +1,41 @@
+{
+ "name": "A broken upload changes nothing, and the next one is possible",
+ "status": "passed",
+ "start": 1798447068347,
+ "stop": 1798447070337,
+ "uuid": "56b8f6e7-080b-4ff2-9a99-d5f0971af93e",
+ "historyId": "b94a4bdce8ec83d638de1216dc517359",
+ "testCaseId": "b94a4bdce8ec83d638de1216dc517359",
+ "fullName": "stand.video.test_ota#test_broken_upload",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

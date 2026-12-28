@@ -579,6 +579,13 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
     if (s.quality < 1 || s.quality > 100) {
         return ESP_ERR_INVALID_ARG;
     }
+    /* Everything is checked before the stream restarts: a refused request must not change the picture. */
+    for (int i = 0; i < CAM_CTRL_COUNT; i++) {
+        int16_t v = *ctrl_field(&s, i);
+        if (s_ctrls[i].supported && v != CAM_CTRL_UNSET && (v < s_ctrls[i].min || v > s_ctrls[i].max)) {
+            return ESP_ERR_INVALID_ARG;
+        }
+    }
     if (!s_fixed_fmts[mode].regs) {
         s.fixed_color = false;   /* no measuring mode for this sensor mode, the normal one stays */
     }
@@ -613,9 +620,6 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
         }
         if (s.fixed_color) {
             /* the controls would spoil the tuned colors: they have no effect here, the camera only remembers them */
-            if (*v != CAM_CTRL_UNSET && (*v < s_ctrls[i].min || *v > s_ctrls[i].max)) {
-                return ESP_ERR_INVALID_ARG;
-            }
             if (restart) {
                 set_user_ctrl(s_isp_fd, s_ctrl_cid[i], s_ctrls[i].def);
             }
@@ -629,9 +633,6 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
                 set_user_ctrl(s_isp_fd, s_ctrl_cid[i], s_ctrls[i].def);
             }
             continue;
-        }
-        if (*v < s_ctrls[i].min || *v > s_ctrls[i].max) {
-            return ESP_ERR_INVALID_ARG;
         }
         if (set_user_ctrl(s_isp_fd, s_ctrl_cid[i], *v) != 0) {
             ESP_LOGW(TAG, "%s=%d not applied", s_ctrls[i].key, *v);
