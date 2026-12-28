@@ -6,6 +6,7 @@ import pytest
 
 from stand.video import boards
 from stand.video.boards import only_run, prepared
+from stand.video.run import check_rights
 
 WANTED = {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 40}
 
@@ -92,3 +93,19 @@ def test_second_run_does_not_get_the_camera():
             pass
     with only_run("http://192.0.2.1:80"):  # released
         pass
+
+
+@pytest.mark.parametrize("allows", [True, False])
+def test_rights_are_checked_before_the_run(tmp_path, monkeypatch, allows):
+    # The program instead of sudo: writes down what it is asked for.
+    sudo, asked = tmp_path / "sudo", tmp_path / "asked"
+    answer = "exit 0" if allows else "echo a password is required >&2; exit 1"
+    sudo.write_text(f'#!/bin/sh\nprintf "%s " "$@" > {asked}\n{answer}\n')
+    sudo.chmod(0o755)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+    if allows:
+        check_rights("eth0")
+    else:
+        with pytest.raises(RuntimeError, match=r"sudo -v.*a password is required"):
+            check_rights("eth0")
+    assert asked.read_text().split() == ["-n", "ethtool", "-K", "eth0", "gro", "on"]

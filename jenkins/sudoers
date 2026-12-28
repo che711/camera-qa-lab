@@ -1,0 +1,15 @@
+# Lets Jenkins spoil the network in make hil without a password. Only these commands, nothing else.
+# Install:
+#   sudo visudo -cf jenkins/sudoers && sudo install -m 440 jenkins/sudoers /etc/sudoers.d/camera-qa-lab
+#
+# The commands are from stand/common/netem.py, tests/common/test_sudoers.py checks that they match.
+# Do not write "tc *" or "ip *" here: such rules let one run any program as root.
+jenkins ALL=(root) NOPASSWD: \
+    /usr/sbin/ethtool ^-K [a-z0-9]+ gro (on|off)$, \
+    /usr/sbin/ip ^link add ifb0 type ifb$, \
+    /usr/sbin/ip ^link set ifb0 up$, \
+    /usr/sbin/ip ^link del ifb0$, \
+    /usr/sbin/tc ^qdisc add dev [a-z0-9]+ handle ffff: ingress$, \
+    /usr/sbin/tc ^qdisc del dev [a-z0-9]+ ingress$, \
+    /usr/sbin/tc ^filter add dev [a-z0-9]+ parent ffff: protocol ip flower src_ip [0-9.]+ action mirred egress redirect dev ifb0$, \
+    /usr/sbin/tc ^qdisc replace dev ifb0 root netem [a-z0-9.% ]+$

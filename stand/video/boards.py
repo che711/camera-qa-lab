@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-import fcntl
+import errno
 import json
-import tempfile
+import socket
 import time
 import urllib.request
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.client import HTTPException
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -28,11 +27,14 @@ def only_run(camera: str) -> Iterator[None]:
     Two runs at once spoil each other: one restarts the camera while the other measures the video.
     If the program dies, the system itself releases the camera.
     """
-    name = urlsplit(camera).netloc.replace(":", "_")
-    with (Path(tempfile.gettempdir()) / f"camera-qa-lab_{name}.lock").open("a") as lock:
+    # The name of a socket, not a file: Jenkins runs as another user and could not open our file.
+    # The zero byte at the start means that nothing appears on the disk (Linux only).
+    with socket.socket(socket.AF_UNIX) as lock:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as e:
+            lock.bind(f"\0camera-qa-lab {urlsplit(camera).netloc}")
+        except OSError as e:
+            if e.errno != errno.EADDRINUSE:
+                raise
             raise RuntimeError("the camera is busy with another run: wait until it ends") from e
         yield
 
