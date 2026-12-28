@@ -28,7 +28,7 @@ def test_verdict_and_note():
     assert (bad.verdict, good.verdict) == ("failed", "passed")
     assert "JPEG quality 90" in bad.note and not good.note
     page = index_html([good, bad])
-    assert "0.87, 0.68, 0.69" in page and "<b>0.69</b>" in page
+    assert "0.87, 0.68, <b>0.69</b>" in page
     assert "JPEG quality 90" in page
 
 

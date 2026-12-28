@@ -33,7 +33,6 @@ from stand.video.run import CLEAN, CLEAN_AFTER, RESULTS
 REPOSITORY = "https://github.com/che711/camera-qa-lab"
 DATA = f"{REPOSITORY}/tree/develop/results/video"  # the site is built from develop
 NOTE_FILE = "note.txt"
-STRIP_WIDTH, STRIP_HEIGHT = 220, 24
 
 
 @dataclass(frozen=True)
@@ -154,41 +153,22 @@ tr.noted td { border-bottom: 0; }
   border-radius: 50%; background: var(--warn); }
 .badge.passed::before { background: var(--good); }
 .badge.failed::before { background: var(--bad); border-radius: 0; }
-svg { display: block; }
-svg .axis { stroke: var(--line); }
-svg .limit { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
-svg .repeat { fill: var(--page); stroke: var(--mark); stroke-width: 2; }
-svg .middle { fill: var(--mark); }
 """
-
-
-def _strip(run: Run, longest_ms: float) -> str:
-    """Three pauses as dots on a line, the middle one filled, and the limit."""
-
-    def x(ms: float) -> float:
-        return round(8 + ms / longest_ms * (STRIP_WIDTH - 16), 1)
-
-    y = STRIP_HEIGHT / 2
-    middle = typical_pause_ms(run.pauses_ms)
-    others = list(run.pauses_ms)
-    others.remove(middle)
-    # The small ones on top: a pause next to the middle one stays visible.
-    dots = [f'<circle class="middle" cx="{x(middle)}" cy="{y}" r="7"/>']
-    dots += [f'<circle class="repeat" cx="{x(ms)}" cy="{y}" r="3"/>' for ms in others]
-    label = f"pauses {_seconds(run.pauses_ms)} s, limit {MAX_PAUSE_MS / 1000:.2f} s"
-    return (
-        f'<svg width="{STRIP_WIDTH}" height="{STRIP_HEIGHT}" role="img" aria-label="{label}">'
-        f"<title>{label}</title>"
-        f'<path class="axis" d="M{x(0)} {y}H{x(longest_ms)}"/>'
-        f'<path class="limit" d="M{x(MAX_PAUSE_MS)} 0V{STRIP_HEIGHT}"/>{"".join(dots)}</svg>'
-    )
 
 
 def _seconds(values_ms: list[float]) -> str:
     return ", ".join(f"{ms / 1000:.2f}" for ms in values_ms)
 
 
-def _row(run: Run, longest_ms: float) -> str:
+def _pauses(run: Run) -> str:
+    """Three numbers, the middle one in bold: it decides."""
+    texts = [f"{ms / 1000:.2f}" for ms in run.pauses_ms]
+    middle = run.pauses_ms.index(typical_pause_ms(run.pauses_ms))
+    texts[middle] = f"<b>{texts[middle]}</b>"
+    return ", ".join(texts)
+
+
+def _row(run: Run) -> str:
     tests = "1 test" if run.tests == 1 else f"{run.tests} tests"
     noted = ' class="noted"' if run.note else ""
     row = (
@@ -198,20 +178,17 @@ def _row(run: Run, longest_ms: float) -> str:
         f"<td>{escape(run.version.removeprefix('p4-camera-'))}</td>"
         f'<td><span class="badge {run.verdict}">{run.verdict}</span> '
         f'<span class="muted">{tests}</span></td>'
-        f"<td>{_seconds(run.pauses_ms)}</td>"
-        f"<td><b>{typical_pause_ms(run.pauses_ms) / 1000:.2f}</b></td>"
-        f"<td>{_strip(run, longest_ms)}</td>"
+        f"<td>{_pauses(run)}</td>"
         f'<td class="muted">{_seconds(run.clean_ms)}</td></tr>'
     )
     if run.note:
-        row += f'<tr><td class="note" colspan="7">{escape(run.note)}</td></tr>'
+        row += f'<tr><td class="note" colspan="5">{escape(run.note)}</td></tr>'
     return row
 
 
 def index_html(runs: list[Run]) -> str:
     limit = f"{MAX_PAUSE_MS / 1000:.1f}"
-    longest = max([MAX_PAUSE_MS * 1.3, *(ms for run in runs for ms in run.pauses_ms)])
-    rows = "\n".join(_row(run, longest) for run in runs)
+    rows = "\n".join(_row(run) for run in runs)
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -225,12 +202,12 @@ def index_html(runs: list[Run]) -> str:
 <p>Every row is one <code>make hil</code> run on a real ESP32-P4 camera. The network loses 2 % of
 packets, the stand watches the video three times and finds the longest pause of each. The firmware
 passes if the middle one of the three is not longer than {limit} s.</p>
-<p class="muted">The filled dot is the middle pause, the dashed line is the limit. “No loss” is the
-same video with no packet loss, before and after: long pauses there mean that the Wi-Fi is to blame,
-not the firmware. Since version 1.2.3 a run also checks settings, update and restart.</p>
+<p class="muted">The middle pause is in bold, it is the one compared with the limit. “No loss” is
+the same video with no packet loss, before and after: long pauses there mean that the Wi-Fi is to
+blame, not the firmware. Since version 1.2.3 a run also checks settings, update and restart.</p>
 <div class="scroll"><table>
-<thead><tr><th>Run, UTC</th><th>Firmware</th><th>Answer</th><th>Longest pauses, s</th>
-<th>Middle</th><th>Limit {limit} s</th><th>No loss, s</th></tr></thead>
+<thead><tr><th>Run, UTC</th><th>Firmware</th><th>Answer</th><th>Pauses, s (limit {limit})</th>
+<th>No loss, s</th></tr></thead>
 <tbody>
 {rows}
 </tbody></table></div>
