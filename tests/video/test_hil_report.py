@@ -1,0 +1,74 @@
+"""The Allure report of ``make hil``, made from recorded runs: no camera is needed."""
+
+import json
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+from xml.etree import ElementTree
+
+import pytest
+
+from stand.video.report import ROOT, copy_allure, pauses_svg
+from stand.video.run import RESULTS
+
+PASSED = RESULTS / "2026-12-27T15-18-38Z_loss_only_test"
+FAILED = RESULTS / "2026-12-27T15-05-32Z_loss_only_test"  # recorded at JPEG quality 90
+
+
+def hil_report(recorded: Path, out: Path) -> tuple[dict, str]:
+    """The result of the hardware test as it gets into the run folder, and its chart."""
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    command += ["--recorded", str(recorded), "--alluredir", str(out / "raw")]
+    command += ["stand/video/test_loss_only.py"]
+    subprocess.run(command, cwd=ROOT, capture_output=True, timeout=60)
+    copy_allure(out / "raw", out / "allure")
+    [result] = (out / "allure").glob("*-result.json")
+    [chart] = (out / "allure").glob("*-attachment.svg")
+    return json.loads(result.read_text(encoding="utf-8")), chart.read_text(encoding="utf-8")
+
+
+def test_shows_pauses_next_to_the_limit(tmp_path):
+    result, chart = hil_report(PASSED, tmp_path)
+    assert result["status"] == "passed"
+    assert "p4-camera-1.1.1" in result["description"]
+    assert [step["name"] for step in result["steps"]] == [
+        "before, no loss: 0.55 s",
+        "repeat 1, 2 % loss: 0.87 s",
+        "repeat 2, 2 % loss: 0.68 s",
+        "repeat 3, 2 % loss, middle: 0.69 s",
+        "after, no loss: 0.33 s",
+        "the middle one of 3: 0.69 s, limit 1.50 s",
+    ]
+    assert "limit 1.50" in chart
+
+
+def test_bad_firmware_fails_and_nothing_private_is_left(tmp_path):
+    result, _ = hil_report(FAILED, tmp_path)
+    assert result["status"] == "failed"
+    assert "the middle one 1.54, allowed 1.50" in result["statusDetails"]["message"]
+    assert not {"host", "thread"} & {label["name"] for label in result["labels"]}
+    raw, copied = (
+        "".join(path.read_text(encoding="utf-8") for path in (tmp_path / name).iterdir())
+        for name in ("raw", "allure")
+    )
+    assert str(ROOT) in raw and socket.gethostname() in raw  # there was something to remove
+    assert str(ROOT) not in copied and str(Path.home()) not in copied
+
+
+def test_addresses_are_removed(tmp_path):
+    (tmp_path / "raw").mkdir()
+    text = json.dumps({"message": "http://192.168.1.50:80 does not answer, p4-camera-1.2.1"})
+    (tmp_path / "raw" / "x-container.json").write_text(text, encoding="utf-8")
+    copy_allure(tmp_path / "raw", tmp_path / "allure")
+    copied = (tmp_path / "allure" / "x-container.json").read_text(encoding="utf-8")
+    assert "http://<address>:80 does not answer, p4-camera-1.2.1" in copied
+
+
+@pytest.mark.parametrize("longest", [0, 700, 1500, 5900, 45000])
+def test_chart_fits_any_pause(longest):
+    svg = pauses_svg([("before & after", 0), ("repeat 1", longest)], 1500)
+    ElementTree.fromstring(svg)
+    width = float(re.search(r'width="(\d+)"', svg)[1])
+    assert all(float(x) < width for x in re.findall(r' x="([\d.]+)"', svg))

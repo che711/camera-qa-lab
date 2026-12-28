@@ -18,6 +18,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "allure-pytest>=2.16",
     "pytest>=8",
     "ruff>=0.8",
 ]
