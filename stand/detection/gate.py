@@ -175,15 +175,18 @@ def saved(folder: Path, dataset: str) -> Path:
     return found[0]
 
 
-def judge(folder: Path, rules: Sequence[Rule]) -> dict[str, Any]:
-    """Counts the saved answers of both models, decides and writes decision.json."""
+def judge(folders: dict[str, Path], rules: Sequence[Rule], out: Path) -> dict[str, Any]:
+    """Counts the saved answers of both models, decides and writes decision.json to ``out``.
+
+    ``folders``: role → where the answers of this model are.
+    """
     checks, models = [], {}
     for rule in rules:
         pictures = {}
         for role in model.ROLES:
-            conditions, pictures[role], _ = metrics.save(saved(folder / role, rule.dataset))
+            conditions, pictures[role], _ = metrics.save(saved(folders[role], rule.dataset))
             if models.setdefault(role, conditions["model"]) != conditions["model"]:
-                raise RuntimeError(f"{folder / role}: runs of different models")
+                raise RuntimeError(f"{folders[role]}: runs of different models")
         checks.append(compare(rule, pictures[model.CURRENT], pictures[model.CANDIDATE]))
     decision = {
         "decision": together(checks),
@@ -192,22 +195,15 @@ def judge(folder: Path, rules: Sequence[Rule]) -> dict[str, Any]:
         "checks": [asdict(c) for c in checks],
     }
     text = json.dumps(decision, indent=2) + "\n"
-    (folder / DECISION_FILE).write_text(text, encoding="utf-8")
+    (out / DECISION_FILE).write_text(text, encoding="utf-8")
     return decision
 
 
-def ask(rules: Sequence[Rule], candidate: Path | None) -> Path:
-    """Runs both models on all the sets that the rules need. Returns the folder of the run."""
-    paths = {
-        model.CANDIDATE: candidate or model.fetch(model.CANDIDATE),
-        model.CURRENT: model.fetch(model.CURRENT),
-    }
-    folder = RUNS / new_run_id().replace(":", "-")
-    for role, path in paths.items():  # the candidate first: a wrong file is seen at once
-        for dataset in dict.fromkeys(rule.dataset for rule in rules):
-            print(f"\n{role}, {dataset}")
-            run.run(path, dataset, folder / role)
-    return folder
+def ask(path: Path, rules: Sequence[Rule], folder: Path) -> None:
+    """Runs a model on all the sets that the rules need. The answers go to ``folder``."""
+    for dataset in dict.fromkeys(rule.dataset for rule in rules):
+        print(f"\n{folder.name}, {dataset}")
+        run.run(path, dataset, folder)
 
 
 def report(decision: dict[str, Any]) -> str:
@@ -233,8 +229,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         rules = read()
-        folder = args.saved or ask(rules, args.candidate)
-        decision = judge(folder, rules)
+        folder = args.saved or RUNS / new_run_id().replace(":", "-")
+        if not args.saved:  # the candidate first: a wrong file is seen at once
+            ask(args.candidate or model.fetch(model.CANDIDATE), rules, folder / model.CANDIDATE)
+            ask(model.fetch(model.CURRENT), rules, folder / model.CURRENT)
+        decision = judge({role: folder / role for role in model.ROLES}, rules, folder)
     except (OSError, HTTPException, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1
