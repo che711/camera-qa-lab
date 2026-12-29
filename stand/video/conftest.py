@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -31,7 +32,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         type=Path,
         default=ROOT / "firmware" / "p4-camera",
         metavar="DIR",
-        help="firmware project: test_ota.py takes build/p4-camera.bin and the password from it",
+        help="firmware project: the update tests take build/p4-camera.bin and the password from it",
     )
 
 
@@ -57,6 +58,25 @@ def free_camera(camera_url: str) -> Camera:
 def camera(free_camera: Camera) -> Iterator[Camera]:
     with settings_kept(free_camera):
         yield free_camera
+
+
+class Secret(str):
+    """pytest does not print it when a test fails."""
+
+    def __repr__(self) -> str:
+        return "'***'"
+
+
+@pytest.fixture(scope="session")
+@allure.title("The password for updates is known")
+def password(request: pytest.FixtureRequest) -> Secret:
+    secrets: Path = request.config.getoption("--firmware") / "main" / "secrets.h"
+    if not secrets.exists():
+        pytest.skip(f"needs {secrets}")
+    found = re.search(r'^#define OTA_PASSWORD\s+"(.+?)"', secrets.read_text("utf-8"), re.M)
+    if not found:
+        pytest.skip(f"no OTA_PASSWORD in {secrets}: the update over the network is off")
+    return Secret(found[1])
 
 
 @pytest.fixture(scope="session")

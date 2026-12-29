@@ -12,6 +12,12 @@
  *   POST /api/restart   restart
  *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password
  *
+ * ML models (model_slots.c), they are apart from the firmware:
+ *   GET  /api/model                  both slots, which one is active, the self-test of ESP-DL
+ *   POST /api/model?slot=1&name=X&sha256=Y   writes the model to a slot: the body is the .espdl file, the header
+ *                                    X-OTA-Password. The active slot is refused
+ *   POST /api/model/activate?slot=1  makes the slot active: a switch to a new model or back to the previous one
+ *
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
  *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: microphone level, then the recording on the speaker
@@ -53,6 +59,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "model.h"
+#include "model_slots.h"
 #include "net.h"
 #include "ota.h"
 #include "recorder.h"
@@ -962,10 +969,13 @@ static esp_err_t play_handler(httpd_req_t *req)
     return run_slow(req, play_job);
 }
 
-/* ---------- firmware update ---------- */
+/* ---------- firmware update and ML models ---------- */
+
+/* Only one of these at a time: a firmware update, a model upload, a switch to another model. */
+static atomic_bool s_updating;
 
 /* First read the file to the end: otherwise the connection breaks, and the client never gets the reason for the refusal. */
-static esp_err_t ota_refuse(httpd_req_t *req, const char *status, const char *msg)
+static esp_err_t upload_refuse(httpd_req_t *req, const char *status, const char *msg)
 {
     char skip[512];
     while (httpd_req_recv(req, skip, sizeof(skip)) > 0) {
@@ -977,38 +987,55 @@ static esp_err_t ota_refuse(httpd_req_t *req, const char *status, const char *ms
     return httpd_resp_sendstr(req, buf);
 }
 
-static esp_err_t ota_job(httpd_req_t *req, cJSON *body)
+static const char *error_status(esp_err_t err)
 {
-    static atomic_bool busy;
+    return err == ESP_ERR_INVALID_ARG     ? "400 Bad Request"
+           : err == ESP_ERR_INVALID_STATE ? "409 Conflict"
+                                          : "500 Internal Server Error";
+}
+
+/* May this client write to flash now? true: s_updating is taken, release it at the end. false: already refused. */
+static bool upload_begin(httpd_req_t *req)
+{
     if (!ota_enabled()) {
-        return ota_refuse(req, "403 Forbidden", "network update is off: no OTA_PASSWORD in secrets.h");
+        upload_refuse(req, "403 Forbidden", "network update is off: no OTA_PASSWORD in secrets.h");
+        return false;
     }
-    if (atomic_exchange(&busy, true)) {
-        return ota_refuse(req, "409 Conflict", "an update is already running");
+    if (atomic_exchange(&s_updating, true)) {
+        upload_refuse(req, "409 Conflict", "an update is already running");
+        return false;
     }
-    char password[65] = "", version[33] = "";
-    const char *msg = NULL, *status = NULL;
+    char password[65] = "";
     httpd_req_get_hdr_value_str(req, "X-OTA-Password", password, sizeof(password));
     if (!ota_password_ok(password)) {
-        vTaskDelay(pdMS_TO_TICKS(1000));  /* at most one attempt per second: busy is still taken */
-        status = "403 Forbidden";
-        msg = "wrong password";
+        vTaskDelay(pdMS_TO_TICKS(1000));  /* at most one attempt per second: s_updating is still taken */
+        upload_refuse(req, "403 Forbidden", "wrong password");
     } else if (recorder_active()) {
-        status = "409 Conflict";
-        msg = "recording to the card, stop it first";
+        upload_refuse(req, "409 Conflict", "recording to the card, stop it first");
     } else {
-        esp_err_t err = ota_receive(req, version, sizeof(version), &msg);
-        status = err == ESP_OK ? NULL : err == ESP_ERR_INVALID_ARG ? "400 Bad Request" : "500 Internal Server Error";
+        return true;
     }
-    if (status) {
-        esp_err_t err = ota_refuse(req, status, msg);
-        atomic_store(&busy, false);
+    atomic_store(&s_updating, false);
+    return false;
+}
+
+static esp_err_t ota_job(httpd_req_t *req, cJSON *body)
+{
+    if (!upload_begin(req)) {
+        return ESP_FAIL;
+    }
+    char version[33] = "";
+    const char *msg = NULL;
+    esp_err_t err = ota_receive(req, version, sizeof(version), &msg);
+    if (err != ESP_OK) {
+        upload_refuse(req, error_status(err), msg);
+        atomic_store(&s_updating, false);
         return err;
     }
     cJSON *root = cJSON_CreateObject();
     cJSON_AddStringToObject(root, "version", version);
     cJSON_AddBoolToObject(root, "restarting", true);
-    esp_err_t err = send_json(req, root);
+    err = send_json(req, root);
     restart_soon();
     return err;
 }
@@ -1018,10 +1045,96 @@ static esp_err_t ota_handler(httpd_req_t *req)
     return run_slow(req, ota_job);
 }
 
+static cJSON *models_json(void)
+{
+    cJSON *root = cJSON_CreateObject();
+    int active = model_active();
+    cJSON_AddItemToObject(root, "active", active < 0 ? cJSON_CreateNull() : cJSON_CreateNumber(active));
+    cJSON_AddBoolToObject(root, "self_test", model_self_test_ok());
+    cJSON_AddNumberToObject(root, "max_bytes", model_slot_size());
+    cJSON *slots = cJSON_AddArrayToObject(root, "slots");
+    for (int i = 0; i < MODEL_SLOTS && model_slot_size(); i++) {
+        model_slot_t m;
+        model_slot_get(i, &m);
+        if (!m.used) {
+            cJSON_AddItemToArray(slots, cJSON_CreateNull());
+            continue;
+        }
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "name", m.name);
+        cJSON_AddNumberToObject(o, "bytes", m.bytes);
+        cJSON_AddStringToObject(o, "sha256", m.sha256);
+        cJSON_AddBoolToObject(o, "ok", m.ok);
+        cJSON_AddItemToArray(slots, o);
+    }
+    return root;
+}
+
+static esp_err_t model_get_handler(httpd_req_t *req)
+{
+    return send_json(req, models_json());
+}
+
+/* A field of the query string; an empty string if there is none or it is too long. */
+static const char *query_field(httpd_req_t *req, const char *key, char *out, size_t len)
+{
+    char query[256];
+    out[0] = 0;
+    if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
+        httpd_query_key_value(query, key, out, len) != ESP_OK) {
+        out[0] = 0;
+    }
+    return out;
+}
+
+/* -1 if it is not a single digit. */
+static int query_slot(httpd_req_t *req)
+{
+    char slot[8];
+    query_field(req, "slot", slot, sizeof(slot));
+    return slot[0] >= '0' && slot[0] <= '9' && !slot[1] ? slot[0] - '0' : -1;
+}
+
+static esp_err_t model_job(httpd_req_t *req, cJSON *body)
+{
+    if (!upload_begin(req)) {
+        return ESP_FAIL;
+    }
+    char name[MODEL_NAME_LEN], sha256[65];
+    const char *msg = NULL;
+    query_field(req, "name", name, sizeof(name));
+    query_field(req, "sha256", sha256, sizeof(sha256));
+    esp_err_t err = model_receive(req, query_slot(req), name, sha256, &msg);
+    if (err == ESP_OK) {
+        send_json(req, models_json());
+    } else {
+        upload_refuse(req, error_status(err), msg);
+    }
+    atomic_store(&s_updating, false);
+    return err;
+}
+
+static esp_err_t model_post_handler(httpd_req_t *req)
+{
+    return run_slow(req, model_job);
+}
+
+/* No password, as with the settings: it only chooses between models that were uploaded with the password. */
+static esp_err_t model_activate_handler(httpd_req_t *req)
+{
+    if (atomic_exchange(&s_updating, true)) {
+        return upload_refuse(req, "409 Conflict", "an update is already running");
+    }
+    const char *msg = NULL;
+    esp_err_t err = model_activate(query_slot(req), &msg);
+    atomic_store(&s_updating, false);
+    return err == ESP_OK ? send_json(req, models_json()) : upload_refuse(req, error_status(err), msg);
+}
+
 esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 24;
+    cfg.max_uri_handlers = 32;
     cfg.uri_match_fn = httpd_uri_match_wildcard; /* for downloads from the card: /sd/<name> */
     cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
@@ -1044,6 +1157,9 @@ esp_err_t web_start(void)
         {.uri = "/api/defaults", .method = HTTP_POST, .handler = defaults_handler},
         {.uri = "/api/restart", .method = HTTP_POST, .handler = restart_handler},
         {.uri = "/api/ota", .method = HTTP_POST, .handler = ota_handler},
+        {.uri = "/api/model", .method = HTTP_GET, .handler = model_get_handler},
+        {.uri = "/api/model", .method = HTTP_POST, .handler = model_post_handler},
+        {.uri = "/api/model/activate", .method = HTTP_POST, .handler = model_activate_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},

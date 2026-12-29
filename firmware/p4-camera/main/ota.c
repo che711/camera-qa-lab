@@ -42,10 +42,10 @@ bool ota_password_ok(const char *password)
     return ota_enabled() && diff == 0;
 }
 
-/* Exactly len bytes or an error. Retry on any error code, not only HTTPD_SOCK_ERR_TIMEOUT: the server first
+/* Retry on any error code, not only HTTPD_SOCK_ERR_TIMEOUT: the server first
  * writes the error to the log, the USB console without a cable sets errno = EIO, and a timeout gets here as
  * HTTPD_SOCK_ERR_FAIL. If the connection is broken, recv answers right away, and the attempts end instantly. */
-static esp_err_t recv_exact(httpd_req_t *req, uint8_t *buf, size_t len)
+esp_err_t ota_recv_exact(httpd_req_t *req, uint8_t *buf, size_t len)
 {
     int retries = 0;
     for (size_t got = 0; got < len;) {
@@ -101,7 +101,7 @@ esp_err_t ota_receive(httpd_req_t *req, char *version, size_t version_len, const
     esp_err_t err = ESP_OK;
     for (size_t done = 0; done < total && err == ESP_OK;) {
         size_t n = total - done < CHUNK ? total - done : CHUNK;
-        err = recv_exact(req, buf, n);
+        err = ota_recv_exact(req, buf, n);
         if (err != ESP_OK) {
             *msg = "the file did not arrive in full";
             break;

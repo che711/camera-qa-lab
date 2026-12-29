@@ -5,6 +5,7 @@ Every request and its answer get into the log of the test.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import socket
@@ -60,6 +61,11 @@ def _short(answer: Mapping[str, Any]) -> str:
         values = {name: control.get("value") for name, control in answer["controls"].items()}
         answer = {k: v for k, v in answer.items() if k not in ("controls", "modes")} | values
     return json.dumps(answer, ensure_ascii=False)
+
+
+def model_path(slot: int, name: str, model: bytes) -> str:
+    """Where to upload a model. The camera needs its checksum: the file has none inside."""
+    return f"/api/model?slot={slot}&name={name}&sha256={hashlib.sha256(model).hexdigest()}"
 
 
 @dataclass(frozen=True)
@@ -157,13 +163,29 @@ class Camera:
         headers = {"X-OTA-Password": password, "Content-Type": "application/octet-stream"}
         return self.call("/api/ota", firmware, headers, UPLOAD_TIMEOUT_S)
 
-    def break_upload(self, firmware: bytes, password: str, sent: int) -> None:
+    def models(self) -> dict[str, Any]:
+        """Both model slots and which one is active."""
+        code, answer = self.call("/api/model")
+        assert code == 200, f"no model slots: {code}, {answer}"
+        return answer
+
+    def upload_model(self, path: str, model: bytes, password: str) -> tuple[int, dict[str, Any]]:
+        """``path`` is from :func:`model_path`."""
+        headers = {"X-OTA-Password": password, "Content-Type": "application/octet-stream"}
+        return self.call(path, model, headers, UPLOAD_TIMEOUT_S)
+
+    def activate(self, slot: int) -> tuple[int, dict[str, Any]]:
+        return self.call(f"/api/model/activate?slot={slot}", b"")
+
+    def break_upload(
+        self, firmware: bytes, password: str, sent: int, path: str = "/api/ota"
+    ) -> None:
         """Starts an update and hangs up after ``sent`` bytes."""
         address = urlsplit(self.url)
         head = (
-            f"POST /api/ota HTTP/1.1\r\nHost: {address.hostname}\r\n"
+            f"POST {path} HTTP/1.1\r\nHost: {address.hostname}\r\n"
             f"X-OTA-Password: {password}\r\nContent-Length: {len(firmware)}\r\n\r\n"
         )
         with socket.create_connection((address.hostname, address.port), TIMEOUT_S) as connection:
             connection.sendall(head.encode() + firmware[:sent])
-        log.info("POST /api/ota <%d bytes> → hung up after %d", len(firmware), sent)
+        log.info("POST %s <%d bytes> → hung up after %d", path, len(firmware), sent)
