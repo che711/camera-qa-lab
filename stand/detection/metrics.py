@@ -10,9 +10,12 @@ object. The boxes choose in turn, the most certain one first, the same way as in
 * precision: how many of the boxes found something;
 * false alarms per 100 pictures: boxes on pictures that have nothing to find.
 
-The numbers go to the screen, by class, and to ``metrics.jsonl`` in the folder of the run. Its lines
-have no field for the class, so recall and precision there are for ``DECISIVE`` classes together.
-A set with objects gives recall and precision, a set without them gives false alarms.
+A set with objects gives recall and precision, a set without them gives false alarms. The numbers go
+to the screen and to two files in the folder of the run:
+
+* ``metrics.jsonl``: the main numbers in the common format. It has no field for the class, so recall
+  and precision there are for ``DECISIVE`` classes together;
+* ``details.json``: every class apart and mAP, to see where a model got better or worse.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ import hashlib
 import json
 import sys
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -32,6 +35,7 @@ from stand.common.results import METRICS_FILE, MetricsWriter
 from stand.detection import dataset, sets
 from stand.detection.run import PREDICTIONS_FILE, RUN_FILE
 
+DETAILS_FILE = "details.json"
 OVERLAP = 0.5
 CLASSES = tuple(reversed(dataset.CLASSES))  # person, car, dog, cat
 DECISIVE = ("person", "car")  # there are too few cats and dogs to decide anything by them
@@ -188,9 +192,18 @@ def load(folder: Path) -> tuple[dict[str, Any], list[Picture]]:
     return conditions, [picture_of(s, a) for s, a in zip(samples, answers, strict=True)]
 
 
+def is_empty(pictures: Sequence[Picture]) -> bool:
+    """A set without objects: only false alarms can be counted on it."""
+    return not any(p.objects for p in pictures)
+
+
+def rounded(value: float | None, digits: int = 2) -> float | None:
+    return None if value is None else round(value, digits)
+
+
 def measure(pictures: Sequence[Picture]) -> dict[str, float]:
     """The numbers for metrics.jsonl. What cannot be counted is left out."""
-    if not any(p.objects for p in pictures):
+    if is_empty(pictures):
         alarms = count(pictures, CLASSES).boxes
         return {"false_alarms_per_100_images": round(100 * alarms / len(pictures), 2)}
     total = count(pictures, DECISIVE)
@@ -198,27 +211,63 @@ def measure(pictures: Sequence[Picture]) -> dict[str, float]:
     return {metric: round(value, 2) for metric, value in values.items() if value is not None}
 
 
-def save(folder: Path, conditions: dict[str, Any], values: dict[str, float]) -> None:
-    """Writes metrics.jsonl anew: the numbers of the last counting replace the old ones."""
+def details(pictures: Sequence[Picture]) -> dict[str, Any]:
+    """The numbers for details.json: every class apart and mAP."""
+    counts = {name: count(pictures, [name]) for name in CLASSES}
+    if is_empty(pictures):
+        per_100 = 100 / len(pictures)
+        return {
+            "classes": {
+                name: {
+                    "boxes": c.boxes,
+                    "false_alarms_per_100_images": round(c.boxes * per_100, 2),
+                }
+                for name, c in counts.items()
+            }
+        }
+    return {
+        "classes": {
+            name: {
+                **asdict(c),
+                "recall_pct": rounded(c.recall_pct),
+                "precision_pct": rounded(c.precision_pct),
+            }
+            for name, c in counts.items()
+        },
+        "map_50": rounded(mean_average_precision(pictures), 4),
+        "map_50_95": rounded(mean_average_precision(pictures, overlaps=MAP_OVERLAPS), 4),
+    }
+
+
+def version(conditions: dict[str, Any]) -> str:
+    """The model of a run: two different models may have the same file name."""
+    model = conditions["model"]
+    return f"{Path(model['file']).stem}-{model['sha256'][:7]}"
+
+
+def save(folder: Path) -> tuple[dict[str, Any], list[Picture], dict[str, Any]]:
+    """Counts a run and writes both files. The new numbers replace the old ones."""
+    conditions, pictures = load(folder)
     path = folder / METRICS_FILE
     path.unlink(missing_ok=True)
-    file, sha256 = conditions["model"]["file"], conditions["model"]["sha256"]
-    version = f"{Path(file).stem}-{sha256[:7]}"  # two models may have the same file name
     with MetricsWriter(
-        path, component="detection", version=version, run_id=conditions["run_id"]
+        path, component="detection", version=version(conditions), run_id=conditions["run_id"]
     ) as writer:
-        for metric, value in values.items():
+        for metric, value in measure(pictures).items():
             writer.write(conditions["scenario"], metric, value)
+    numbers = details(pictures)
+    (folder / DETAILS_FILE).write_text(json.dumps(numbers, indent=2) + "\n", encoding="utf-8")
+    return conditions, pictures, numbers
 
 
-def table(pictures: Sequence[Picture]) -> str:
-    """The numbers by class for the screen."""
+def table(pictures: Sequence[Picture], numbers: dict[str, Any]) -> str:
+    """The numbers from ``details`` for the screen."""
 
     def share(value: float | None) -> str:
         return "—" if value is None else f"{value:.1f} %"
 
-    if not any(p.objects for p in pictures):
-        rows = [(n, count(pictures, [n]).boxes) for n in CLASSES]
+    if is_empty(pictures):
+        rows = [(name, row["boxes"]) for name, row in numbers["classes"].items()]
         rows.append(("all", sum(boxes for _, boxes in rows)))
         lines = [f"{'':12}{'false boxes':>12}{'per 100 pictures':>18}"]
         lines += [f"{n:12}{boxes:12}{100 * boxes / len(pictures):18.1f}" for n, boxes in rows]
@@ -227,14 +276,13 @@ def table(pictures: Sequence[Picture]) -> str:
     lines = [" " * 12 + "".join(f"{t:>10}" for t in titles)]
     for names in [*([n] for n in CLASSES), DECISIVE]:
         c = count(pictures, names)
-        numbers = (c.objects, c.found, c.objects - c.found, c.boxes, c.boxes - c.found)
+        whole = (c.objects, c.found, c.objects - c.found, c.boxes, c.boxes - c.found)
         lines.append(
             f"{' + '.join(names):12}"
-            + "".join(f"{n:10}" for n in numbers)
+            + "".join(f"{n:10}" for n in whole)
             + f"{share(c.recall_pct):>10}{share(c.precision_pct):>10}"
         )
-    half = mean_average_precision(pictures)
-    strict = mean_average_precision(pictures, overlaps=MAP_OVERLAPS)
+    half, strict = numbers["map_50"], numbers["map_50_95"]
     lines.append(f"mAP of the four classes: {half:.4f} at IoU 0.5, {strict:.4f} at IoU 0.5–0.95")
     return "\n".join(lines)
 
@@ -245,11 +293,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         for folder in args.runs:
-            conditions, pictures = load(folder)
-            save(folder, conditions, measure(pictures))
+            conditions, pictures, numbers = save(folder)
             name, file = conditions["dataset"]["name"], conditions["model"]["file"]
-            print(f"{name}, {len(pictures)} pictures, {file}\n{table(pictures)}")
-            print(f"{folder / METRICS_FILE}\n")
+            print(f"{name}, {len(pictures)} pictures, {file}\n{table(pictures, numbers)}")
+            print(f"{folder / METRICS_FILE}, {DETAILS_FILE}\n")
     except (OSError, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1

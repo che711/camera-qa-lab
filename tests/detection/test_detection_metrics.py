@@ -89,14 +89,18 @@ def test_release_numbers_are_for_people_and_cars_only():
 def test_precision_of_a_silent_model_is_not_a_number():
     pictures = [picture([("person", PLACE)], [])]
     assert metrics.measure(pictures) == {"recall_pct": 0}
-    assert "—" in metrics.table(pictures)
+    numbers = metrics.details(pictures)
+    assert numbers["classes"]["person"]["precision_pct"] is None
+    assert "—" in metrics.table(pictures, numbers)
 
 
 def test_false_alarms_are_of_all_four_classes():
     pictures = [picture([], [], n) for n in range(39)]
     pictures.append(picture([], [("cat", PLACE, 0.9), ("car", PLACE, 0.8)], 40))
     assert metrics.measure(pictures) == {"false_alarms_per_100_images": 5}
-    assert metrics.table(pictures).splitlines()[-1].split() == ["all", "2", "5.0"]
+    numbers = metrics.details(pictures)
+    assert numbers["classes"]["cat"] == {"boxes": 1, "false_alarms_per_100_images": 2.5}
+    assert metrics.table(pictures, numbers).splitlines()[-1].split() == ["all", "2", "5.0"]
 
 
 def test_ten_pictures_counted_by_hand():
@@ -228,6 +232,19 @@ def test_counting_again_replaces_the_numbers(folder, capsys):
         ("detection", "yolo-abcdef0", "file_pc", "2026-12-28T16:34:27Z")
     }
     assert "offline-v9, 1 pictures, yolo.onnx" in capsys.readouterr().out
+
+
+def test_details_keep_every_class_and_map(folder):
+    metrics.main([str(folder)])
+    saved = json.loads((folder / "details.json").read_text())
+    nothing = {"objects": 0, "boxes": 0, "found": 0, "recall_pct": None, "precision_pct": None}
+    assert saved["classes"] == {
+        "person": {"objects": 1, "boxes": 1, "found": 1, "recall_pct": 100, "precision_pct": 100},
+        "car": {**nothing, "objects": 1, "recall_pct": 0},
+        "dog": nothing,
+        "cat": nothing,
+    }
+    assert (saved["map_50"], saved["map_50_95"]) == (0.5, 0.5)  # the average of 1 and 0
 
 
 def test_changed_list_is_refused(folder, capsys):
