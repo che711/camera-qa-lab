@@ -10,7 +10,13 @@ from fake_camera import DEFAULTS, PASSWORD, WIFI, fake_camera, make_firmware, sl
 
 from stand.video.report import ROOT
 
-FILES = ("test_settings.py", "test_restart.py", "test_ota.py", "test_model_slots.py")
+FILES = (
+    "test_settings.py",
+    "test_restart.py",
+    "test_ota.py",
+    "test_model_slots.py",
+    "test_detect.py",
+)
 
 
 def hil(camera, out: Path, *options: str, firmware: bytes | None = None) -> tuple[dict, str]:
@@ -38,7 +44,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
     assert set(answers.values()) == {"passed"}, text
-    assert len(answers) == 31
+    assert len(answers) == 41
     assert PASSWORD not in text
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
@@ -65,6 +71,14 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         ("keeps half of a model", "test_refuses_model[a damaged model-400]"),
         ("writes over the active model", "test_refuses_model[a write to the active slot-409]"),
         ("forgets the active model", "test_model_switch"),
+        ("believes any model", "test_wrong_model_is_not_activated"),
+        ("stays with the model that crashed it", "test_model_that_crashes"),
+        ("another answer of the model", "test_active_model"),
+        ("never answers twice alike", "test_finds_an_object"),
+        (
+            "takes a tiny picture",
+            "test_refuses_picture[a picture 16 pixels wide-/api/detect/image?w=16&h=240-11520]",
+        ),
     ],
 )
 def test_bad_camera_is_caught(tmp_path, fault, test):

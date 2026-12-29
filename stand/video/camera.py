@@ -68,6 +68,10 @@ def model_path(slot: int, name: str, model: bytes) -> str:
     return f"/api/model?slot={slot}&name={name}&sha256={hashlib.sha256(model).hexdigest()}"
 
 
+def detect_path(width: int, height: int) -> str:
+    return f"/api/detect/image?w={width}&h={height}"
+
+
 @dataclass(frozen=True)
 class Camera:
     url: str
@@ -164,9 +168,10 @@ class Camera:
         return self.call("/api/ota", firmware, headers, UPLOAD_TIMEOUT_S)
 
     def models(self) -> dict[str, Any]:
-        """Both model slots and which one is active."""
+        """Both model slots and which one is active, without the load time: it always differs."""
         code, answer = self.call("/api/model")
         assert code == 200, f"no model slots: {code}, {answer}"
+        (answer.get("running") or {}).pop("load_ms", None)
         return answer
 
     def upload_model(self, path: str, model: bytes, password: str) -> tuple[int, dict[str, Any]]:

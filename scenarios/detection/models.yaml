@@ -5,13 +5,22 @@
 # Fields:
 #   url    — the .onnx file. The link must always give the same file: a release or a commit, not a branch
 #   sha256 — the checksum of that file, any other file is refused
+#   chip   — the same model for the camera, squeezed to int8. The candidate gets it when it is ready:
+#     url, sha256 — as above, an .espdl file
+#     answer      — what the camera must answer to its test picture (firmware/p4-camera/main/model.cpp): SHA-256 of all
+#                   the raw numbers. For a new model: upload it without an answer, compare it with the computer,
+#                   python -m stand.detection.chip, and only then copy the answer from GET /api/model
 #
-# When the candidate goes to the camera, copy its two lines to current.
+# When the candidate goes to the camera, copy its fields to current.
 
 current:
   # YOLO11n with a 320×320 input, made by Espressif: esp-dl of 2026-11-30
   url: https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/yolo11n_320.onnx
   sha256: 32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5
+  chip:
+    url: https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/p4/coco_detect_yolo11n_320_s8_v1.espdl
+    sha256: 383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6
+    answer: b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb
 
 candidate:
   # camera-ml-pipeline has no model yet. Until then this is the same file, and it must get PASS

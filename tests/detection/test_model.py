@@ -28,7 +28,9 @@ def test_models_in_the_repository():
     assert set(models) == {"current", "candidate"}
     for m in models.values():
         # A branch changes with time, a commit and a release do not.
-        assert re.search(r"/[0-9a-f]{40}/|/releases/download/", m.url)
+        for file in (m, m.chip) if m.chip else (m,):
+            assert re.search(r"/[0-9a-f]{40}/|/releases/download/", file.url)
+    assert models["current"].chip, "the camera needs its own file of the current model"
 
 
 def test_models_with_one_name_do_not_overwrite_each_other(two, tmp_path):
@@ -57,6 +59,9 @@ def test_wrong_model_is_rejected(two, tmp_path):
         ("sha256: 3", "sha: 3", "expected exactly url and sha256"),
         ("sha256: 3", "sha256: ", "64 digits"),
         ("https://", "http://", "https link"),
+        ("answer: b", "sum: b", "chip: expected exactly url and sha256 and answer"),
+        ("answer: b", "answer: ", "answer must be 64 digits"),
+        (".espdl", ".onnx", "an .espdl file"),
     ],
 )
 def test_mistake_in_the_list_is_refused(old, new, message, tmp_path):

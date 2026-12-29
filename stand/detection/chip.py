@@ -1,0 +1,296 @@
+"""The model on the camera: the same pictures from files, counted by the chip, next to the computer.
+
+    python -m stand.detection.chip --dataset smoke-v1            # 50 pictures, about a minute
+    python -m stand.detection.chip --dataset smoke-v1 --cores 2  # on both cores of the chip
+
+The camera gets the picture over the network, its lens is not used. The answer holds not only the
+boxes but also the raw numbers of the model, so a difference can be traced to its place:
+
+* the input: both models must see the same picture, number for number;
+* the six outputs: here is the price of the int8 model, whose numbers go in steps;
+* the boxes: the computer makes them of the numbers of the chip, and they must be the same as those
+  of the chip. If not, the two programs differ and not the two models.
+
+A run is a folder in ``out/detection`` with the same files as in ``run.py``, and ``chip.json``: the
+table that is printed at the end.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import statistics
+import sys
+import time
+import urllib.request
+from dataclasses import asdict, dataclass
+from http.client import HTTPException
+from pathlib import Path
+from typing import Any
+from urllib.error import HTTPError
+
+import numpy as np
+
+from stand.common.results import new_run_id, stand_commit
+from stand.detection import detector, metrics, model, run, sets
+from stand.detection.detector import Detection, Detector, Settings
+
+SCENARIO = "file_chip"  # the picture from a file, the model on the camera
+CHIP_FILE = "chip.json"
+STAGES = ("pre", "infer", "post")
+SAME_BOX = 0.5  # boxes of one class that overlap at least this much are the same object
+TIMEOUT_S = 30
+
+
+@dataclass(frozen=True)
+class Tensor:
+    """Whole numbers of the chip. The real value is number · step."""
+
+    numbers: np.ndarray  # as in ONNX: 1, depth, height, width
+    step: float
+
+    @property
+    def values(self) -> np.ndarray:
+        return self.numbers.astype(np.float32) * np.float32(self.step)
+
+
+@dataclass(frozen=True)
+class Answer:
+    detections: list[Detection]
+    ms: dict[str, float]
+    tensors: dict[str, Tensor]  # empty if raw numbers were not asked for
+
+
+def parse(body: bytes) -> Answer:
+    """JSON, a line break and the numbers of all the tensors; without raw numbers only JSON."""
+    head, _, data = body.partition(b"\n")
+    answer = json.loads(head)
+    tensors, start = {}, 0
+    for t in answer.get("tensors", []):
+        size = int(np.prod(t["shape"]))
+        numbers = np.frombuffer(data, np.int8, size, start).reshape(t["shape"])
+        tensors[t["name"]] = Tensor(numbers.transpose(0, 3, 1, 2), 2.0 ** t["exponent"])
+        start += size
+    if start != len(data):
+        raise RuntimeError(f"the camera sent {len(data)} bytes of raw numbers, expected {start}")
+    found = [Detection(d["class"], d["score"], tuple(d["box"])) for d in answer["detections"]]
+    return Answer(found, answer["ms"], tensors)
+
+
+def ask(camera: str, image: np.ndarray, raw: bool = False, cores: int = 1) -> Answer:
+    """Runs the model of the camera on a picture, RGB."""
+    height, width = image.shape[:2]
+    url = f"{camera}/api/detect/image?w={width}&h={height}&cores={cores}&raw={int(raw)}"
+    try:
+        with urllib.request.urlopen(url, image.tobytes(), timeout=TIMEOUT_S) as response:
+            return parse(response.read())
+    except HTTPError as e:
+        raise RuntimeError(f"the camera refused: {e.code} {e.read().decode()}") from e
+
+
+def running(camera: str) -> dict[str, Any]:
+    """The slot of the model that the camera runs."""
+    with urllib.request.urlopen(f"{camera}/api/model", timeout=TIMEOUT_S) as response:
+        now = json.load(response)
+    if not now.get("running") or not now["running"]["detector"]:
+        raise RuntimeError(f"no detector runs on the camera: {now.get('problem') or now}")
+    return now["slots"][now["active"]]
+
+
+def boxes_of_numbers(answer: Answer, width: int, height: int) -> list[Detection]:
+    """Boxes from the numbers of the chip, made by the program of the computer.
+
+    The chip compares whole numbers, so its limit is rounded to a whole number too.
+    """
+    limit = detector.raw_limit(Settings().score)
+    limits = [np.rint(limit / t.step) * t.step for t in scores(answer)]
+    outputs = [answer.tensors[name].values for name in detector.OUTPUTS]
+    return detector.boxes(outputs, limits, width, height, Settings())
+
+
+def scores(answer: Answer) -> list[Tensor]:
+    return [answer.tensors[name] for name in detector.OUTPUTS[1::2]]
+
+
+def same_boxes(ours: list[Detection], theirs: list[Detection]) -> bool:
+    """The scores are printed by the camera with six digits, equal ones may change places."""
+
+    def key(d: Detection) -> tuple[Any, ...]:
+        return d.name, d.box, round(d.score, 4)
+
+    return sorted(map(key, ours)) == sorted(map(key, theirs))
+
+
+def pairs(ours: list[Detection], theirs: list[Detection]) -> list[tuple[Detection, Detection]]:
+    """The same objects in two answers, from the most certain one of ``ours``."""
+    found, rest = [], list(theirs)
+    for a in ours:
+        near = [b for b in rest if b.name == a.name and metrics.iou(a.box, b.box) >= SAME_BOX]
+        if near:
+            best = max(near, key=lambda b: metrics.iou(a.box, b.box))
+            rest.remove(best)
+            found.append((a, best))
+    return found
+
+
+@dataclass
+class Difference:
+    """One output of the model over all the pictures: the chip against the computer."""
+
+    step: float = 0.0
+    count: int = 0
+    total: float = 0.0  # the sum of the differences without a sign
+    biggest: float = 0.0
+    within: int = 0  # how many differ by no more than one step
+    sums: tuple[float, ...] = (0.0,) * 5  # for the correlation
+
+    def add(self, chip: Tensor, computer: np.ndarray) -> None:
+        x, y = chip.values.astype(float).ravel(), computer.astype(float).ravel()
+        apart = np.abs(x - y)
+        self.step = chip.step
+        self.count += x.size
+        self.total += apart.sum()
+        self.biggest = max(self.biggest, apart.max())
+        self.within += int((apart <= chip.step).sum())
+        new = (x.sum(), y.sum(), x @ x, y @ y, x @ y)
+        self.sums = tuple(a + float(b) for a, b in zip(self.sums, new, strict=True))
+
+    def summary(self) -> dict[str, float]:
+        x, y, xx, yy, xy = self.sums
+        n = self.count
+        spread = ((n * xx - x * x) * (n * yy - y * y)) ** 0.5
+        return {
+            "step": self.step,
+            "mean": round(self.total / n, 4),
+            "biggest": round(self.biggest, 3),
+            "within_a_step_pct": round(100 * self.within / n, 2),
+            "correlation": round((n * xy - x * y) / spread, 5) if spread else 1.0,
+        }
+
+
+def compare(
+    camera: str, computer: Detector, files: dict[int, Path], cores: int
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Lines of predictions.jsonl and the table."""
+    lines, ms, other_input, other_boxes = [], [], [], []
+    outputs = {name: Difference() for name in detector.OUTPUTS}
+    both, only_chip, only_computer, moved = 0, 0, 0, []
+    for number, path in files.items():
+        image = run.shown(path)
+        height, width = image.shape[:2]
+        answer = ask(camera, image, raw=True, cores=cores)
+        square = detector.fit(image, detector.place(width, height))
+        given = answer.tensors["input"]
+        expected = np.clip(np.rint(square / 255 / given.step), -128, 127).transpose(2, 0, 1)
+        if (given.numbers[0] != expected).any():
+            other_input.append(number)
+        for name, array in zip(detector.OUTPUTS, computer.raw(square), strict=True):
+            outputs[name].add(answer.tensors[name], array)
+        if not same_boxes(answer.detections, boxes_of_numbers(answer, width, height)):
+            other_boxes.append(number)
+        ours = computer(image)
+        same = pairs(ours, answer.detections)
+        both += len(same)
+        only_computer += len(ours) - len(same)
+        only_chip += len(answer.detections) - len(same)
+        moved += [chip.score - pc.score for pc, chip in same]
+        ms.append(answer.ms)
+        lines.append(run.line(number, width, height, answer.detections))
+        print(f"\rcamera: {len(lines)} of {len(files)}", end="", flush=True)
+    print()
+    return lines, {
+        "cores": cores,
+        "ms": {s: round(statistics.median(m[s] for m in ms), 1) for s in STAGES},
+        "infer_ms_max": max(m["infer"] for m in ms),
+        "pictures_with_other_input": other_input,
+        "pictures_with_other_boxes": other_boxes,
+        "outputs": {name: d.summary() for name, d in outputs.items()},
+        "boxes": {
+            "both": both,
+            "only_chip": only_chip,
+            "only_computer": only_computer,
+            "score_change": round(statistics.mean(moved), 4) if moved else None,
+        },
+    }
+
+
+def table(result: dict[str, Any], pictures: int) -> str:
+    ms, found = result["ms"], result["boxes"]
+    other_input = len(result["pictures_with_other_input"])
+    other_boxes = len(result["pictures_with_other_boxes"])
+    rows = [
+        f"time, ms (median): fit {ms['pre']}, model {ms['infer']}, boxes {ms['post']}; "
+        f"cores: {result['cores']}",
+        f"input the same as on the computer: {pictures - other_input} of {pictures} pictures",
+        f"boxes the same as the computer makes of these numbers: "
+        f"{pictures - other_boxes} of {pictures} pictures",
+        "",
+        "output   step   mean difference   biggest   within a step   correlation",
+    ]
+    rows += [
+        f"{name:<7} {o['step']:>5} {o['mean']:>17} {o['biggest']:>9} "
+        f"{o['within_a_step_pct']:>14}% {o['correlation']:>13}"
+        for name, o in result["outputs"].items()
+    ]
+    rows += [
+        "",
+        f"boxes: {found['both']} found by both, {found['only_computer']} only by the computer, "
+        f"{found['only_chip']} only by the chip",
+    ]
+    return "\n".join(rows)
+
+
+def run_chip(camera: str, name: str, cores: int = 1, out: Path = run.RUNS) -> Path:
+    slot = running(camera)
+    path = model.fetch()
+    files = sets.fetch(name)
+    run_id, started = new_run_id(), time.monotonic()
+    lines, result = compare(camera, Detector(path), files, cores)
+    with urllib.request.urlopen(f"{camera}/api/status", timeout=TIMEOUT_S) as response:
+        firmware = json.load(response)["fw"]
+    conditions = {
+        "run_id": run_id,
+        "commit": stand_commit(),
+        "scenario": SCENARIO,
+        "model": {"file": f"{slot['name']}.espdl", "sha256": slot["sha256"]},
+        "compared_with": {
+            "file": path.name,
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        },
+        "firmware": {"version": firmware["version"], "built": firmware["built"]},
+        "dataset": run.dataset_info(name, len(files)),
+        "picture": run.PICTURE,
+        "settings": asdict(Settings()),
+        "seconds": round(time.monotonic() - started, 1),
+    }
+    folder = run.save(out / f"{run_id.replace(':', '-')}_{name}_{slot['name']}", lines, conditions)
+    (folder / CHIP_FILE).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(f"{len(files)} pictures in {conditions['seconds']} s")
+    print(table(result, len(files)))
+    print(folder)
+    return folder
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Run the model of the camera on pictures")
+    parser.add_argument("--dataset", default=sets.SMOKE, help=", ".join(sets.SETS))
+    parser.add_argument("--camera", default="http://p4cam.local", help="camera address")
+    parser.add_argument("--cores", type=int, choices=(1, 2), default=1)
+    args = parser.parse_args(argv)
+    # Here, not at the top: these modules bring the whole video part of the stand with them.
+    from stand.video.boards import only_run
+    from stand.video.run import resolve
+
+    try:
+        camera = resolve(args.camera)[1]
+        with only_run(camera):
+            run_chip(camera, args.dataset, args.cores)
+    except (OSError, HTTPException, RuntimeError) as e:
+        print(f"failed: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

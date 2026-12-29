@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
+**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network, [half a second per photo](#the-model-on-the-camera). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -79,7 +79,7 @@ hardware/        cases and mounts for printing:
   extras/                photodiode holder and wall pad
 stand/common/    shared code: results format, netem profiles
 stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
-stand/detection/ component 7: running a model on the computer, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
+stand/detection/ component 7: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
                  later agent/, ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
@@ -157,6 +157,23 @@ The changes that stopped the model are in bold. No single rule is enough: a mode
 **How small a loss the stand notices.** The recall may fall by 3 points, and the check has an error of its own because the photos are chosen by chance. A loss of 1.7 points passed, a loss of 2.8 gave NOT ENOUGH DATA, a loss of 5.6 gave BLOCK.
 
 These numbers are for the model on the computer. The same model compressed for the chip, looking through the lens, will find less: how much less is the question for v0.3.
+
+### The model on the camera
+
+The camera runs the same YOLO11n, squeezed to int8: every number of the model takes one byte instead of four. The first check is 50 photos sent to the camera over the network, without the lens:
+
+- **It sees the same picture.** The camera and the computer prepare the photo in the same way, number for number, in 50 of 50.
+- **It draws the boxes in the same way.** The computer made boxes of the raw numbers of the camera and got the same ones, in 50 of 50.
+- **It finds fewer objects.** 112 boxes were found by both, 31 only by the computer and 2 only by the camera. In people, cars, cats and dogs that is a recall of 53.8 % against 59.4 %. 50 photos with 106 objects are too few for a conclusion, the big sets are next.
+
+How long one photo takes, the middle of the measurements:
+
+| | One core | Both cores |
+|---|---|---|
+| nobody watches the video | 0.47 s | 0.37 s |
+| one viewer, 800×800, JPEG quality 90 | 0.81 s | 0.96 s |
+
+This is the model alone. Preparing the photo and making the boxes add 12 ms, or up to 20 ms with a viewer. With a viewer the second core does not help: it is busy with the video.
 
 <!-- REMINDER: update together with the v0.3 code, then delete. Add the table of the four model measurements (A, B, C, D) and the conclusion about where quality is lost. -->
 
@@ -243,11 +260,11 @@ Run the camera over a bad network (about 8 minutes, only the camera's traffic is
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 5 minutes):
+Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 6 minutes):
 
 ```bash
 make hil          # everything
-make hil-camera   # settings, update, restart and ML model slots: no sudo, about 3 minutes
+make hil-camera   # settings, update, restart and the ML model: no sudo, about 4 minutes
 ```
 
 | Test | What it checks |
@@ -255,12 +272,19 @@ make hil-camera   # settings, update, restart and ML model slots: no sudo, about
 | settings | every mode, JPEG quality, flips and saturation change the picture itself; wrong values are refused and change nothing |
 | update over the network | the update is installed and confirmed; a new firmware that restarts too early is rolled back; a wrong password, a wrong or damaged file and a broken upload do no harm |
 | restart | the camera comes back by itself with the same settings and video |
-| ML model slots | a switch to another model survives a restart, and the way back works; a wrong password, a wrong or damaged file, a broken upload and a write over the active model do no harm |
+| ML model slots | a switch to another model survives a restart, and the way back works; a wrong password, a wrong or damaged file, a broken upload and a write over the active model do no harm; a model that gives wrong answers is not switched on, and after a model that crashes the camera the previous one goes on working |
+| ML model | the camera runs the model from [models.yaml](scenarios/detection/models.yaml), and its answer to the test picture matches the reference number for number; it finds a drawn stop sign; a picture of a wrong size is refused |
 | bad network | the longest pause at 2 % packet loss |
 
 The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
+
+Compare the model on the camera with the same model on the computer, 50 photos, about a minute. It needs the photos from `make model-data` and the [model on the camera](#firmware):
+
+```bash
+.venv/bin/python -m stand.detection.chip --dataset smoke-v1
+```
 
 Watch the camera for an hour on a good network, without `sudo`. Slow memory leaks and rare hangs do not show up in 5 minutes. The run fails if the camera restarted, the video broke off or more than 20 KB of memory was lost per hour:
 
@@ -331,16 +355,26 @@ idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 
 After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
 
-**An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. So far the camera only stores and checks them. In `firmware/p4-camera`:
+**An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. In `firmware/p4-camera`:
 
 ```bash
 MODEL=coco_detect_yolo11n_320_s8_v1
 curl -LO https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/p4/$MODEL.espdl
 PASS=$(sed -n 's/^#define OTA_PASSWORD *"\([^"]*\)".*/\1/p' main/secrets.h)
 SUM=$(sha256sum $MODEL.espdl | cut -d' ' -f1)
-curl -H "X-OTA-Password: $PASS" --data-binary @$MODEL.espdl "http://p4cam.local/api/model?slot=0&name=$MODEL&sha256=$SUM"
+ANSWER=b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb   # from scenarios/detection/models.yaml
+curl -H "X-OTA-Password: $PASS" --data-binary @$MODEL.espdl "http://p4cam.local/api/model?slot=0&name=$MODEL&sha256=$SUM&answer=$ANSWER"
 curl -X POST "http://p4cam.local/api/model/activate?slot=0"
 curl http://p4cam.local/api/model      # what is in the slots
+```
+
+`answer` is what the model must answer to a test picture that the camera draws itself. The camera compares it before the switch and at every start, so a model that counts wrong is not used. If a model crashes or hangs the camera, the camera restarts once and does not start that model again.
+
+Find objects in any photo:
+
+```bash
+ffmpeg -i photo.jpg -vf scale=640:480 -f rawvideo -pix_fmt rgb24 photo.rgb
+curl --data-binary @photo.rgb "http://p4cam.local/api/detect/image?w=640&h=480"
 ```
 
 The slots appeared in firmware 1.4.0 together with a new partition table, and the table is not updated over the network. If `/api/model` answers with an empty `slots` list, flash the table once by cable; the settings and the firmware stay in place:

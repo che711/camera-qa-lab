@@ -17,6 +17,12 @@ from urllib.parse import parse_qsl, urlsplit
 import cv2
 import numpy as np
 
+from stand.detection import model
+from stand.video.test_detect import SIGN
+from stand.video.test_model_slots import FILE, crashing, wrong_answer
+
+CHIP = model.read()[model.CURRENT].chip
+TINY = FILE.read_bytes()
 PASSWORD, WIFI = "secret-password", "home-wifi"
 DOWN_S, CONFIRM_S = 0.3, 1.5
 MODES = [(800, 640, 50), (800, 800, 50), (1280, 960, 45)]
@@ -49,7 +55,10 @@ class FakeCamera(ThreadingHTTPServer):
         self.shot = self.settings  # what the sensor really gives
         self.slot, self.trial, self.recording = "ota_0", False, False
         self.reset, self.booted = "power_on", time.monotonic() - 100
-        self.models, self.active = [slot("yolo", b"EDL2 a real model"), None], 0
+        real = slot("yolo", b"EDL2 a real model")
+        self.models = [real | {"sha256": CHIP.sha256, "answer": CHIP.answer}, None]
+        self.files, self.active = [b"", b""], 0
+        self.answers = self.loads = 0
 
     def restart(self, slot: str | None = None) -> None:
         """Goes down for a moment; with ``slot`` it starts the new firmware from there."""
@@ -114,21 +123,60 @@ class FakeCamera(ThreadingHTTPServer):
         new = slot(wanted["name"], body)
         whole = len(body) == length and new["sha256"] == wanted["sha256"]
         if whole or self.fault == "keeps half of a model":
-            self.models[number] = new
+            self.models[number], self.files[number] = new, body
             return None, 200
         self.models[number] = None
         return "the file is damaged", 400
 
-    def activate(self, number: int) -> tuple[str | None, int]:
+    def activate(self, number: int) -> tuple[str | None, int] | None:
+        """None: the camera crashed and does not answer."""
         if not self.models[number]:
             return "this slot is empty", 409
+        if self.files[number] == crashing(TINY):
+            self.restart()
+            self.reset = "crash"
+            self.models[number]["crashed"] = True
+            if self.fault == "stays with the model that crashed it":
+                self.active = number
+            return None
+        if self.files[number] == wrong_answer(TINY) and self.fault != "believes any model":
+            return "the model gives a wrong answer to the test inside its file", 409
         self.active = number
         return None, 200
+
+    def model_state(self) -> dict:
+        now = self.models[self.active]
+        dead = now["crashed"]
+        answer = "0" * 64 if self.fault == "another answer of the model" else now["answer"]
+        self.loads += 1
+        running = {"detector": bool(answer), "self_test": True, "answer": answer}
+        running["load_ms"] = 960 + self.loads  # a little different every time
+        return {
+            "active": self.active,
+            "running": None if dead else running,
+            "problem": "the camera crashed or hung on this model" if dead else None,
+            "slots": self.models,
+        }
+
+    def detect(self, query: dict, body: bytes) -> tuple[dict, int]:
+        width, height = int(query.get("w", 0)), int(query.get("h", 0))
+        smallest = 1 if self.fault == "takes a tiny picture" else 32
+        if min(width, height) < smallest or max(width, height) > 1920:
+            return {"error": "w and h: from 32 to 1920"}, 400
+        if width * height > 1920 * 1080:
+            return {"error": "the picture is bigger than 1920x1080"}, 400
+        if len(body) != width * height * 3:
+            return {"error": "the body must be w * h * 3 bytes"}, 400
+        self.answers += 1
+        score = 0.9 - 0.1 * self.answers if self.fault == "never answers twice alike" else 0.9
+        found = {"class": "stop sign", "score": score, "box": list(SIGN)}
+        return {"ms": {"pre": 5.6, "infer": 467.2, "post": 5.5}, "detections": [found]}, 200
 
 
 def slot(name: str, body: bytes) -> dict:
     sha256 = hashlib.sha256(body).hexdigest()
-    return {"name": name, "bytes": len(body), "sha256": sha256, "ok": True}
+    kept = {"name": name, "bytes": len(body), "sha256": sha256}
+    return kept | {"answer": None, "ok": True, "crashed": False}
 
 
 def other(slot: str) -> str:
@@ -157,7 +205,7 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/settings":
             self.answer(self.settings())
         elif self.path == "/api/model":
-            self.answer({"active": camera.active, "slots": camera.models})
+            self.answer(camera.model_state())
         elif self.path.startswith("/api/frames"):
             self.answer({"running": True})
         else:
@@ -204,7 +252,10 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/api/ota":
             self.update(body)
         elif path == "/api/model/activate":
-            self.model(*camera.activate(int(query["slot"])))
+            if done := camera.activate(int(query["slot"])):
+                self.model(*done)
+        elif path == "/api/detect/image":
+            self.answer(*camera.detect(query, body))
         elif self.path == "/api/settings":
             try:
                 error = camera.change(json.loads(body))
@@ -215,9 +266,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer({})  # the TestCard opens a screen
 
     def model(self, error: str | None, code: int) -> None:
-        camera = self.server
-        now = {"active": camera.active, "slots": camera.models}
-        self.answer({"error": error} if error else now, code)
+        self.answer({"error": error} if error else self.server.model_state(), code)
 
     def update(self, body: bytes) -> None:
         camera, good = self.server, make_firmware()
