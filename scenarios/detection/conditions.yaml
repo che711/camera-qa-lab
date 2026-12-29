@@ -1,0 +1,27 @@
+# How the pictures are changed on purpose, for python -m stand.detection.conditions and
+# python -m stand.detection.metamorphic. All the sizes are in pixels of the shown picture, it is up to
+# 320 wide and 368 high. With other numbers the results cannot be compared with the old ones.
+
+dataset: offline-v1
+
+# How well the model finds objects in bad conditions. Nothing is decided here, only counted.
+conditions:
+  dark: {change: less_light, light: 0.0625, noise: 4}  # 16 times less light; noise: levels out of 255
+  blur: {change: motion_blur, pixels: 9}               # a horizontal movement by 3 % of the width
+  jpeg: {change: compression, quality: 20}             # the camera itself works at 40 to 90
+
+# The same for small and large objects. The size is the side of a square with the same area as the box.
+# In COCO the limits are 32 and 96, but there the pictures are 640 wide, twice as much as here.
+sizes: {small_below: 16, large_from: 48}
+
+# Changes that must not change the answer. The right answer is not needed: the model is compared with
+# itself on the usual picture. Only boxes with a certainty of at least `sure` are looked at. A box is
+# lost if the other answer has no box of the same class in the same place, not even an uncertain one.
+#
+# max_lost_pct is about twice what the current model has, for brightness more: there it has almost 0.
+sure: 0.5
+metamorphic:
+  mirror: {change: mirror, max_lost_pct: 4}
+  darker: {change: brightness, times: 0.8, max_lost_pct: 1}
+  brighter: {change: brightness, times: 1.2, max_lost_pct: 1}
+  shift: {change: shift, pixels: 10, max_lost_pct: 3}  # not a multiple of 8, the grid of the model
