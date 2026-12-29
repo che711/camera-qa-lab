@@ -1,0 +1,8 @@
+15:04:14.988 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:15.031 GET /api/status → 200 {"uptime_s": 225, "reset": "power_on", "fw": {"version": "1.2.3", "idf": "v6.1.1", "built": "28.12.2026 09:24", "slot": "ota_1", "trial": false, "ota": true}}
+15:04:15.034 POST /api/ota <1418928 bytes> → hung up after 65536
+15:04:15.895 POST /api/ota <65536 bytes> → 409 {"error": "an update is already running"}
+15:04:16.961 POST /api/ota <65536 bytes> → 400 {"error": "not an ESP-IDF firmware, build/p4-camera.bin is needed"}
+15:04:16.961 step: the firmware is the same, the camera did not restart
+15:04:17.007 GET /api/status → 200 {"uptime_s": 227, "reset": "power_on", "fw": {"version": "1.2.3", "idf": "v6.1.1", "built": "28.12.2026 09:24", "slot": "ota_1", "trial": false, "ota": true}}
+15:04:17.042 camera settings restored

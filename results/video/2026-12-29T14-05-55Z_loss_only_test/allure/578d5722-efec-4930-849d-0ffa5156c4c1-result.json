@@ -1,0 +1,68 @@
+{
+ "name": "The update is installed and confirmed, the settings are kept",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "uploaded in 18 s, came back after 15 s",
+   "status": "passed",
+   "start": 1798553137906,
+   "stop": 1798553137906
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798553140191,
+   "stop": 1798553140203
+  },
+  {
+   "name": "the camera gives a picture",
+   "status": "passed",
+   "start": 1798553140204,
+   "stop": 1798553140295
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "a576e6fa-061f-4bfe-a0de-99a36f19647e-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798553104289,
+ "stop": 1798553140295,
+ "uuid": "82d50025-cdb0-4c4d-9c4f-e237bb98c03b",
+ "historyId": "bb68ac2339b98c257cbe1383c724b5be",
+ "testCaseId": "bb68ac2339b98c257cbe1383c724b5be",
+ "fullName": "stand.video.test_ota#test_update",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

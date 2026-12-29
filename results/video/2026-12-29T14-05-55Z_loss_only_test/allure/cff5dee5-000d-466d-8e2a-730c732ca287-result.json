@@ -1,0 +1,62 @@
+{
+ "name": "hmirror turns the picture",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "likeness to the old picture, turned by each setting: {'vflip': -0.07, 'hmirror': 0.81, 'nothing': 0.26}",
+   "status": "passed",
+   "start": 1798553046242,
+   "stop": 1798553046242
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "469ce85e-16cb-4d99-95a0-10b37712bdc8-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "name",
+   "value": "'hmirror'"
+  }
+ ],
+ "start": 1798553045075,
+ "stop": 1798553046242,
+ "uuid": "2bcf6841-3f9a-4b87-92a1-591f800fbfee",
+ "historyId": "07b6f8fde3c4d4c284c6c8dcb2b3055c",
+ "testCaseId": "70934b20777344c7c56d97a5beef92d3",
+ "fullName": "stand.video.test_settings#test_flips",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

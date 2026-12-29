@@ -1,0 +1,68 @@
+{
+ "name": "Refuses contrast 256",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, value out of range or unknown mode",
+   "status": "passed",
+   "start": 1798553050511,
+   "stop": 1798553050511
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798553050511,
+   "stop": 1798553050521
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "a62c0876-9719-415a-8d2b-49d94939c749-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'contrast 256'"
+  }
+ ],
+ "start": 1798553050148,
+ "stop": 1798553050521,
+ "uuid": "125d8786-e391-4d77-b059-4e8a2a1f7a4c",
+ "historyId": "2ed98203bcb3e2600c7fcc7eb8184a81",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

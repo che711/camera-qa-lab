@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a damaged firmware",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 500, {'error': 'the file is damaged'}",
+   "status": "passed",
+   "start": 1798553054894,
+   "stop": 1798553054894
+  },
+  {
+   "name": "the firmware is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798553054894,
+   "stop": 1798553054943
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "a916e361-52e2-4138-b32b-cd419514e5c8-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a damaged firmware'"
+  },
+  {
+   "name": "code",
+   "value": "500"
+  }
+ ],
+ "start": 1798553053827,
+ "stop": 1798553054943,
+ "uuid": "e0df0197-7d97-449e-affe-6be423064578",
+ "historyId": "1758daa763f158307bf945e5deb794b4",
+ "testCaseId": "540ffaeecdf2c9a1b0816db1a2a1d7e4",
+ "fullName": "stand.video.test_ota#test_refuses",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}
