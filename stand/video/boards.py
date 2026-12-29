@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import errno
 import json
+import logging
 import socket
 import time
 import urllib.request
@@ -15,6 +16,8 @@ from urllib.parse import urlsplit
 
 from stand.video.camera import Camera
 from stand.video.pattern.testcard import open_measure
+
+log = logging.getLogger(__name__)
 
 TIMEOUT_S = 10
 ATTEMPTS = 3
@@ -67,7 +70,8 @@ def settings_kept(camera: Camera) -> Iterator[None]:
     try:
         yield
     finally:
-        _restore(camera.url, before)
+        if _restore(camera.url, before):
+            log.info("camera settings restored")
 
 
 @contextmanager

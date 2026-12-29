@@ -31,7 +31,8 @@ pipeline {
 
     post {
         always {
-            junit testResults: 'out/junit-hil.xml', allowEmptyResults: true
+            // stdioRetention: otherwise Jenkins cuts the logs of passed tests to 1000 characters
+            junit testResults: 'out/junit-hil.xml', allowEmptyResults: true, stdioRetention: 'all'
             sh '''
                 if [ -d out/allure-hil ]; then make report; fi
                 find results/video -maxdepth 1 -name '*_loss_only_test' -newer out/started \\

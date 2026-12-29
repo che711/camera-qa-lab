@@ -5,6 +5,7 @@ from __future__ import annotations
 import allure
 
 from stand.video.camera import NOT_DEFAULT, Camera
+from stand.video.report import step
 
 
 @allure.feature("Camera restart")
@@ -14,11 +15,11 @@ def test_restart(camera: Camera) -> None:
     firmware = camera.status()["fw"]
     status, seconds = camera.wait_boot(camera.restart())
     print(f"\nthe camera came back {seconds:.0f} s after the restart")
-    with allure.step(f"came back after {seconds:.0f} s"):
+    with step(f"came back after {seconds:.0f} s"):
         assert status["reset"] == "restart"
         assert status["fw"] == firmware
-    with allure.step("the settings are the same"):
+    with step("the settings are the same"):
         assert camera.settings() == NOT_DEFAULT
-    with allure.step("the camera gives a picture"):
+    with step("the camera gives a picture"):
         mode = NOT_DEFAULT["mode"]
         assert camera.picture_size() == (mode["width"], mode["height"])

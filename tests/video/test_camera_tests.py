@@ -6,7 +6,7 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
-from fake_camera import DEFAULTS, PASSWORD, fake_camera, make_firmware
+from fake_camera import DEFAULTS, PASSWORD, WIFI, fake_camera, make_firmware
 
 from stand.video.report import ROOT
 
@@ -40,6 +40,16 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
     assert set(answers.values()) == {"passed"}, text
     assert len(answers) == 23
     assert PASSWORD not in text
+    report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
+    logs = {
+        case.get("name"): case.findtext("system-out", "")
+        for case in ElementTree.fromstring(report).iter("testcase")
+    }
+    assert all("step: " in log for log in logs.values()), logs
+    log = logs["test_wrong_values[quality 101]"]
+    assert 'POST /api/settings {"quality": 101} → 400 {"error": "value out of range"}' in log
+    # The report is committed to a public repository.
+    assert not [x for x in (PASSWORD, WIFI, "192.168.1.50") if x in report]
 
 
 @pytest.mark.parametrize(

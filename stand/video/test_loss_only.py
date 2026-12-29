@@ -29,7 +29,7 @@ from stand.video.analyze.metrics import FREEZE_MS
 from stand.video.boards import prepared
 from stand.video.clip import CLIP_FILE, write_clip
 from stand.video.conftest import RUN_DIR
-from stand.video.report import pauses_svg
+from stand.video.report import pauses_svg, step
 from stand.video.run import CLEAN, CLEAN_AFTER, ProfileRun, make_parser, resolve, run_all
 
 PROFILE = "loss_only"
@@ -126,7 +126,7 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
     for name, pause in rows:
         # Allure marks these steps green: they are measurements, only the last step decides.
         over = ", over the limit" if pause > MAX_PAUSE_MS else ""
-        with allure.step(f"{name}: {pause / 1000:.2f} s{over}"):
+        with step(f"{name}: {pause / 1000:.2f} s{over}"):
             pass
-    with allure.step(f"the middle one of {PAUSE_RUNS}: {middle} s, limit {limit} s"):
+    with step(f"the middle one of {PAUSE_RUNS}: {middle} s, limit {limit} s"):
         assert pauses_ok(pauses), summary

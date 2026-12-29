@@ -1,8 +1,12 @@
-"""The camera over its HTTP API, for the hardware tests: settings, a picture, restart, update."""
+"""The camera over its HTTP API, for the hardware tests: settings, a picture, restart, update.
+
+Every request and its answer get into the log of the test.
+"""
 
 from __future__ import annotations
 
 import json
+import logging
 import socket
 import time
 import urllib.request
@@ -16,6 +20,8 @@ from urllib.parse import urlsplit
 
 import cv2
 import numpy as np
+
+log = logging.getLogger(__name__)
 
 TIMEOUT_S = 10
 UPLOAD_TIMEOUT_S = 60
@@ -36,6 +42,26 @@ NOT_DEFAULT = {
 }
 
 
+def _sent(body: bytes | None) -> str:
+    if not body:
+        return ""
+    return f" <{len(body)} bytes>" if len(body) > 1000 else f" {body.decode(errors='replace')}"
+
+
+def _short(answer: Mapping[str, Any]) -> str:
+    """The part of the answer for the log.
+
+    Not the whole status: it has the name of the Wi-Fi network and addresses, and the logs of the
+    runs are committed to a public repository. The settings go without their ranges.
+    """
+    if "fw" in answer:
+        answer = {name: answer[name] for name in ("uptime_s", "reset", "fw") if name in answer}
+    elif "controls" in answer:
+        values = {name: control.get("value") for name, control in answer["controls"].items()}
+        answer = {k: v for k, v in answer.items() if k not in ("controls", "modes")} | values
+    return json.dumps(answer, ensure_ascii=False)
+
+
 @dataclass(frozen=True)
 class Camera:
     url: str
@@ -49,6 +75,19 @@ class Camera:
     ) -> tuple[int, dict[str, Any]]:
         """The code and the answer. A refusal (4xx, 5xx) is an answer too, not an exception."""
         data = body if body is None or isinstance(body, bytes) else json.dumps(body).encode()
+        # The headers do not get into the log: the password of the update is there.
+        asked = f"{'GET' if data is None else 'POST'} {path}{_sent(data)}"
+        try:
+            code, answer = self._ask(path, data, headers, timeout)
+        except (OSError, HTTPException, ValueError) as e:
+            log.error("%s → no answer: %r", asked, e)
+            raise
+        log.info("%s → %d %s", asked, code, _short(answer))
+        return code, answer
+
+    def _ask(
+        self, path: str, data: bytes | None, headers: Mapping[str, str] | None, timeout: float
+    ) -> tuple[int, dict[str, Any]]:
         request = urllib.request.Request(self.url + path, data, dict(headers or {}))
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -56,8 +95,8 @@ class Camera:
         except HTTPError as e:
             return e.code, json.loads(e.read())
 
-    def status(self, timeout: float = TIMEOUT_S) -> dict[str, Any]:
-        return self.call("/api/status", timeout=timeout)[1]
+    def status(self) -> dict[str, Any]:
+        return self.call("/api/status")[1]
 
     def settings(self) -> dict[str, Any]:
         """The settings in the form in which the camera takes them back; None is the default."""
@@ -79,7 +118,9 @@ class Camera:
 
     def jpeg(self) -> bytes:
         with urllib.request.urlopen(f"{self.url}/capture", timeout=TIMEOUT_S) as response:
-            return response.read()
+            jpeg = response.read()
+        log.info("GET /capture → JPEG, %d bytes", len(jpeg))
+        return jpeg
 
     def picture(self) -> np.ndarray:
         picture = cv2.imdecode(np.frombuffer(self.jpeg(), np.uint8), cv2.IMREAD_COLOR)
@@ -89,6 +130,7 @@ class Camera:
     def picture_size(self) -> tuple[int, int]:
         """Width and height of a real frame, not what the settings say."""
         height, width = self.picture().shape[:2]
+        log.info("the picture is %d×%d", width, height)
         return width, height
 
     def restart(self) -> float:
@@ -99,11 +141,14 @@ class Camera:
 
     def wait_boot(self, since: float) -> tuple[dict[str, Any], float]:
         """The first status after a restart asked at ``since``, and how many seconds it took."""
+        log.info("waiting until the camera comes back")
         while (waited := time.monotonic() - since) < BOOT_S:
             with suppress(OSError, HTTPException, ValueError):
-                status = self.status(timeout=1)
+                # Past the log: there are dozens of these requests, and most have no answer.
+                status = self._ask("/api/status", None, None, timeout=1)[1]
                 # Until the camera goes down it answers with the old, longer uptime.
                 if status["uptime_s"] < waited:
+                    log.info("came back after %.1f s: %s", waited, _short(status))
                     return status, waited
             time.sleep(0.2)
         raise AssertionError(f"the camera did not come back within {BOOT_S} s")
@@ -121,3 +166,4 @@ class Camera:
         )
         with socket.create_connection((address.hostname, address.port), TIMEOUT_S) as connection:
             connection.sendall(head.encode() + firmware[:sent])
+        log.info("POST /api/ota <%d bytes> → hung up after %d", len(firmware), sent)

@@ -18,6 +18,7 @@ import allure
 import pytest
 
 from stand.video.camera import NOT_DEFAULT, Camera
+from stand.video.report import step
 
 pytestmark = allure.feature("Camera update over the network")
 
@@ -77,16 +78,17 @@ def install(camera: Camera, build: Build) -> dict[str, Any]:
     status, seconds = camera.wait_boot(since)
     text = f"uploaded in {since - started:.0f} s, came back after {seconds:.0f} s"
     print(f"\n{text}")
-    with allure.step(text):
+    with step(text):
         assert status["fw"]["slot"] != old, "the camera started the old firmware"
         assert status["fw"]["version"] == build.version
     return status
 
 
 def assert_untouched(camera: Camera, before: dict[str, Any]) -> None:
-    after = camera.status()
-    assert after["fw"] == before["fw"]
-    assert after["uptime_s"] >= before["uptime_s"], "the camera restarted"
+    with step("the firmware is the same, the camera did not restart"):
+        after = camera.status()
+        assert after["fw"] == before["fw"]
+        assert after["uptime_s"] >= before["uptime_s"], "the camera restarted"
 
 
 @allure.title("Refuses {what}")
@@ -112,7 +114,7 @@ def test_refuses(camera: Camera, build: Build, what: str, code: int) -> None:
         part[-1] ^= 0xFF
     before = camera.status()
     got, answer = camera.upload(bytes(part), password)
-    with allure.step(f"answer: {got}, {answer}"):
+    with step(f"answer: {got}, {answer}"):
         assert got == code
     assert_untouched(camera, before)
 
@@ -141,7 +143,7 @@ def test_rollback(camera: Camera, same_build: Build) -> None:
         status, _ = camera.wait_boot(camera.restart())
         if status["fw"]["slot"] == old:
             break
-    with allure.step(f"after the restart: {status['fw']['slot']}, before the update: {old}"):
+    with step(f"after the restart: {status['fw']['slot']}, before the update: {old}"):
         assert status["fw"]["slot"] == old
         assert not status["fw"]["trial"]
 
@@ -155,8 +157,8 @@ def test_update(camera: Camera, same_build: Build) -> None:
         assert time.monotonic() < deadline, "the camera did not confirm the new firmware"
         time.sleep(0.5)
     assert fw["slot"] == slot
-    with allure.step("the settings are the same"):
+    with step("the settings are the same"):
         assert camera.settings() == NOT_DEFAULT
-    with allure.step("the camera gives a picture"):
+    with step("the camera gives a picture"):
         mode = NOT_DEFAULT["mode"]
         assert camera.picture_size() == (mode["width"], mode["height"])

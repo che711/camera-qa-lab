@@ -1,4 +1,4 @@
-"""What the Allure report of ``make hil`` shows: the pauses next to the limit and a chart of them.
+"""What the reports of ``make hil`` show: steps, the pauses next to the limit and a chart of them.
 
 The numbers themselves live in ``metrics.jsonl``, Allure only shows them.
 """
@@ -6,17 +6,35 @@ The numbers themselves live in ``metrics.jsonl``, Allure only shows them.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import shutil
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
+from contextlib import contextmanager
 from html import escape
 from pathlib import Path
+
+import allure
+
+log = logging.getLogger(__name__)
 
 ALLURE_DIR = "allure"  # in the run folder, next to metrics.jsonl
 ROOT = Path(__file__).resolve().parents[2]
 
 WIDTH, LABELS, RIGHT = 720, 200, 60
 TOP, ROW, BAR = 40, 36, 18
+
+
+@contextmanager
+def step(text: str) -> Iterator[None]:
+    """A step of the test, both in Allure and in the log: Jenkins shows only the log."""
+    log.info("step: %s", text)
+    try:
+        with allure.step(text):
+            yield
+    except Exception:
+        log.error("failed: %s", text)
+        raise
 
 
 def _ticks(top_s: float) -> list[float]:
@@ -99,10 +117,14 @@ def copy_allure(source: Path, target: Path) -> None:
     """
     target.mkdir()
     for path in sorted(source.iterdir()):
-        if path.suffix != ".json":
+        if path.suffix not in (".json", ".txt"):
             shutil.copyfile(path, target / path.name)
             continue
-        data = json.loads(without_private(path.read_text(encoding="utf-8")))
+        text = without_private(path.read_text(encoding="utf-8"))
+        if path.suffix == ".txt":  # the log of a test
+            (target / path.name).write_text(text, encoding="utf-8")
+            continue
+        data = json.loads(text)
         if "labels" in data:
             data["labels"] = [x for x in data["labels"] if x["name"] not in ("host", "thread")]
         text = json.dumps(data, ensure_ascii=False, indent=1) + "\n"
