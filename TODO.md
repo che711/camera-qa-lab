@@ -26,3 +26,5 @@
       Done 2026-12-29: `.venv/bin/python -m stand.video.soak`. It fails if the camera restarted, the video broke off or more than 20 KB of memory is lost per hour.
 - [ ] v0.2: tests that do not let a spoiled model through.
       Spoil the model on purpose in several ways: CI must reject every spoiled one and accept the good one 10 times out of 10.
+- [ ] Add tests for checking microSD card
+- [ ] Add ai reviewer and destroyer 
