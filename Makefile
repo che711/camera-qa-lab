@@ -69,7 +69,7 @@ hil: install  ## all firmware tests on the camera: needs the camera and the Test
 	@[ ! -t 0 ] || sudo -v
 	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py
 
-hil-camera: install  ## only settings, update and restart of the camera, without sudo, about 2 minutes
+hil-camera: install  ## only settings, update and restart of the camera, without sudo, about 3 minutes
 	$(HIL) $(CAMERA_TESTS)
 
 report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>

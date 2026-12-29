@@ -247,7 +247,7 @@ Check whether the camera firmware is good enough: the tests themselves say wheth
 
 ```bash
 make hil          # everything
-make hil-camera   # only settings, update and restart: no sudo, about 2 minutes
+make hil-camera   # only settings, update and restart: no sudo, about 3 minutes
 ```
 
 | Test | What it checks |
