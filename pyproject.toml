@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "camera-qa-lab"
-version = "0.1.1"
-description = "Test stand for an ESP32-P4 IP camera on a bad network"
+version = "0.2.0"
+description = "Test stand for an ESP32-P4 IP camera on a bad network and for the ML models it will run"
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.11"

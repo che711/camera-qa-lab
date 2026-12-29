@@ -2,11 +2,11 @@
 
 An automated hardware-in-the-loop stand for an ESP32-P4 IP camera: how the camera behaves on a bad network and during network failures, and later during update and power failures. There is a mode without hardware, and CI.
 
-The next stage is checking ML models: the stand will decide whether a new version of the model may be released to the camera. The models will be trained in a separate project, `camera-ml-pipeline`.
+The stand also checks ML models: it compares a new version of the model with the one the camera is meant to use and decides whether the new one may be released. For now it does this on the computer, next on the camera itself. The models will be trained in a separate project, `camera-ml-pipeline`.
 
-[![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml)
+[![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1 and v0.1.1 are ready. Next comes v0.2: checking the model on the computer. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain.
+**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -44,11 +44,15 @@ TestCard ──filmed by──▶ P4 camera ──MJPEG──▶ router ──�
 
 Without hardware, make demo:
 a program draws the TestCard ─▶ ffmpeg (H.264) ─▶ MediaMTX ─▶ Chrome (WebRTC) ─▶ tag analysis
+
+The model on the computer, make model-pc:
+COCO photos ─▶ the current model and the new one ─▶ found, missed and false boxes ─▶ PASS, BLOCK or NOT ENOUGH DATA
 ```
 
 - **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-v5/README.md) against outside light has been designed but not printed yet.
 - **Tag.** 20 times a second the TestCard changes an AprilTag, a tag similar to a QR code that holds the frame number. The numbers show which frames were lost and where the video froze.
 - **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
+- **Model.** Both models look at the same photos, in the size the TestCard shows them, and the boxes are made from their answers the same way as on the board. The rules of the release are in [scenarios/detection/gate.yaml](scenarios/detection/gate.yaml), not in the code.
 
 **Hardware for v0.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
 
@@ -57,7 +61,7 @@ a program draws the TestCard ─▶ ffmpeg (H.264) ─▶ MediaMTX ─▶ Chrome
 - **A screen instead of a live scene.** The right answer is known in advance, and every run is the same.
 - **MJPEG for now, not H.264.** The camera has no H.264 stream yet. The numbers of the two formats cannot be compared: MJPEG runs over TCP, and with losses it freezes instead of breaking up.
 - **Models are trained elsewhere.** The stand does not depend on who trained the model. The checking pictures are never used for training, otherwise the score would be too high.
-- **The stand will work out the release decision without a server,** so that it works in CI too. MLflow only keeps the version history.
+- **The stand works out the release decision without a server,** so it works in CI too. MLflow will only keep the version history.
 
 ## Structure
 
@@ -75,17 +79,18 @@ hardware/        cases and mounts for printing:
   extras/                photodiode holder and wall pad
 stand/common/    shared code: results format, netem profiles
 stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
-stand/detection/ component 7: checking the models, for now only COCO pictures and showing them on the TestCard
+stand/detection/ component 7: running a model on the computer, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
                  later agent/, ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
-scenarios/       scenarios and profiles in YAML: network/profiles.yaml
+scenarios/       what the checks are made on and by which rules:
+  network/profiles.yaml  bad network profiles
+  detection/             lists of pictures with the right answers, the two models, the release rules, bad conditions
 results/         results of all camera runs
 tests/           tests of the stand itself
 .github/         CI
-datasets/        COCO pictures with boxes: appears after make data, not in git
+datasets/        COCO pictures: appears after make data or make model-data, not in git
+ml/              downloaded models and the pictures for the TestCard, not in git
 ```
-
-<!-- REMINDER: update together with the v0.2 code, then delete. Add scenarios/detection/ to the structure and correct the line about stand/detection/. -->
 
 ## Results
 
@@ -116,6 +121,43 @@ The camera gets over a 5 s outage by itself: the video comes back in 1–4.6 s, 
 - The camera is on 2.4 GHz Wi-Fi, the computer on 5 GHz of the same router, there are no other viewers.
 - The first table shows the middle value (median) over runs of 30 s, for the narrow channel of 20 s: 10 with quality 40 and 9 with quality 90. All profiles are in the folders `*_profiles_q40` and `*_profiles_q90` in [results/video/](results/video/).
 
+### The model on the computer
+
+The model is YOLO11n from Ultralytics with a 320×320 input, prepared by Espressif for the ESP32-P4. It is checked on 2133 photos from COCO val2017 with 4367 people and cars, and on 1000 photos without people, cars, cats and dogs. The model was not trained on them. 2026-12-29:
+
+- **Recall 61.5 %:** that many of the people and cars were found.
+- **Precision 82.9 %:** that many of the boxes are around a real person or car.
+- **6.1 false alarms** per 100 photos that have nothing to find.
+
+**The model misses small objects, and motion blur hurts it most.** Recall for objects of different size, the size is the side of a square with the same area:
+
+| Photo | All | Small, under 16 px | Medium | Large, 48 px and more |
+|---|---|---|---|---|
+| usual | 61.5 % | 10.1 % | 50.3 % | 87.2 % |
+| 16 times less light, with noise | 52.6 % | 4.2 % | 38.5 % | 78.7 % |
+| motion blur, 9 px | 47.6 % | 0.4 % | 21.9 % | 78.8 % |
+| JPEG quality 20 | 51.0 % | 4.0 % | 38.1 % | 76.0 % |
+
+**The check itself is checked too.** A stand that lets everything through looks the same as a stand with a good model on it. So it gets models that are spoiled on purpose. The numbers are changes against the good model:
+
+| What is wrong with the model | Recall | Precision | False alarms per 100 photos | Decision |
+|---|---|---|---|---|
+| the input is not divided by 255 | **−61.2** | **−80.6** | **+13.8** | BLOCK |
+| the numbers of the classes are shifted by one | **−61.5** | **−80.8** | −0.9 | BLOCK |
+| certainty limit 0.6 instead of 0.25 | **−15.5** | +14.4 | −4.5 | BLOCK |
+| certainty limit 0.1 instead of 0.25 | +6.7 | **−19.8** | **+7.1** | BLOCK |
+| several boxes around one object | −0.4 | **−18.0** | +0.9 | BLOCK |
+| red and blue are swapped | **−5.6** | +0.7 | −0.8 | BLOCK |
+| nothing, the good model, 10 times | 0 | 0 | 0 | PASS |
+
+The changes that stopped the model are in bold. No single rule is enough: a model that draws several boxes around one object finds as much as the good one, and only the precision gives it away.
+
+**A model can pass all three rules and still be bad.** A model that does not see the right tenth of the photo lost only 1.6 points of recall. It was stopped by another check: a mirrored, slightly darker, brighter or shifted photo must not change the answer. In a mirror this model lost 4.04 % of its certain boxes with a limit of 4 %, the good one loses 2.17 %.
+
+**How small a loss the stand notices.** The recall may fall by 3 points, and the check has an error of its own because the photos are chosen by chance. A loss of 1.7 points passed, a loss of 2.8 gave NOT ENOUGH DATA, a loss of 5.6 gave BLOCK.
+
+These numbers are for the model on the computer. The same model compressed for the chip, looking through the lens, will find less: how much less is the question for v0.3.
+
 <!-- REMINDER: update together with the v0.3 code, then delete. Add the table of the four model measurements (A, B, C, D) and the conclusion about where quality is lost. -->
 
 ### What the stand does not check
@@ -145,6 +187,8 @@ Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs ad
 
 An extra or missing field is an error: CI checks all the files in `results/`.
 
+Checks of a model go to `out/gate/`, not to `results/`: the same model on the same photos gives the same numbers, so they can be repeated at any time. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision.
+
 ## Quick start
 
 The stand (Python 3.11+):
@@ -160,6 +204,28 @@ Without the camera and the TestCard you can send video through the server to the
 ```bash
 make mediamtx                            # once: download the video server
 make demo
+```
+
+Decide whether a new model may be released, about 3 minutes. The first time, half a gigabyte of COCO photos and the models are downloaded, every file is checked against its checksum:
+
+```bash
+make model-data                          # once: download the models and the photos
+make model-pc
+```
+
+The answer is one of three, and only `PASS` ends with exit code 0:
+
+| Decision | What it means |
+|---|---|
+| `PASS` | the new model is not worse than the current one, and small changes of a photo do not change its answer |
+| `BLOCK` | it is worse than the rules allow |
+| `NOT ENOUGH DATA` | the loss is so close to the limit that these photos cannot tell; do not release, add photos |
+
+The two models are in [scenarios/detection/models.yaml](scenarios/detection/models.yaml): a link and a checksum for each. There is no new model yet, so both are the same file and the answer is `PASS`. To check your own file, a YOLO11n 320 with the same six outputs as the one from Espressif:
+
+```bash
+.venv/bin/python -m stand.detection.gate --candidate new.onnx
+.venv/bin/python -m stand.detection.spoil       # the models spoiled on purpose, about 8 minutes
 ```
 
 **From here on you need the hardware.** Turn on both boards and close the camera page in the browser: a second viewer takes a part of the bandwidth.
@@ -195,6 +261,12 @@ The update test uploads the firmware that is already on the camera, `firmware/p4
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
+Watch the camera for an hour on a good network, without `sudo`. Slow memory leaks and rare hangs do not show up in 5 minutes. The run fails if the camera restarted, the video broke off or more than 20 KB of memory was lost per hour:
+
+```bash
+.venv/bin/python -m stand.video.soak
+```
+
 Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit, a chart and a clip of about 10 seconds around the longest pause: no loss on the left, 2 % loss on the right. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
 
 ```bash
@@ -212,7 +284,7 @@ The reports of all the runs in `results/` are on the site: **[che711.github.io/c
 make site                                # out/site/index.html
 ```
 
-Upload to the TestCard the 120 COCO photos that the model is checked on. The board keeps them itself and shows them without the computer:
+Upload to the TestCard 120 COCO photos with people, cars, cats and dogs. The board keeps them itself and shows them without the computer:
 
 ```bash
 make coco
@@ -232,7 +304,6 @@ make data
 
 Do not use the created `datasets/coco/data.yaml` for training: `val` is listed in it as the validation set, and the best version of the model would be chosen by it. Set aside a part of `train` for that.
 
-<!-- REMINDER: update together with the v0.2 code, then delete. Add make model-pc: checking the model on the computer, without hardware. -->
 <!-- REMINDER: update together with the v0.3 code, then delete. Add make model-chip (the model on the board, the picture from a file) and make model-camera (screen, lens, model). -->
 
 ## Firmware
@@ -274,7 +345,8 @@ In VS Code open `camera-qa-lab.code-workspace`: PlatformIO will find the project
 
 Copyright © 2026 che711.
 
-- Code: [AGPL-3.0](LICENSE). You may use, change and sell it. If you pass the program on to others or let them use your modified version over a network, publish its code under the same license. The stand will check the YOLO11n model, and Ultralytics requires AGPL-3.0 from projects with its models.
+- Code: [AGPL-3.0](LICENSE). You may use, change and sell it. If you pass the program on to others or let them use your modified version over a network, publish its code under the same license. The stand checks the YOLO11n model, and Ultralytics requires AGPL-3.0 from projects with its models.
+- The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
 - Third-party libraries and firmware components are under their own licenses.
