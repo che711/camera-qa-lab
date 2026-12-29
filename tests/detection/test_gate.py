@@ -10,6 +10,7 @@ from stand.detection.metrics import Box, Object, Picture
 
 PLACE = (0, 0, 100, 100)
 OFFLINE = Rule("offline", "offline-v9", gate.RECALL, ("person", "car"), -3, 0.95)
+PRECISION = Rule("precision", "offline-v9", gate.PRECISION, ("person", "car"), -3, 0.95)
 ALARMS = Rule("false_alarms", "empty-v9", gate.ALARMS, metrics.CLASSES, 3, 0.95)
 
 
@@ -26,24 +27,41 @@ def people(found, per_picture=1):
     ]
 
 
+def repeated(pictures, times):
+    """The same answers, but on the first ``times`` pictures every box is drawn twice."""
+    return [
+        Picture(p.id, p.objects, p.boxes * 2 if n < times else p.boxes)
+        for n, p in enumerate(pictures)
+    ]
+
+
+def ones(gain):
+    """Rows for ``interval``: one object on a picture, ``gain`` is what the new model adds."""
+    whole = np.ones(len(gain))
+    return np.array([whole, whole]), np.array([whole + gain, whole])
+
+
 def empty(alarms):
     """Pictures without objects and how many false cats there are on each."""
     return [Picture(n, [], [Box("cat", PLACE, 0.9)] * k) for n, k in enumerate(alarms)]
 
 
 def test_rules_in_the_repository():
-    offline, alarms = gate.read()
+    offline, precision, alarms = gate.read()
     assert (offline.dataset, offline.metric, offline.limit) == ("offline-v1", "recall_pct", -3)
     # metrics.jsonl must hold the same number that the decision is made by.
-    assert offline.classes == metrics.DECISIVE
+    assert offline.classes == precision.classes == metrics.DECISIVE
+    assert (precision.dataset, precision.metric) == ("offline-v1", "precision_pct")
+    assert precision.limit == -3
     assert (alarms.dataset, alarms.classes, alarms.limit) == ("empty-v1", metrics.CLASSES, 3)
-    assert offline.confidence == alarms.confidence == 0.95
+    assert offline.confidence == precision.confidence == alarms.confidence == 0.95
 
 
 @pytest.mark.parametrize(
     ("old", "new", "message"),
     [
         ("max_drop_pp: 3 ", "max_drop: 3 ", "offline: expected exactly"),
+        ("precision_pct", "precision", "precision: metric must be one of"),
         ("  max_increase: 3\n", "", "false_alarms: expected exactly"),
         ("max_increase: 3", "max_increase: null", "above 0, got None"),
         ("max_drop_pp: 3 ", "max_drop_pp: -3 ", "above 0, got -3"),
@@ -55,9 +73,9 @@ def test_rules_in_the_repository():
 )
 def test_mistake_in_the_rules_is_refused(old, new, message, tmp_path):
     text = gate.RULES.read_text()
-    assert text.count(old) == 1
+    assert old in text
     path = tmp_path / "gate.yaml"
-    path.write_text(text.replace(old, new))
+    path.write_text(text.replace(old, new, 1))
     with pytest.raises(RuntimeError, match=message):
         gate.read(path)
 
@@ -85,14 +103,14 @@ def test_interval_is_as_wide_as_the_spec_says(pictures, error):
     gain = np.zeros(pictures, int)
     gain[: pictures // 20] = 1
     gain[-pictures // 20 :] = -1
-    low, high = gate.interval(gain, np.ones(pictures), 0.95)
+    low, high = gate.interval(*ones(gain), 0.95)
     assert (high - low) / 2 == pytest.approx(error, abs=0.1)
     assert (high + low) / 2 == pytest.approx(0, abs=0.1)
 
 
 def test_interval_is_the_same_every_time():
     gain = np.arange(1000) % 7 - 3
-    assert gate.interval(gain, np.ones(1000), 0.95) == gate.interval(gain, np.ones(1000), 0.95)
+    assert gate.interval(*ones(gain), 0.95) == gate.interval(*ones(gain), 0.95)
 
 
 def test_objects_of_one_picture_are_not_independent():
@@ -128,9 +146,39 @@ def test_false_alarms(more, expected):
     assert check.decision == expected
 
 
+@pytest.mark.parametrize(("times", "expected"), [(10, PASS), (32, NOT_ENOUGH), (60, BLOCK)])
+def test_repeated_boxes(times, expected):
+    """1000 found people and ``times`` extra boxes: the precision is 1000 / (1000 + times)."""
+    good = people([True] * 1000)
+    bad = repeated(good, times)
+    check = gate.compare(PRECISION, good, bad)
+    assert (check.current, check.candidate) == (100, round(100_000 / (1000 + times), 2))
+    assert check.low < check.change < check.high
+    assert check.decision == expected
+    assert gate.compare(OFFLINE, good, bad).decision == PASS  # the recall does not see it
+
+
+def test_precision_with_another_number_of_boxes():
+    """Half of the people is lost, but every box is right: that is a matter for the recall."""
+    good, careful = people([True] * 100), people([n % 2 == 0 for n in range(100)])
+    check = gate.compare(PRECISION, good, careful)
+    assert (check.current, check.candidate, check.change, check.decision) == (100, 100, 0, PASS)
+    assert gate.compare(OFFLINE, good, careful).decision == BLOCK
+
+
+def test_model_without_boxes_has_no_precision():
+    good, silent = people([True] * 100), people([False] * 100)
+    check = gate.compare(PRECISION, good, silent)
+    assert (check.candidate, check.decision) == (0, BLOCK)
+    with pytest.raises(RuntimeError, match="current model has no boxes"):
+        gate.compare(PRECISION, silent, good)
+
+
 def test_rule_needs_a_suitable_set():
     with pytest.raises(RuntimeError, match="nothing to find"):
         gate.compare(OFFLINE, empty([0]), empty([0]))
+    with pytest.raises(RuntimeError, match="nothing to find"):
+        gate.compare(PRECISION, empty([1]), empty([1]))
     with pytest.raises(RuntimeError, match="not a set without objects"):
         gate.compare(ALARMS, people([True]), people([True]))
 
@@ -188,7 +236,7 @@ def stand(tmp_path, monkeypatch):
 
 def test_current_model_against_itself(stand, capsys):
     assert gate.main([]) == 0
-    assert capsys.readouterr().out.count(PASS) == 3  # two rules and the decision
+    assert capsys.readouterr().out.count(PASS) == 4  # three rules and the decision
 
 
 def test_bad_candidate_is_stopped_and_can_be_judged_again(stand, capsys):
@@ -197,7 +245,7 @@ def test_bad_candidate_is_stopped_and_can_be_judged_again(stand, capsys):
     text = (folder / "decision.json").read_text()
     decision = json.loads(text)
     assert decision["decision"] == BLOCK
-    assert [c["decision"] for c in decision["checks"]] == [BLOCK, PASS]
+    assert [c["decision"] for c in decision["checks"]] == [BLOCK, PASS, PASS]
     offline = decision["checks"][0]
     assert (offline["current"], offline["candidate"], offline["change"]) == (90, 60, -30)
     assert decision["models"]["candidate"]["file"] == "bad.onnx"

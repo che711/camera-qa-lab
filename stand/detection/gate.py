@@ -31,16 +31,18 @@ import yaml
 
 from stand.common.results import new_run_id, stand_commit
 from stand.detection import metrics, model, run, sets
-from stand.detection.metrics import Picture
+from stand.detection.metrics import Count, Picture
 
 RULES = sets.LISTS / "gate.yaml"
 RUNS = Path("out/gate")
 DECISION_FILE = "decision.json"
 
 PASS, BLOCK, NOT_ENOUGH = "PASS", "BLOCK", "NOT ENOUGH DATA"
-RECALL, ALARMS = "recall_pct", "false_alarms_per_100_images"
+RECALL, PRECISION = "recall_pct", "precision_pct"
+ALARMS = "false_alarms_per_100_images"
 FIELDS = {  # what a rule consists of depends on its metric
     RECALL: {"dataset", "metric", "classes", "max_drop_pp", "confidence"},
+    PRECISION: {"dataset", "metric", "classes", "max_drop_pp", "confidence"},
     ALARMS: {"dataset", "metric", "max_increase", "confidence"},
 }
 
@@ -54,7 +56,7 @@ class Rule:
     dataset: str
     metric: str
     classes: tuple[str, ...]
-    limit: float  # the worst allowed change: −3 for recall, +3 for false alarms
+    limit: float  # the worst allowed change: −3 for a share, +3 for false alarms
     confidence: float
 
 
@@ -95,7 +97,7 @@ def read(path: Path = RULES) -> list[Rule]:
         classes = tuple(fields.get("classes", metrics.CLASSES))
         if not classes or not set(classes) <= set(metrics.CLASSES):
             raise RuntimeError(f"{where}: classes must be from {', '.join(metrics.CLASSES)}")
-        limit = fields["max_drop_pp" if metric == RECALL else "max_increase"]
+        limit = fields["max_increase" if metric == ALARMS else "max_drop_pp"]
         if not positive(limit):
             raise RuntimeError(f"{where}: the limit must be a number above 0, got {limit}")
         confidence = fields["confidence"]
@@ -103,20 +105,42 @@ def read(path: Path = RULES) -> list[Rule]:
             raise RuntimeError(f"{where}: confidence must be between 0 and 1, got {confidence}")
         if not sets.list_file(fields["dataset"]).exists():
             raise RuntimeError(f"{where}: no set {fields['dataset']}")
-        signed = -limit if metric == RECALL else limit
+        signed = limit if metric == ALARMS else -limit
         rules.append(Rule(name, fields["dataset"], metric, classes, signed, confidence))
     return rules
 
 
-def interval(gain: np.ndarray, base: np.ndarray, confidence: float) -> tuple[float, float]:
-    """Between which values 100·Σgain/Σbase lies. One element of the arrays is one picture."""
+def parts(metric: str, counts: Sequence[Count]) -> np.ndarray:
+    """What the metric is a share of: the upper row is divided by the lower one, both are summed
+    over the pictures first. A column is one picture."""
+    pairs = {
+        RECALL: lambda c: (c.found, c.objects),
+        PRECISION: lambda c: (c.found, c.boxes),
+        ALARMS: lambda c: (c.boxes, 1),
+    }
+    return np.array([pairs[metric](c) for c in counts]).T
+
+
+def value(sums: np.ndarray) -> float:
+    """Per cent, or false alarms per 100 pictures. A model without a single box has a precision of
+    0: nothing is known about its boxes, and that is not a reason to release it."""
+    part, whole = sums
+    return 100 * part / whole if whole else 0.0
+
+
+def interval(old: np.ndarray, new: np.ndarray, confidence: float) -> tuple[float, float]:
+    """Between which values the change from ``old`` to ``new`` lies. Both come from ``parts``.
+
+    The two models are always counted on the same drawn pictures.
+    """
     random = np.random.default_rng(SEED)
-    shares = np.empty(DRAWS)
+    both = np.concatenate([old, new])
+    changes = np.empty(DRAWS)
     for n in range(DRAWS):
-        drawn = random.integers(len(gain), size=len(gain))
-        shares[n] = gain[drawn].sum() / base[drawn].sum()
+        sums = both[:, random.integers(both.shape[1], size=both.shape[1])].sum(axis=1)
+        changes[n] = value(sums[2:]) - value(sums[:2])
     tail = (1 - confidence) / 2
-    low, high = np.quantile(100 * shares, [tail, 1 - tail])
+    low, high = np.quantile(changes, [tail, 1 - tail])
     return float(low), float(high)
 
 
@@ -130,30 +154,27 @@ def decide(low: float, high: float, limit: float, more_is_better: bool) -> str:
 
 def compare(rule: Rule, current: Sequence[Picture], candidate: Sequence[Picture]) -> Check:
     """Applies a rule to the answers of the two models on the same pictures."""
-    old, new = (
+    counts = [
         [metrics.count([p], rule.classes) for p in pictures] for pictures in (current, candidate)
-    )
-    objects = np.array([c.objects for c in old])
-    if rule.metric == RECALL:
-        if not objects.any():
-            raise RuntimeError(f"{rule.name}: {rule.dataset} has nothing to find")
-        base = objects
-        before, after = (np.array([c.found for c in counts]) for counts in (old, new))
-    else:
-        if objects.any():
-            raise RuntimeError(f"{rule.name}: {rule.dataset} is not a set without objects")
-        base = np.ones(len(old))
-        before, after = (np.array([c.boxes for c in counts]) for counts in (old, new))
-    low, high = interval(after - before, base, rule.confidence)
-    values = [100 * x.sum() / base.sum() for x in (before, after, after - before)]
+    ]
+    objects = any(c.objects for c in counts[0])
+    if rule.metric == ALARMS and objects:
+        raise RuntimeError(f"{rule.name}: {rule.dataset} is not a set without objects")
+    if rule.metric != ALARMS and not objects:
+        raise RuntimeError(f"{rule.name}: {rule.dataset} has nothing to find")
+    old, new = (parts(rule.metric, c) for c in counts)
+    if not old[1].any():  # against a precision of 0 any candidate would look good
+        raise RuntimeError(f"{rule.name}: the current model has no boxes, nothing to compare with")
+    low, high = interval(old, new, rule.confidence)
+    before, after = (value(x.sum(axis=1)) for x in (old, new))
     return Check(
         rule.name,
         rule.dataset,
         rule.metric,
         rule.classes,
-        *(round(float(v), 2) for v in (*values, low, high)),
+        *(round(float(v), 2) for v in (before, after, after - before, low, high)),
         rule.limit,
-        decide(low, high, rule.limit, rule.metric == RECALL),
+        decide(low, high, rule.limit, rule.metric != ALARMS),
     )
 
 
@@ -180,14 +201,17 @@ def judge(folders: dict[str, Path], rules: Sequence[Rule], out: Path) -> dict[st
 
     ``folders``: role → where the answers of this model are.
     """
-    checks, models = [], {}
-    for rule in rules:
-        pictures = {}
+    models, pictures = {}, {}
+    for dataset in dict.fromkeys(rule.dataset for rule in rules):
         for role in model.ROLES:
-            conditions, pictures[role], _ = metrics.save(saved(folders[role], rule.dataset))
+            conditions, answers, _ = metrics.save(saved(folders[role], dataset))
             if models.setdefault(role, conditions["model"]) != conditions["model"]:
                 raise RuntimeError(f"{folders[role]}: runs of different models")
-        checks.append(compare(rule, pictures[model.CURRENT], pictures[model.CANDIDATE]))
+            pictures[role, dataset] = answers
+    checks = [
+        compare(r, *(pictures[role, r.dataset] for role in (model.CURRENT, model.CANDIDATE)))
+        for r in rules
+    ]
     decision = {
         "decision": together(checks),
         "commit": stand_commit(),
