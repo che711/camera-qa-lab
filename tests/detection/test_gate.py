@@ -1,0 +1,227 @@
+import hashlib
+import json
+
+import numpy as np
+import pytest
+
+from stand.detection import gate, metrics, model, run, sets
+from stand.detection.gate import BLOCK, NOT_ENOUGH, PASS, Rule
+from stand.detection.metrics import Box, Object, Picture
+
+PLACE = (0, 0, 100, 100)
+OFFLINE = Rule("offline", "offline-v9", gate.RECALL, ("person", "car"), -3, 0.95)
+ALARMS = Rule("false_alarms", "empty-v9", gate.ALARMS, metrics.CLASSES, 3, 0.95)
+
+
+def people(found, per_picture=1):
+    """Pictures with people. ``found`` says for every picture whether the model sees them all."""
+    places = [(200 * n, 0, 200 * n + 100, 100) for n in range(per_picture)]
+    return [
+        Picture(
+            number,
+            [Object("person", p) for p in places],
+            [Box("person", p, 0.9) for p in places] if seen else [],
+        )
+        for number, seen in enumerate(found)
+    ]
+
+
+def empty(alarms):
+    """Pictures without objects and how many false cats there are on each."""
+    return [Picture(n, [], [Box("cat", PLACE, 0.9)] * k) for n, k in enumerate(alarms)]
+
+
+def test_rules_in_the_repository():
+    offline, alarms = gate.read()
+    assert (offline.dataset, offline.metric, offline.limit) == ("offline-v1", "recall_pct", -3)
+    # metrics.jsonl must hold the same number that the decision is made by.
+    assert offline.classes == metrics.DECISIVE
+    assert (alarms.dataset, alarms.classes, alarms.limit) == ("empty-v1", metrics.CLASSES, 3)
+    assert offline.confidence == alarms.confidence == 0.95
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("max_drop_pp: 3 ", "max_drop: 3 ", "offline: expected exactly"),
+        ("  max_increase: 3\n", "", "false_alarms: expected exactly"),
+        ("max_increase: 3", "max_increase: null", "above 0, got None"),
+        ("max_drop_pp: 3 ", "max_drop_pp: -3 ", "above 0, got -3"),
+        ("confidence: 0.95 ", "confidence: 95 ", "between 0 and 1, got 95"),
+        ("recall_pct", "recall", "offline: metric must be one of"),
+        ("[person, car]", "[person, truck]", "offline: classes must be from"),
+        ("offline-v1", "offline-v0", "offline: no set offline-v0"),
+    ],
+)
+def test_mistake_in_the_rules_is_refused(old, new, message, tmp_path):
+    text = gate.RULES.read_text()
+    assert text.count(old) == 1
+    path = tmp_path / "gate.yaml"
+    path.write_text(text.replace(old, new))
+    with pytest.raises(RuntimeError, match=message):
+        gate.read(path)
+
+
+@pytest.mark.parametrize(
+    ("low", "high", "expected"),
+    [
+        (-2.9, 1, PASS),
+        (4, 9, PASS),  # a better model is never stopped
+        (-5, -3.1, BLOCK),
+        (-4, -2, NOT_ENOUGH),
+        (-3, 1, NOT_ENOUGH),  # the limit on the very edge is still inside
+        (-5, -3, NOT_ENOUGH),
+    ],
+)
+def test_three_decisions(low, high, expected):
+    assert gate.decide(low, high, -3, more_is_better=True) == expected
+    # False alarms are the same upside down: more is worse.
+    assert gate.decide(-high, -low, 3, more_is_better=False) == expected
+
+
+@pytest.mark.parametrize(("pictures", "error"), [(2000, 1.4), (500, 2.8), (300, 3.6)])
+def test_interval_is_as_wide_as_the_spec_says(pictures, error):
+    """The models disagree on 10 % of the objects, each is right in a half of these cases."""
+    gain = np.zeros(pictures, int)
+    gain[: pictures // 20] = 1
+    gain[-pictures // 20 :] = -1
+    low, high = gate.interval(gain, np.ones(pictures), 0.95)
+    assert (high - low) / 2 == pytest.approx(error, abs=0.1)
+    assert (high + low) / 2 == pytest.approx(0, abs=0.1)
+
+
+def test_interval_is_the_same_every_time():
+    gain = np.arange(1000) % 7 - 3
+    assert gate.interval(gain, np.ones(1000), 0.95) == gate.interval(gain, np.ones(1000), 0.95)
+
+
+def test_objects_of_one_picture_are_not_independent():
+    seen = [n % 10 != 0 for n in range(200)]
+    one = gate.compare(OFFLINE, people([True] * 200), people(seen))
+    ten = gate.compare(OFFLINE, people([True] * 200, 10), people(seen, 10))
+    # Ten times more objects, but they are found or missed together: the interval is not narrower.
+    assert (one.low, one.high) == (ten.low, ten.high)
+    assert (ten.current, ten.candidate, ten.change) == (100, 90, -10)
+
+
+def test_same_model_passes():
+    pictures = people([n % 3 > 0 for n in range(100)])
+    check = gate.compare(OFFLINE, pictures, pictures)
+    assert (check.change, check.low, check.high, check.decision) == (0, 0, 0, PASS)
+
+
+def test_change_is_counted_on_the_same_pictures():
+    """Both models find a half, but not the same half. Separate numbers would show no difference."""
+    first = people([n % 2 == 0 for n in range(100)])
+    second = people([n % 2 == 1 for n in range(100)])
+    check = gate.compare(OFFLINE, first, second)
+    assert (check.current, check.candidate, check.change) == (50, 50, 0)
+    assert check.decision == NOT_ENOUGH
+
+
+@pytest.mark.parametrize(("more", "expected"), [(5, PASS), (30, NOT_ENOUGH), (80, BLOCK)])
+def test_false_alarms(more, expected):
+    current = [1] * 60 + [0] * 940
+    candidate = [1] * (60 + more) + [0] * (940 - more)
+    check = gate.compare(ALARMS, empty(current), empty(candidate))
+    assert (check.current, check.change) == (6, more / 10)
+    assert check.decision == expected
+
+
+def test_rule_needs_a_suitable_set():
+    with pytest.raises(RuntimeError, match="nothing to find"):
+        gate.compare(OFFLINE, empty([0]), empty([0]))
+    with pytest.raises(RuntimeError, match="not a set without objects"):
+        gate.compare(ALARMS, people([True]), people([True]))
+
+
+@pytest.fixture
+def stand(tmp_path, monkeypatch):
+    """Two small sets, the rules for them, and a model that sees as many people as its file says."""
+    monkeypatch.setattr(sets, "LISTS", tmp_path)
+    monkeypatch.setattr(gate, "RUNS", tmp_path / "gate")
+    rules = (
+        gate.RULES.read_text().replace("offline-v1", "offline-v9").replace("empty-v1", "empty-v9")
+    )
+    (tmp_path / "gate.yaml").write_text(rules)
+    monkeypatch.setattr(
+        gate, "read", lambda path=tmp_path / "gate.yaml", read=gate.read: read(path)
+    )
+    line = {"sha256": "0" * 64, "width": 640, "height": 480}
+    for name, boxes in (("offline-v9", [["person", 0, 0, 200, 200]]), ("empty-v9", [])):
+        lines = [json.dumps({"id": n, **line, "boxes": boxes}) + "\n" for n in range(100)]
+        sets.list_file(name).write_text("".join(lines))
+
+    def answer(path, name, out):
+        seen = int(path.read_text()) if name == "offline-v9" else 0
+        folder = out / name
+        folder.mkdir(parents=True)
+        person = [{"class": "person", "score": 0.9, "box": [0, 0, 100, 100]}]
+        lines = [
+            {"id": n, "width": 320, "height": 240, "detections": person if n < seen else []}
+            for n in range(100)
+        ]
+        text = "".join(json.dumps(x) + "\n" for x in lines)
+        (folder / run.PREDICTIONS_FILE).write_text(text)
+        conditions = {
+            "run_id": "2026-12-29T12:00:00Z",
+            "scenario": "file_pc",
+            "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
+            "dataset": {
+                "name": name,
+                "sha256": hashlib.sha256(sets.list_file(name).read_bytes()).hexdigest(),
+            },
+        }
+        (folder / run.RUN_FILE).write_text(json.dumps(conditions))
+        return folder
+
+    def file(name, seen):
+        path = tmp_path / name
+        path.write_text(str(seen))
+        return path
+
+    good = file("good.onnx", 90)
+    monkeypatch.setattr(run, "run", answer)
+    monkeypatch.setattr(model, "fetch", lambda role: good)
+    return file
+
+
+def test_current_model_against_itself(stand, capsys):
+    assert gate.main([]) == 0
+    assert capsys.readouterr().out.count(PASS) == 3  # two rules and the decision
+
+
+def test_bad_candidate_is_stopped_and_can_be_judged_again(stand, capsys):
+    assert gate.main(["--candidate", str(stand("bad.onnx", 60))]) == 1
+    [folder] = gate.RUNS.iterdir()
+    text = (folder / "decision.json").read_text()
+    decision = json.loads(text)
+    assert decision["decision"] == BLOCK
+    assert [c["decision"] for c in decision["checks"]] == [BLOCK, PASS]
+    offline = decision["checks"][0]
+    assert (offline["current"], offline["candidate"], offline["change"]) == (90, 60, -30)
+    assert decision["models"]["candidate"]["file"] == "bad.onnx"
+    assert (folder / "candidate" / "offline-v9" / "details.json").exists()
+    (folder / "decision.json").unlink()
+    assert gate.main(["--saved", str(folder)]) == 1
+    assert (folder / "decision.json").read_text() == text  # the same interval every time
+    assert "Decision: BLOCK" in capsys.readouterr().out
+
+
+def test_too_few_pictures_do_not_release_a_model(stand, capsys):
+    assert gate.main(["--candidate", str(stand("other.onnx", 88))]) == 1
+    assert "Decision: NOT ENOUGH DATA" in capsys.readouterr().out
+
+
+def test_missing_run_is_not_a_decision(stand, tmp_path, capsys):
+    assert gate.main(["--saved", str(tmp_path / "nothing")]) == 1
+    assert "0 runs on offline-v9, need 1" in capsys.readouterr().err
+
+
+def test_the_worst_decision_wins():
+    checks = {
+        d: gate.Check("r", "s", "m", (), 0, 0, 0, 0, 0, 0, d) for d in (PASS, NOT_ENOUGH, BLOCK)
+    }
+    assert gate.together([checks[PASS], checks[PASS]]) == PASS
+    assert gate.together([checks[PASS], checks[NOT_ENOUGH]]) == NOT_ENOUGH
+    assert gate.together([checks[NOT_ENOUGH], checks[BLOCK], checks[PASS]]) == BLOCK

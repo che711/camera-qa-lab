@@ -1,50 +1,77 @@
-"""The model that is on the camera now: YOLO11n with a 320×320 input, made by Espressif.
+"""The models from ``scenarios/detection/models.yaml``: the current one and the candidate.
 
-    python -m stand.detection.model     # download to ml/models, 10.5 MB
+    python -m stand.detection.model     # download both to ml/models, 10.5 MB each
 
-This is the ordinary version of the model (fp32), for the computer. The file is not in git: the
-script takes it from a fixed commit of esp-dl and compares the checksum, so everybody checks the
-same model. The settings of the boxes come from ``coco_detect.cpp`` of the same commit.
+These are ordinary models (fp32), for the computer. The files are not in git: the script downloads
+them and compares the checksums, so everybody checks the same models.
 """
 
 from __future__ import annotations
 
 import hashlib
+import re
 import sys
+from dataclasses import dataclass
 from http.client import HTTPException
 from pathlib import Path
 
-from stand.detection import coco
+import yaml
 
-# For a new version: change the commit and take the sha256 of the file downloaded from it.
-COMMIT = "41044a0665fdd6639f98bf08b68c999744255cae"  # esp-dl, 2026-11-30
-SHA256 = "32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5"
-NAME = "yolo11n_320.onnx"
-URL = (
-    f"https://raw.githubusercontent.com/espressif/esp-dl/{COMMIT}/models/coco_detect/models/{NAME}"
-)
+from stand.detection import coco, sets
+
+LIST = sets.LISTS / "models.yaml"
+CURRENT, CANDIDATE = ROLES = ("current", "candidate")
 FOLDER = Path("ml/models")
 
 
-def fetch(folder: Path = FOLDER) -> Path:
-    """The file of the model: from ``folder`` or from GitHub. Its checksum must match."""
-    path = folder / NAME
-    if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != SHA256:
-        data = coco.request(URL)
-        if hashlib.sha256(data).hexdigest() != SHA256:
-            raise RuntimeError(f"{NAME}: wrong file downloaded, the checksum does not match")
-        folder.mkdir(parents=True, exist_ok=True)
+@dataclass(frozen=True)
+class Model:
+    url: str
+    sha256: str
+
+    @property
+    def file(self) -> str:
+        return self.url.rsplit("/", 1)[1]
+
+
+def read(path: Path = LIST) -> dict[str, Model]:
+    """Role → its model."""
+    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict) or set(raw) != set(ROLES):
+        raise RuntimeError(f"{path}: expected exactly {' and '.join(ROLES)}")
+    models = {}
+    for role, fields in raw.items():
+        if not isinstance(fields, dict) or set(fields) != {"url", "sha256"}:
+            raise RuntimeError(f"{path}: {role}: expected exactly url and sha256")
+        url, sha256 = str(fields["url"]), str(fields["sha256"])
+        if not re.fullmatch(r"https://\S+/[^/\s]+\.onnx", url):
+            raise RuntimeError(f"{path}: {role}: url must be an https link to an .onnx file")
+        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
+            raise RuntimeError(f"{path}: {role}: sha256 must be 64 digits from 0 to f")
+        models[role] = Model(url, sha256)
+    return models
+
+
+def fetch(role: str = CURRENT, folder: Path = FOLDER) -> Path:
+    """The file of the model: from ``folder`` or from its link. The checksum must match."""
+    model = read()[role]
+    path = folder / model.sha256[:7] / model.file  # two models may have the same file name
+    if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != model.sha256:
+        data = coco.request(model.url)
+        if hashlib.sha256(data).hexdigest() != model.sha256:
+            raise RuntimeError(f"{role}: wrong file downloaded, the checksum does not match")
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     return path
 
 
 def main() -> int:
     try:
-        path = fetch()
+        for role in ROLES:
+            print(f"{role}: {fetch(role)}, the checksum matches")
     except (OSError, HTTPException, RuntimeError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1
-    print(f"{path}: the checksum matches, sha256 {SHA256}")
     return 0
 
 
