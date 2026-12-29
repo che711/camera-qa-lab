@@ -6,11 +6,11 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
-from fake_camera import DEFAULTS, PASSWORD, WIFI, fake_camera, make_firmware
+from fake_camera import DEFAULTS, PASSWORD, WIFI, fake_camera, make_firmware, slot
 
 from stand.video.report import ROOT
 
-FILES = ("test_settings.py", "test_restart.py", "test_ota.py")
+FILES = ("test_settings.py", "test_restart.py", "test_ota.py", "test_model_slots.py")
 
 
 def hil(camera, out: Path, *options: str, firmware: bytes | None = None) -> tuple[dict, str]:
@@ -38,7 +38,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
     assert set(answers.values()) == {"passed"}, text
-    assert len(answers) == 24
+    assert len(answers) == 31
     assert PASSWORD not in text
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
@@ -62,6 +62,9 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         ("counts models wrong", "test_model_library"),
         ("takes a damaged file", "test_refuses[a damaged firmware-500]"),
         ("no rollback", "test_rollback"),
+        ("keeps half of a model", "test_refuses_model[a damaged model-400]"),
+        ("writes over the active model", "test_refuses_model[a write to the active slot-409]"),
+        ("forgets the active model", "test_model_switch"),
     ],
 )
 def test_bad_camera_is_caught(tmp_path, fault, test):
@@ -78,6 +81,15 @@ def test_another_build_is_not_installed(tmp_path):
         answers, text = hil(camera, tmp_path, "-k", "rollback or update", firmware=firmware)
         assert camera.slot == "ota_0"
     assert answers == {"test_rollback": "skipped", "test_update": "skipped"}, text
+
+
+def test_does_not_erase_a_real_model(tmp_path):
+    with fake_camera() as camera:
+        camera.models[1] = slot("the next model", b"EDL2 it waits for its turn")
+        before = list(camera.models)
+        answers, text = hil(camera, tmp_path, "-k", "test_model_switch")
+        assert camera.models == before
+    assert answers == {"test_model_switch": "skipped"}, text
 
 
 def test_does_not_break_a_recording(tmp_path):

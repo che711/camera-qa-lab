@@ -65,6 +65,9 @@ assets/video/
 ml/data/
 ml/runs/
 *.onnx
+# Models for the camera; the test model of the firmware is an exception
+*.espdl
+!firmware/p4-camera/main/models/*.espdl
 *.tflite
 *.pdf
 

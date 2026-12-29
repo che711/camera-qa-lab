@@ -7,7 +7,6 @@ install it are skipped.
 
 from __future__ import annotations
 
-import re
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -46,15 +45,11 @@ class Build:
 
 
 @pytest.fixture(scope="module")
-def build(request: pytest.FixtureRequest) -> Build:
-    project: Path = request.config.getoption("--firmware")
-    file, secrets = project / "build" / "p4-camera.bin", project / "main" / "secrets.h"
-    if not file.exists() or not secrets.exists():
-        pytest.skip(f"needs {file} and {secrets}")
-    password = re.search(r'^#define OTA_PASSWORD\s+"(.+?)"', secrets.read_text("utf-8"), re.M)
-    if not password:
-        pytest.skip(f"no OTA_PASSWORD in {secrets}: the update over the network is off")
-    return Build(file.read_bytes(), password[1])
+def build(request: pytest.FixtureRequest, password: str) -> Build:
+    file: Path = request.config.getoption("--firmware") / "build" / "p4-camera.bin"
+    if not file.exists():
+        pytest.skip(f"needs {file}")
+    return Build(file.read_bytes(), password)
 
 
 @pytest.fixture
@@ -151,6 +146,7 @@ def test_rollback(camera: Camera, same_build: Build) -> None:
 @allure.title("The update is installed and confirmed, the settings are kept")
 def test_update(camera: Camera, same_build: Build) -> None:
     camera.change(NOT_DEFAULT)
+    models = camera.models()
     slot = install(camera, same_build)["fw"]["slot"]
     deadline = time.monotonic() + CONFIRM_S
     while (fw := camera.status()["fw"])["trial"]:
@@ -159,6 +155,8 @@ def test_update(camera: Camera, same_build: Build) -> None:
     assert fw["slot"] == slot
     with step("the settings are the same"):
         assert camera.settings() == NOT_DEFAULT
+    with step("the ML models are the same"):
+        assert camera.models() == models
     with step("the camera gives a picture"):
         mode = NOT_DEFAULT["mode"]
         assert camera.picture_size() == (mode["width"], mode["height"])

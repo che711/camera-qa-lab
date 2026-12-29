@@ -19,6 +19,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "model.h"
+#include "model_slots.h"
 #include "net.h"
 #include "nvs_flash.h"
 #include "ota.h"
@@ -111,6 +112,7 @@ void app_main(void)
     audio_init(bus);
     sdcard_mount();
     model_self_test();
+    model_slots_init();
     board_start();
     ESP_ERROR_CHECK(web_start());
 

@@ -1,10 +1,10 @@
 idf_component_register(SRCS "main.c" "board.c" "camera.c" "net.c" "web.c" "settings.c" "audio.c" "sdcard.c" "recorder.c"
-                            "ota.c" "model.cpp"
+                            "ota.c" "model.cpp" "model_slots.c"
                        INCLUDE_DIRS "."
                        EMBED_TXTFILES "www/index.html"
                        REQUIRES esp_driver_i2c esp_driver_jpeg esp_timer esp_http_server esp_netif esp_eth
                                 esp_wifi esp_event nvs_flash esp_app_format app_update bootloader_support esp_psram
-                                esp_driver_i2s esp_driver_sdmmc esp_driver_gpio esp_driver_gptimer esp_driver_tsens
+                                esp_partition esp_driver_i2s esp_driver_sdmmc esp_driver_gpio esp_driver_gptimer esp_driver_tsens
                                 sdmmc fatfs esp_ipa)
 
 # ESP-DL needs the model at an address divisible by 16, EMBED_FILES does not promise that.

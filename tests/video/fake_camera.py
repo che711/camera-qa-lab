@@ -5,12 +5,14 @@ The hardware tests are run against it to see that they pass a good camera and ca
 
 from __future__ import annotations
 
+import hashlib
 import json
 import threading
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qsl, urlsplit
 
 import cv2
 import numpy as np
@@ -47,6 +49,7 @@ class FakeCamera(ThreadingHTTPServer):
         self.shot = self.settings  # what the sensor really gives
         self.slot, self.trial, self.recording = "ota_0", False, False
         self.reset, self.booted = "power_on", time.monotonic() - 100
+        self.models, self.active = [slot("yolo", b"EDL2 a real model"), None], 0
 
     def restart(self, slot: str | None = None) -> None:
         """Goes down for a moment; with ``slot`` it starts the new firmware from there."""
@@ -56,6 +59,8 @@ class FakeCamera(ThreadingHTTPServer):
             self.slot, self.trial = other(self.slot), False
         if self.fault == "forgets settings":
             self.settings = json.loads(json.dumps(DEFAULTS))
+        if self.fault == "forgets the active model":
+            self.active = 0
         self.shot = self.settings
         self.reset, self.booted = "restart", time.monotonic() + DOWN_S
 
@@ -97,6 +102,34 @@ class FakeCamera(ThreadingHTTPServer):
         quality = [cv2.IMWRITE_JPEG_QUALITY, shot["quality"]]
         return cv2.imencode(".jpg", np.ascontiguousarray(picture), quality)[1].tobytes()
 
+    def take_model(self, wanted: dict, body: bytes, length: int) -> tuple[str | None, int]:
+        """The reason for a refusal or None, and the code of the answer."""
+        number = int(wanted["slot"])
+        if number not in (0, 1):
+            return "slot must be 0 or 1", 400
+        if number == self.active and self.fault != "writes over the active model":
+            return "this slot is active", 409
+        if not body.startswith(b"EDL2"):
+            return "not a model", 400
+        new = slot(wanted["name"], body)
+        whole = len(body) == length and new["sha256"] == wanted["sha256"]
+        if whole or self.fault == "keeps half of a model":
+            self.models[number] = new
+            return None, 200
+        self.models[number] = None
+        return "the file is damaged", 400
+
+    def activate(self, number: int) -> tuple[str | None, int]:
+        if not self.models[number]:
+            return "this slot is empty", 409
+        self.active = number
+        return None, 200
+
+
+def slot(name: str, body: bytes) -> dict:
+    sha256 = hashlib.sha256(body).hexdigest()
+    return {"name": name, "bytes": len(body), "sha256": sha256, "ok": True}
+
 
 def other(slot: str) -> str:
     return "ota_1" if slot == "ota_0" else "ota_0"
@@ -123,6 +156,8 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(camera.jpeg())
         elif self.path == "/api/settings":
             self.answer(self.settings())
+        elif self.path == "/api/model":
+            self.answer({"active": camera.active, "slots": camera.models})
         elif self.path.startswith("/api/frames"):
             self.answer({"running": True})
         else:
@@ -154,6 +189,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         length = int(self.headers["Content-Length"])
         body = self.rfile.read(length)
+        path, query = urlsplit(self.path).path, dict(parse_qsl(urlsplit(self.path).query))
+        if path == "/api/model":
+            if self.headers["X-OTA-Password"] != PASSWORD:
+                self.answer({"error": "wrong password"}, 403)
+            else:
+                self.model(*camera.take_model(query, body, length))
+            return
         if len(body) < length:
             return  # the upload broke off
         if self.path == "/api/restart":
@@ -161,6 +203,8 @@ class Handler(BaseHTTPRequestHandler):
             camera.restart()
         elif self.path == "/api/ota":
             self.update(body)
+        elif path == "/api/model/activate":
+            self.model(*camera.activate(int(query["slot"])))
         elif self.path == "/api/settings":
             try:
                 error = camera.change(json.loads(body))
@@ -169,6 +213,11 @@ class Handler(BaseHTTPRequestHandler):
             self.answer({"error": error} if error else self.settings(), 400 if error else 200)
         else:
             self.answer({})  # the TestCard opens a screen
+
+    def model(self, error: str | None, code: int) -> None:
+        camera = self.server
+        now = {"active": camera.active, "slots": camera.models}
+        self.answer({"error": error} if error else now, code)
 
     def update(self, body: bytes) -> None:
         camera, good = self.server, make_firmware()

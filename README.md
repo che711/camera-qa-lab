@@ -247,7 +247,7 @@ Check whether the camera firmware is good enough: the tests themselves say wheth
 
 ```bash
 make hil          # everything
-make hil-camera   # only settings, update and restart: no sudo, about 3 minutes
+make hil-camera   # settings, update, restart and ML model slots: no sudo, about 3 minutes
 ```
 
 | Test | What it checks |
@@ -255,9 +255,10 @@ make hil-camera   # only settings, update and restart: no sudo, about 3 minutes
 | settings | every mode, JPEG quality, flips and saturation change the picture itself; wrong values are refused and change nothing |
 | update over the network | the update is installed and confirmed; a new firmware that restarts too early is rolled back; a wrong password, a wrong or damaged file and a broken upload do no harm |
 | restart | the camera comes back by itself with the same settings and video |
+| ML model slots | a switch to another model survives a restart, and the way back works; a wrong password, a wrong or damaged file, a broken upload and a write over the active model do no harm |
 | bad network | the longest pause at 2 % packet loss |
 
-The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
+The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
@@ -329,6 +330,24 @@ idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 ```
 
 After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
+
+**An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. So far the camera only stores and checks them. In `firmware/p4-camera`:
+
+```bash
+MODEL=coco_detect_yolo11n_320_s8_v1
+curl -LO https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/p4/$MODEL.espdl
+PASS=$(sed -n 's/^#define OTA_PASSWORD *"\([^"]*\)".*/\1/p' main/secrets.h)
+SUM=$(sha256sum $MODEL.espdl | cut -d' ' -f1)
+curl -H "X-OTA-Password: $PASS" --data-binary @$MODEL.espdl "http://p4cam.local/api/model?slot=0&name=$MODEL&sha256=$SUM"
+curl -X POST "http://p4cam.local/api/model/activate?slot=0"
+curl http://p4cam.local/api/model      # what is in the slots
+```
+
+The slots appeared in firmware 1.4.0 together with a new partition table, and the table is not updated over the network. If `/api/model` answers with an empty `slots` list, flash the table once by cable; the settings and the firmware stay in place:
+
+```bash
+idf.py -p /dev/ttyACM0 partition-table-flash
+```
 
 CI builds both firmwares on every pull request and every push to `develop`.
 
