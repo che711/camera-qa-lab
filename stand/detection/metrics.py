@@ -157,6 +157,22 @@ def mean_average_precision(
     return float(np.mean(known)) if known else None
 
 
+def picture_of(sample: sets.Sample, answer: dict[str, Any]) -> Picture:
+    """A line of the set and a line of predictions.jsonl for the same picture."""
+    # The list has pixels of the original file, the model saw a smaller picture.
+    x_scale, y_scale = answer["width"] / sample.width, answer["height"] / sample.height
+    objects = [
+        Object(c, (x * x_scale, y * y_scale, (x + w) * x_scale, (y + h) * y_scale))
+        for c, x, y, w, h in sample.boxes
+    ]
+    boxes = [
+        Box(d["class"], tuple(d["box"]), d["score"])
+        for d in answer["detections"]
+        if d["class"] in CLASSES
+    ]
+    return Picture(sample.id, objects, boxes)
+
+
 def load(folder: Path) -> tuple[dict[str, Any], list[Picture]]:
     """The conditions of a run and its pictures with the right answers from the list of the set."""
     conditions = json.loads((folder / RUN_FILE).read_text(encoding="utf-8"))
@@ -169,21 +185,7 @@ def load(folder: Path) -> tuple[dict[str, Any], list[Picture]]:
     answers = [json.loads(line) for line in text.splitlines()]
     if [a["id"] for a in answers] != [s.id for s in samples]:
         raise RuntimeError(f"{folder}: the pictures are not those of {name}, run the model again")
-    pictures = []
-    for sample, answer in zip(samples, answers, strict=True):
-        # The list has pixels of the original file, the model saw a smaller picture.
-        x_scale, y_scale = answer["width"] / sample.width, answer["height"] / sample.height
-        objects = [
-            Object(c, (x * x_scale, y * y_scale, (x + w) * x_scale, (y + h) * y_scale))
-            for c, x, y, w, h in sample.boxes
-        ]
-        boxes = [
-            Box(d["class"], tuple(d["box"]), d["score"])
-            for d in answer["detections"]
-            if d["class"] in CLASSES
-        ]
-        pictures.append(Picture(sample.id, objects, boxes))
-    return conditions, pictures
+    return conditions, [picture_of(s, a) for s, a in zip(samples, answers, strict=True)]
 
 
 def measure(pictures: Sequence[Picture]) -> dict[str, float]:

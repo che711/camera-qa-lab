@@ -1,6 +1,7 @@
 import hashlib
 import json
 import random
+from pathlib import Path
 
 import pytest
 from pycocotools.coco import COCO
@@ -96,6 +97,23 @@ def test_false_alarms_are_of_all_four_classes():
     pictures.append(picture([], [("cat", PLACE, 0.9), ("car", PLACE, 0.8)], 40))
     assert metrics.measure(pictures) == {"false_alarms_per_100_images": 5}
     assert metrics.table(pictures).splitlines()[-1].split() == ["all", "2", "5.0"]
+
+
+def test_ten_pictures_counted_by_hand():
+    """Real answers of YOLO11n on offline-v1. A person counted them on a page with boxes only.
+
+    Four of them were corrected after another look at the rules: 482917, 387383, 491366, 534270.
+    """
+    text = Path(__file__).with_name("data").joinpath("hand_count.jsonl").read_text(encoding="utf-8")
+    samples = {s.id: s for s in sets.read("offline-v1")}
+    by_hand, by_code = {}, {}
+    for answer in map(json.loads, text.splitlines()):
+        number = answer["id"]
+        by_hand[number] = (answer["found"], answer["missed"], answer["false"])
+        c = metrics.count([metrics.picture_of(samples[number], answer)], CLASSES)
+        by_code[number] = (c.found, c.objects - c.found, c.boxes - c.found)
+    assert len(by_hand) == 10
+    assert by_code == by_hand
 
 
 def test_average_precision_by_hand():
