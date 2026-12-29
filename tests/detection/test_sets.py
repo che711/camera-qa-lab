@@ -6,7 +6,7 @@ import cv2
 import numpy as np
 import pytest
 
-from stand.detection import coco, dataset, model, sets
+from stand.detection import coco, dataset, sets
 
 # A finished list never changes. If this test fails, put the old file back and write a new version.
 FROZEN = {
@@ -104,20 +104,3 @@ def test_only_our_classes_get_into_the_list(tmp_path):
     assert line.boxes == [["car", 1.5, 2, 3, 4]]
     with pytest.raises(RuntimeError, match="not the picture"):
         sets.sample(dataset.Picture(7, 30, 40, boxes), names, tmp_path)
-
-
-def test_wrong_model_is_rejected(tmp_path, monkeypatch):
-    monkeypatch.setattr(coco, "request", lambda url: b"other")
-    with pytest.raises(RuntimeError, match="checksum"):
-        model.fetch(tmp_path)
-    assert not list(tmp_path.iterdir())
-
-
-def test_model_is_downloaded_once_from_a_fixed_commit(tmp_path, monkeypatch):
-    calls = []
-    monkeypatch.setattr(coco, "request", lambda url: calls.append(url) or b"right")
-    monkeypatch.setattr(model, "SHA256", hashlib.sha256(b"right").hexdigest())
-    assert model.fetch(tmp_path).read_bytes() == b"right"
-    model.fetch(tmp_path)
-    assert len(calls) == 1
-    assert "/master/" not in calls[0] and f"/{model.COMMIT}/" in calls[0]

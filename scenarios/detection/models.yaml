@@ -1,0 +1,19 @@
+# The two models that python -m stand.detection.gate compares:
+#   current   — the one that is on the camera now
+#   candidate — the one that wants to replace it
+#
+# Fields:
+#   url    — the .onnx file. The link must always give the same file: a release or a commit, not a branch
+#   sha256 — the checksum of that file, any other file is refused
+#
+# When the candidate goes to the camera, copy its two lines to current.
+
+current:
+  # YOLO11n with a 320×320 input, made by Espressif: esp-dl of 2026-11-30
+  url: https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/yolo11n_320.onnx
+  sha256: 32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5
+
+candidate:
+  # camera-ml-pipeline has no model yet. Until then this is the same file, and it must get PASS
+  url: https://raw.githubusercontent.com/espressif/esp-dl/41044a0665fdd6639f98bf08b68c999744255cae/models/coco_detect/models/yolo11n_320.onnx
+  sha256: 32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5

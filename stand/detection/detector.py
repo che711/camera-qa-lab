@@ -2,7 +2,7 @@
 
 The model gives raw numbers, not boxes. Boxes are made of them by separate code, and here it repeats
 the code of the board step by step. Otherwise the stand would measure the difference between two
-programs and not between two models. The source is esp-dl at the commit from ``model.py``:
+programs and not between two models. The source is esp-dl of 2026-11-30, commit 41044a0:
 
 * ``coco_detect.cpp``: the thresholds and the grey margins;
 * ``dl_image_preprocessor.cpp``, ``dl_image_process.cpp``: fitting the picture into the input;

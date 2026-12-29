@@ -1,0 +1,24 @@
+# When a new model may go to the camera. The rules are applied by python -m stand.detection.gate.
+#
+# Both models answer on the same pictures. A rule looks at the change: the candidate minus the current
+# model. On other pictures the change would be a bit different, so it is not one number but an interval:
+#   the whole interval is better than the limit — PASS
+#   the whole interval is worse than the limit  — BLOCK
+#   the limit is inside the interval            — NOT ENOUGH DATA: do not release, add pictures
+#
+# The candidate is released only if every rule gives PASS.
+
+offline:
+  dataset: offline-v1
+  metric: recall_pct
+  classes: [person, car]  # there are fewer than 200 cats and dogs each, too few to decide by them
+  max_drop_pp: 3          # how much the recall may fall, percentage points: from 61.5 to 58.5
+  confidence: 0.95        # 0.95: the interval holds the true change in 95 cases out of 100
+
+false_alarms:
+  dataset: empty-v1
+  metric: false_alarms_per_100_images  # of all four classes
+  # The current model has 6.1. If another one has as many, but on other pictures, the interval is ±2.4:
+  # with a limit below that a model that is not worse would not pass.
+  max_increase: 3
+  confidence: 0.95

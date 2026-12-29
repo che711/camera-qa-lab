@@ -93,7 +93,7 @@ coco: install  ## upload the COCO pictures to the TestCard
 data: install  ## download COCO pictures with boxes to datasets/coco, 1.2 GB, about 7 minutes
 	$(BIN)/python -m stand.detection.dataset
 
-model-data: install  ## download the model and the pictures it is checked on, 0.5 GB
+model-data: install  ## download the models and the pictures they are checked on, 0.5 GB
 	$(BIN)/python -m stand.detection.model
 	$(BIN)/python -m stand.detection.sets
 
