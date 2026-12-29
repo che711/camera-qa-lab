@@ -1,0 +1,11 @@
+15:04:11.369 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:11.385 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:11.396 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:11.709 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:11.791 GET /capture → JPEG, 165979 bytes
+15:04:11.829 POST /api/settings {"vflip": false, "contrast": 256} → 400 {"error": "value out of range or unknown mode"}
+15:04:11.829 step: the settings are the same
+15:04:11.838 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+15:04:12.195 GET /capture → JPEG, 166801 bytes
+15:04:12.199 step: likeness to the old picture, turned by each setting: {'vflip': 0.38, 'hmirror': 0.29, 'nothing': 0.85}
+15:04:12.239 camera settings restored

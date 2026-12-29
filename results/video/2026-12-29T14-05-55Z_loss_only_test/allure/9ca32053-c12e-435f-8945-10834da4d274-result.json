@@ -1,0 +1,80 @@
+{
+ "name": "Every mode gives a picture of its size",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "800×1280",
+   "status": "passed",
+   "start": 1798553038949,
+   "stop": 1798553040173
+  },
+  {
+   "name": "800×640",
+   "status": "passed",
+   "start": 1798553040174,
+   "stop": 1798553040861
+  },
+  {
+   "name": "800×800",
+   "status": "passed",
+   "start": 1798553040861,
+   "stop": 1798553041513
+  },
+  {
+   "name": "1920×1080",
+   "status": "passed",
+   "start": 1798553041514,
+   "stop": 1798553042251
+  },
+  {
+   "name": "1280×960",
+   "status": "passed",
+   "start": 1798553042251,
+   "stop": 1798553042800
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "1e578fed-43bb-49c4-8518-9c4c9257c2f6-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798553038938,
+ "stop": 1798553042800,
+ "uuid": "7f685d5b-3c64-4fa6-8587-f7bb2ed106e6",
+ "historyId": "6d1835b47a432874bef4f44fef01b3d2",
+ "testCaseId": "6d1835b47a432874bef4f44fef01b3d2",
+ "fullName": "stand.video.test_settings#test_modes",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

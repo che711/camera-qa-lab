@@ -15,6 +15,15 @@ offline:
   max_drop_pp: 3          # how much the recall may fall, percentage points: from 61.5 to 58.5
   confidence: 0.95        # 0.95: the interval holds the true change in 95 cases out of 100
 
+precision:
+  dataset: offline-v1
+  metric: precision_pct
+  classes: [person, car]
+  # The other two rules do not see a model that finds as much, but draws several boxes around one
+  # object: recall does not count extra boxes, false_alarms looks only at pictures without objects.
+  max_drop_pp: 3          # from 82.9 to 79.9
+  confidence: 0.95
+
 false_alarms:
   dataset: empty-v1
   metric: false_alarms_per_100_images  # of all four classes

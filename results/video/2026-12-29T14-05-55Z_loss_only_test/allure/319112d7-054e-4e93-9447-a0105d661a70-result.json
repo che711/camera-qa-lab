@@ -1,0 +1,56 @@
+{
+ "name": "Saturation 0 gives a gray picture",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "colorfulness at 255: 171.2, at 0: 2.4",
+   "status": "passed",
+   "start": 1798553047496,
+   "stop": 1798553047496
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "a6d30af3-b9a9-4cbf-971c-92761b0a6b6c-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798553046397,
+ "stop": 1798553047496,
+ "uuid": "79e30014-16d0-43ee-84c5-8ae6447bf233",
+ "historyId": "cda90c8749a51f1c1a2aa6ab9cd90f94",
+ "testCaseId": "cda90c8749a51f1c1a2aa6ab9cd90f94",
+ "fullName": "stand.video.test_settings#test_saturation",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

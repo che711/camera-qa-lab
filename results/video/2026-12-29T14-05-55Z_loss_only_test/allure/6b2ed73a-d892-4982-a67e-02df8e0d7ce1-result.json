@@ -1,0 +1,68 @@
+{
+ "name": "Refuses width 66336, in two bytes it turns into 800",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, value out of range or unknown mode",
+   "status": "passed",
+   "start": 1798553049694,
+   "stop": 1798553049694
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798553049695,
+   "stop": 1798553049705
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "76bfa914-9c53-4843-9673-670e49fd410b-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'width 66336, in two bytes it turns into 800'"
+  }
+ ],
+ "start": 1798553049338,
+ "stop": 1798553049705,
+ "uuid": "71592fde-1ab9-4abb-9e29-38501defc0fa",
+ "historyId": "6227037929a468a3c000a4cef1f5e443",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

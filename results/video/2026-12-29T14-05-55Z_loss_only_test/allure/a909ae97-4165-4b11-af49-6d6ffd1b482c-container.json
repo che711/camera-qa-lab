@@ -1,0 +1,28 @@
+{
+ "uuid": "2347a611-2e04-4d1e-bfbe-b5cca8ec15de",
+ "children": [
+  "97af67e6-60d2-48a6-bde3-aba1d730cafe",
+  "f32469ee-863b-45c4-8087-79611f81fc10",
+  "fe9e97a7-c2d9-486f-ba79-0fdc757cca04",
+  "e0df0197-7d97-449e-affe-6be423064578",
+  "c67ed232-dbdf-4046-8228-cf97eabe98b9",
+  "260e328e-0d5f-47cb-a417-cb6525e215cf",
+  "82d50025-cdb0-4c4d-9c4f-e237bb98c03b"
+ ],
+ "befores": [
+  {
+   "name": "build",
+   "status": "passed",
+   "start": 1798553052241,
+   "stop": 1798553052242
+  }
+ ],
+ "afters": [
+  {
+   "name": "build::<lambda>",
+   "start": 1798553140434
+  }
+ ],
+ "start": 1798553052241,
+ "stop": 1798553140434
+}

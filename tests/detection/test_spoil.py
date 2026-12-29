@@ -89,6 +89,20 @@ def test_wrong_classes(good, picture, tmp_path):
         np.testing.assert_array_equal(after[f"score{n}"][:, 0], before[f"score{n}"][:, -1])
 
 
+def test_repeats(good, picture, tmp_path):
+    """The usual boxes in one half of the cells, in the other one the right side is further."""
+    before = answer(good, picture / 255)
+    after = answer(spoil.spoiled(good, "repeats", tmp_path), picture / 255)
+    for n, stride in enumerate(detector.STRIDES):
+        np.testing.assert_array_equal(after[f"score{n}"], before[f"score{n}"])
+        size = detector.INPUT // stride
+        old, new = (x[f"box{n}"].reshape(4, detector.STEPS, size, size) for x in (before, after))
+        wider = np.indices((size, size)).sum(axis=0) % 2 == 1
+        np.testing.assert_array_equal(new[..., ~wider], old[..., ~wider])
+        np.testing.assert_array_equal(new[2, 1:, wider], old[2, :-1, wider])
+        np.testing.assert_array_equal(new[[0, 1, 3]], old[[0, 1, 3]])
+
+
 @pytest.mark.parametrize(("name", "limit"), [("threshold_060", 0.6), ("threshold_010", 0.1)])
 def test_threshold_gives_the_same_boxes_as_the_setting(good, picture, tmp_path, name, limit):
     many = 100_000  # with the usual 10 boxes the uncertain ones would not be seen anyway
@@ -117,8 +131,12 @@ def judged(monkeypatch, tmp_path, good):
     def judge(folders, rules, out):
         assert folders["current"].name == "current"
         assert folders["candidate"] == out
-        checks = [{"change": -20.0}, {"change": 1.0}]
-        return {"decision": decisions.get(out.name, PASS), "checks": checks}
+        decision = decisions.get(out.name, PASS)
+        checks = [
+            {"rule": "offline", "change": -20.0, "decision": decision},
+            {"rule": "false_alarms", "change": 1.0, "decision": PASS},
+        ]
+        return {"decision": decision, "checks": checks}
 
     monkeypatch.setattr(gate, "judge", judge)
     return decisions
@@ -129,6 +147,7 @@ def test_all_cases_are_as_expected(judged, capsys):
     out = capsys.readouterr().out
     assert out.count(BLOCK) == len(spoil.CASES)
     assert out.count(PASS) == 10  # the current model against itself, ten times
+    assert out.count("* -20.00") == len(spoil.CASES) and "* +1.00" not in out
 
 
 @pytest.mark.parametrize(
@@ -148,6 +167,7 @@ def test_weak_fault_is_only_written_down(judged, capsys):
 
 
 def test_every_rule_has_a_model_that_breaks_it():
-    """The spec asks for BLOCK in these three cases, the fourth is there for the false alarms."""
-    expected = {name for name, case in spoil.CASES.items() if case.expected == BLOCK}
-    assert expected == {"not_divided", "wrong_classes", "threshold_060", "threshold_010"}
+    """The spec asks for BLOCK in the first three cases, the recall stops them. It does not see the
+    last two: the precision and the false alarms stop the fourth, only the precision the fifth."""
+    expected = [name for name, case in spoil.CASES.items() if case.expected == BLOCK]
+    assert expected == ["not_divided", "wrong_classes", "threshold_060", "threshold_010", "repeats"]

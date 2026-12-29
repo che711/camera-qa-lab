@@ -1,0 +1,97 @@
+{
+ "name": "Longest pause when the network loses 2 % of packets",
+ "status": "passed",
+ "description": "Firmware **p4-camera-1.2.3**, run 2026-12-29T14:05:55Z, stand commit 3d1cda1.\n\nThe network loses 2 % of packets, the camera is watched 3 times. Every time the stand finds the longest pause of the video. The firmware is good enough if the middle one of the 3 pauses is not longer than 1.50 s: one unlucky repeat does not decide.\n\nBefore and after the repeats the video is watched with no impairment. If the pauses are long there too, the Wi-Fi itself is to blame, not the firmware.\n\nThe clip shows the longest pause of the three repeats, on the right. On the left are the same seconds of the video with no loss. “Frozen” counts while no new picture comes for longer than 0.2 s.",
+ "steps": [
+  {
+   "name": "before, no loss: 0.44 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  },
+  {
+   "name": "repeat 1, 2 % loss: 1.04 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  },
+  {
+   "name": "repeat 2, 2 % loss: 0.86 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  },
+  {
+   "name": "repeat 3, 2 % loss, middle: 0.98 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  },
+  {
+   "name": "after, no loss: 0.45 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  },
+  {
+   "name": "the middle one of 3: 0.98 s, limit 1.50 s",
+   "status": "passed",
+   "start": 1798553316294,
+   "stop": 1798553316294
+  }
+ ],
+ "attachments": [
+  {
+   "name": "Pauses and the limit",
+   "source": "a16fff8a-d1b3-4e57-977a-64564a116e48-attachment.svg",
+   "type": "image/svg+xml"
+  },
+  {
+   "name": "The longest pause: no loss on the left, 2 % loss on the right",
+   "source": "077e346d-4654-4b4e-aa83-d9b4e33ae5d6-attachment.mp4",
+   "type": "video/mp4"
+  },
+  {
+   "name": "log",
+   "source": "0c4b9ac4-b45e-426a-b51c-7fa5936634ed-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798553316288,
+ "stop": 1798553316294,
+ "uuid": "9eb811b1-3abc-4e7d-a929-21ba01dc5fc3",
+ "historyId": "41aaf57f3299a73fc2cb512070f1e49b",
+ "testCaseId": "41aaf57f3299a73fc2cb512070f1e49b",
+ "fullName": "stand.video.test_loss_only#test_longest_pause_with_packet_loss",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Video over a bad network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_loss_only"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_loss_only"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_loss_only.py"
+ ]
+}
