@@ -1,0 +1,47 @@
+{
+ "name": "Refuses width 66336, in two bytes it turns into 800",
+ "status": "passed",
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'width 66336, in two bytes it turns into 800'"
+  }
+ ],
+ "start": 1798524112619,
+ "stop": 1798524112990,
+ "uuid": "b886ec72-b08a-4843-a2fb-c96b9b91c26b",
+ "historyId": "6227037929a468a3c000a4cef1f5e443",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

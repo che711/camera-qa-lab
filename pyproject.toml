@@ -12,6 +12,7 @@ requires-python = ">=3.11"
 dependencies = [
     "PyYAML>=6",
     "numpy>=1.26",
+    "onnxruntime>=1.22",
     "opencv-python-headless>=4.8",
     "playwright>=1.49",
 ]
@@ -30,6 +31,11 @@ include = ["stand*", "sim*"]
 # Hardware tests live in stand/, only make hil runs them.
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# The log of every test, passed ones too, goes to junit.xml for Jenkins and to Allure.
+junit_logging = "log"
+log_level = "INFO"
+log_format = "%(asctime)s.%(msecs)03d %(message)s"
+log_date_format = "%H:%M:%S"
 
 [tool.ruff]
 line-length = 100

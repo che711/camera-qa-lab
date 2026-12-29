@@ -204,7 +204,7 @@ make report RUN=results/video/<run>      # the same for an older run that has an
 
 `make hil` makes the clip itself, with `ffmpeg`. Without `ffmpeg` the test works as usual, only the report has no clip.
 
-Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
+Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. Every test there opens to its log: the requests to the camera, its answers and the steps of the test. The same log is in the HTML report. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
 
 The reports of all the runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 

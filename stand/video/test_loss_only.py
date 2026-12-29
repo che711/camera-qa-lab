@@ -9,6 +9,7 @@ are needed. This is how an Allure report is made for an old run.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -29,8 +30,10 @@ from stand.video.analyze.metrics import FREEZE_MS
 from stand.video.boards import prepared
 from stand.video.clip import CLIP_FILE, write_clip
 from stand.video.conftest import RUN_DIR
-from stand.video.report import pauses_svg
+from stand.video.report import pauses_svg, step
 from stand.video.run import CLEAN, CLEAN_AFTER, ProfileRun, make_parser, resolve, run_all
+
+log = logging.getLogger(__name__)
 
 PROFILE = "loss_only"
 # The limit was chosen from runs with a frame of this size. At quality 90 the frame is four times
@@ -52,6 +55,9 @@ def save_clip(run_dir: Path, runs: dict[str, ProfileRun]) -> None:
         write_clip(run_dir / CLIP_FILE, ("no loss", runs[CLEAN.name]), (label, runs[longest]))
     except (OSError, RuntimeError) as e:
         print(f"WARNING: the report will have no clip: {e}")
+        log.warning("the report will have no clip: %s", e)
+    else:
+        log.info("the clip is ready: no loss on the left, %s on the right", label)
 
 
 @pytest.fixture
@@ -126,7 +132,7 @@ def test_longest_pause_with_packet_loss(run_dir: Path) -> None:
     for name, pause in rows:
         # Allure marks these steps green: they are measurements, only the last step decides.
         over = ", over the limit" if pause > MAX_PAUSE_MS else ""
-        with allure.step(f"{name}: {pause / 1000:.2f} s{over}"):
+        with step(f"{name}: {pause / 1000:.2f} s{over}"):
             pass
-    with allure.step(f"the middle one of {PAUSE_RUNS}: {middle} s, limit {limit} s"):
+    with step(f"the middle one of {PAUSE_RUNS}: {middle} s, limit {limit} s"):
         assert pauses_ok(pauses), summary

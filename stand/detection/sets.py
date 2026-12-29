@@ -55,11 +55,15 @@ class Sample:
     boxes: list[list[str | float]]  # class, left, top, width, height
 
 
+def list_file(name: str) -> Path:
+    return LISTS / f"{name}.jsonl"
+
+
 def read(name: str) -> list[Sample]:
-    path = LISTS / f"{name}.jsonl"
-    if not path.exists():
-        raise RuntimeError(f"no set {name}: there is no {path}")
-    return [Sample(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines()]
+    if not list_file(name).exists():
+        raise RuntimeError(f"no set {name}: there is no {list_file(name)}")
+    text = list_file(name).read_text(encoding="utf-8")
+    return [Sample(**json.loads(line)) for line in text.splitlines()]
 
 
 def folder(name: str, images: Path = IMAGES) -> Path:
@@ -101,7 +105,7 @@ def sample(picture: dataset.Picture, names: list[str], where: Path) -> Sample:
 
 def build() -> None:
     """Writes the lists from the COCO boxes. An existing list is never overwritten."""
-    if done := [name for name in SETS if (LISTS / f"{name}.jsonl").exists()]:
+    if done := [name for name in SETS if list_file(name).exists()]:
         raise RuntimeError(f"{', '.join(done)}: already there. A change needs a new version")
     with zipfile.ZipFile(dataset.archive()) as z:
         annotations = json.loads(z.read("annotations/instances_val2017.json"))
@@ -119,7 +123,7 @@ def build() -> None:
         with ThreadPoolExecutor(dataset.THREADS) as pool:
             samples = list(pool.map(lambda p, n=name: sample(p, names, folder(n)), pictures))
         lines = [json.dumps(asdict(s), separators=(", ", ": ")) + "\n" for s in samples]
-        (LISTS / f"{name}.jsonl").write_text("".join(lines), encoding="utf-8")
+        list_file(name).write_text("".join(lines), encoding="utf-8")
 
 
 def summary(name: str) -> str:

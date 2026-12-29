@@ -1,4 +1,4 @@
-"""The Measure screen without a TestCard: a tag with the frame number and the time it was shown.
+"""The Measure screen without a TestCard: a tag with the frame number, the time and the date.
 
 The sizes are those the firmware draws on the 480 × 320 screen (``measureTask`` in
 firmware/testcard/src/main.cpp).
@@ -18,6 +18,8 @@ _CELL = 28
 _TAG = slice(48, 272), slice(104, 328)  # the black square of the tag: rows and columns
 _DATA = tuple(slice(s.start + _CELL, s.stop - _CELL) for s in _TAG)  # the data cells inside it
 _TIME = slice(372, 409)  # the columns with the time, to the right of the tag
+_DATE = slice(414, 434)  # and with the date
+DATE = "18.12.2026"  # the first commit; the pictures must not depend on the day of the run
 
 
 def clock(frame: int) -> str:
@@ -39,4 +41,7 @@ def draw(frame: int) -> np.ndarray:
     line = np.full((_TIME.stop - _TIME.start, HEIGHT), 255, np.uint8)
     cv2.putText(line, clock(frame), (28, 32), cv2.FONT_HERSHEY_DUPLEX, 1.25, 0, 3, cv2.LINE_AA)
     screen[:, _TIME] = np.rot90(line)
+    line = np.full((_DATE.stop - _DATE.start, HEIGHT), 255, np.uint8)
+    cv2.putText(line, DATE, (94, 18), cv2.FONT_HERSHEY_DUPLEX, 0.75, 128, 1, cv2.LINE_AA)
+    screen[:, _DATE] = np.rot90(line)
     return screen

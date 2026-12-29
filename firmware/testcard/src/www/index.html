@@ -388,6 +388,7 @@ function compareClocks(board, sent, took, clockNow) {
 }
 function forgetClock() { answers = []; best = zone = null; }
 function boardTime(ms) { return new Date(ms + zone).toISOString().slice(11, 23); }
+function boardDate(ms) { return new Date(ms + zone).toISOString().slice(0, 10).split('-').reverse().join('.'); }
 function millis(ms) { return (Math.abs(ms) < 10 ? ms.toFixed(1) : Math.round(ms)) + '\u00a0ms'; }
 
 function showClock(s) {
@@ -631,7 +632,10 @@ function showPhoto(s) {
 
 // The cell of each of the 36 tag bits inside the 8×8 black square, as in tag36h11.h.
 const BIT_X = '123452343666665554654325434111112223', BIT_Y = '111112223123452343666665554654325434', TAGS = 587;
-function drawFrame(f, time = f.synced && zone !== null ? boardTime(f.shown_us / 1000) : '--:--:--.---') {
+function drawFrame(f, time, date) {
+  const known = f.synced && zone !== null;
+  time ??= known ? boardTime(f.shown_us / 1000) : '--:--:--.---';
+  date ??= known ? boardDate(f.shown_us / 1000) : '--.--.----';
   box('#fff');
   box('#000', TOP + 20, 48, 224, 224);
   const code = BigInt('0x' + f.code);
@@ -640,6 +644,7 @@ function drawFrame(f, time = f.synced && zone !== null ? boardTime(f.shown_us / 
   lcd.translate(TOP + 307, 160);
   lcd.rotate(-Math.PI / 2);
   text(time, 0, 0, '#000', 47, 'center', 700);
+  text(date, 0, 33, '#7b7d7b', 24, 'center');
   lcd.restore();
 }
 function showFrame(f) {
@@ -676,7 +681,7 @@ function tile(name, label, picture) {
   $('pictures').append(b);
   return b;
 }
-tile('measure', 'Measure', () => drawFrame({code: 'd7e00984b', synced: true}, '10:08:42.125'));
+tile('measure', 'Measure', () => drawFrame({code: 'd7e00984b', synced: true}, '10:08:42.125', '28.12.2026'));
 tile('menu', 'Menu', () => DRAW.menu({ip: '', brightness: 80}));
 for (const [name, label] of PICTURES) tile(name, label, DRAW[name]);
 tile('coco', 'COCO').classList.add('wide');

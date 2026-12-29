@@ -5,7 +5,7 @@
 #include "app.h"
 
 // Raise the number when you change the firmware. platformio.ini puts in the build date.
-const char FIRMWARE_VERSION[] = "1.11.0";
+const char FIRMWARE_VERSION[] = "1.12.0";
 
 #ifndef BUILD_DATE
 #define BUILD_DATE __DATE__

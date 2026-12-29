@@ -52,6 +52,9 @@ def test_bad_firmware_fails_and_nothing_private_is_left(tmp_path):
     assert result["status"] == "failed"
     assert result["steps"][2]["name"] == "repeat 2, 2 % loss: 1.92 s, over the limit"
     assert "the middle one 1.54, allowed 1.50" in result["statusDetails"]["message"]
+    [log] = [a["source"] for a in result["attachments"] if a["name"] == "log"]
+    text = (tmp_path / "allure" / log).read_text(encoding="utf-8")
+    assert "failed: the middle one of 3: 1.54 s, limit 1.50 s" in text
     assert not {"host", "thread"} & {label["name"] for label in result["labels"]}
     raw, copied = (
         "".join(path.read_text(encoding="utf-8") for path in (tmp_path / name).iterdir())
@@ -75,9 +78,12 @@ def test_addresses_are_removed(tmp_path):
     (tmp_path / "raw").mkdir()
     text = json.dumps({"message": "http://192.168.1.50:80 does not answer, p4-camera-1.2.1"})
     (tmp_path / "raw" / "x-container.json").write_text(text, encoding="utf-8")
+    (tmp_path / "raw" / "x-attachment.txt").write_text(f"GET {ROOT}/a → 10.0.0.7", encoding="utf-8")
     copy_allure(tmp_path / "raw", tmp_path / "allure")
     copied = (tmp_path / "allure" / "x-container.json").read_text(encoding="utf-8")
     assert "http://<address>:80 does not answer, p4-camera-1.2.1" in copied
+    log = (tmp_path / "allure" / "x-attachment.txt").read_text(encoding="utf-8")
+    assert log == "GET a → <address>"
 
 
 @pytest.mark.parametrize("longest", [0, 700, 1500, 5900, 45000])

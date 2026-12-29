@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import cv2
 import numpy as np
 
-PASSWORD = "secret-password"
+PASSWORD, WIFI = "secret-password", "home-wifi"
 DOWN_S, CONFIRM_S = 0.3, 1.5
 MODES = [(800, 640, 50), (800, 800, 50), (1280, 960, 45)]
 RANGES = {"brightness": (-128, 0, 127), "contrast": (0, 128, 255), "saturation": (0, 128, 255)}
@@ -134,6 +134,7 @@ class Handler(BaseHTTPRequestHandler):
                     "fw": fw | {"trial": camera.on_trial()},
                     "stream": {"clients": 0},
                     "record": {"recording": camera.recording},
+                    "net": {"wifi": {"ssid": WIFI, "ip": "192.168.1.50"}},
                 }
             )
 

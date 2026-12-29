@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 from stand.video.camera import SETTLE_S, Camera
+from stand.video.report import step
 
 pytestmark = allure.feature("Camera settings")
 
@@ -43,7 +44,7 @@ def how_turned(before: np.ndarray, after: np.ndarray) -> str:
         name: round(float(np.corrcoef(picture.ravel(), after.ravel())[0, 1]), 2)
         for name, picture in expected.items()
     }
-    with allure.step(f"likeness to the old picture, turned by each setting: {likeness}"):
+    with step(f"likeness to the old picture, turned by each setting: {likeness}"):
         return max(likeness, key=likeness.__getitem__)
 
 
@@ -59,7 +60,7 @@ def test_modes(camera: Camera) -> None:
     assert modes
     for mode in modes:
         size = mode["width"], mode["height"]
-        with allure.step(f"{size[0]}×{size[1]}"):
+        with step(f"{size[0]}×{size[1]}"):
             camera.change({"mode": mode})
             assert camera.picture_size() == size
 
@@ -70,7 +71,7 @@ def test_quality(camera: Camera, testcard_on: None) -> None:
     fine = len(camera.jpeg())
     camera.change({"quality": 20})
     coarse = len(camera.jpeg())
-    with allure.step(f"quality 90: {fine // 1000} KB, quality 20: {coarse // 1000} KB"):
+    with step(f"quality 90: {fine // 1000} KB, quality 20: {coarse // 1000} KB"):
         assert coarse < fine / 2
 
 
@@ -89,7 +90,7 @@ def test_saturation(camera: Camera, testcard_on: None) -> None:
     bright = colorfulness(camera)
     camera.change({"saturation": 0})
     gray = colorfulness(camera)
-    with allure.step(f"colorfulness at 255: {bright:.1f}, at 0: {gray:.1f}"):
+    with step(f"colorfulness at 255: {bright:.1f}, at 0: {gray:.1f}"):
         assert gray < bright / 4
 
 
@@ -100,9 +101,11 @@ def test_wrong_values(camera: Camera, what: str) -> None:
     camera.change(START)
     before = camera.settings()
     code, answer = camera.call("/api/settings", wrong)
-    assert code == 400, f"the camera took {wrong!r} and set {camera.settings()}"
-    assert answer["error"]
-    assert camera.settings() == before
+    with step(f"refused: {code}, {answer.get('error')}"):
+        assert code == 400, f"the camera took {wrong!r} and set {camera.settings()}"
+        assert answer["error"]
+    with step("the settings are the same"):
+        assert camera.settings() == before
 
 
 @allure.title("A request with one wrong value is not applied in part")
@@ -111,6 +114,7 @@ def test_partly_wrong_request(camera: Camera, testcard_on: None) -> None:
     before, picture = camera.settings(), thumbnail(camera)
     code, _ = camera.call("/api/settings", {"vflip": not before["vflip"], "contrast": 256})
     assert code == 400
-    assert camera.settings() == before
+    with step("the settings are the same"):
+        assert camera.settings() == before
     time.sleep(SETTLE_S)
     assert how_turned(picture, thumbnail(camera)) == "nothing", "refused, but the picture turned"
