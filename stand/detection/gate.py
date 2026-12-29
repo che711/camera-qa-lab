@@ -1,18 +1,24 @@
 """Decides whether the candidate may replace the current model on the camera.
 
-    python -m stand.detection.gate                         # both models from models.yaml, a minute
+    make model-pc                                          # both models from models.yaml, 3 minutes
     python -m stand.detection.gate --candidate new.onnx    # another file as the candidate
     python -m stand.detection.gate --saved out/gate/<run>  # decide again, without the models
 
-The rules are in ``scenarios/detection/gate.yaml``, with an explanation of the three decisions. The
-exit code is 0 only for PASS.
+The candidate is released if two things are true, only then the exit code is 0:
+
+* it is not worse than the current model by the rules from ``scenarios/detection/gate.yaml``. The
+  three decisions are explained there;
+* small changes of a picture do not change its answer, see ``stand.detection.metamorphic``.
+
+Recall in the dark, in motion and after strong compression is shown too, but decides nothing.
 
 The interval of a change comes from the bootstrap: as many pictures as there are in the set are
 drawn from it at random, so that some come twice and some do not come at all, and the change is
 counted on them. After 10 000 draws the middle 95 % of the results are the interval. Whole pictures
 are drawn and not single objects: objects of one picture are often found or missed together.
 
-A run is a folder in ``out/gate``: the answers of both models and ``decision.json``.
+A run is a folder in ``out/gate``: the answers of both models, ``decision.json`` and ``report.txt``,
+the same text as on the screen.
 """
 
 from __future__ import annotations
@@ -29,13 +35,13 @@ from typing import Any
 import numpy as np
 import yaml
 
-from stand.common.results import new_run_id, stand_commit
-from stand.detection import metrics, model, run, sets
+from stand.common.results import METRICS_FILE, new_run_id, stand_commit
+from stand.detection import changes, conditions, metamorphic, metrics, model, run, sets
 from stand.detection.metrics import Count, Picture
 
 RULES = sets.LISTS / "gate.yaml"
 RUNS = Path("out/gate")
-DECISION_FILE = "decision.json"
+DECISION_FILE, REPORT_FILE = "decision.json", "report.txt"
 
 PASS, BLOCK, NOT_ENOUGH = "PASS", "BLOCK", "NOT ENOUGH DATA"
 RECALL, PRECISION = "recall_pct", "precision_pct"
@@ -178,34 +184,28 @@ def compare(rule: Rule, current: Sequence[Picture], candidate: Sequence[Picture]
     )
 
 
-def together(checks: Sequence[Check]) -> str:
-    """One failed rule is enough to stop the model."""
-    decisions = {c.decision for c in checks}
+def together(checks: Sequence[Check], steady: Sequence[metamorphic.Check] = ()) -> str:
+    """One failed rule or one failed metamorphic check is enough to stop the model."""
+    decisions = {c.decision for c in checks} | {BLOCK for s in steady if not s.passed}
     return next((d for d in (BLOCK, NOT_ENOUGH) if d in decisions), PASS)
 
 
-def saved(folder: Path, dataset: str) -> Path:
-    """The run on this set in the folder of a model."""
-    found = [
-        path.parent
-        for path in sorted(folder.glob(f"*/{run.RUN_FILE}"))
-        if json.loads(path.read_text(encoding="utf-8"))["dataset"]["name"] == dataset
-    ]
-    if len(found) != 1:
-        raise RuntimeError(f"{folder}: {len(found)} runs on {dataset}, need 1")
-    return found[0]
-
-
-def judge(folders: dict[str, Path], rules: Sequence[Rule], out: Path) -> dict[str, Any]:
+def judge(
+    folders: dict[str, Path],
+    rules: Sequence[Rule],
+    out: Path,
+    steady: Sequence[metamorphic.Check] = (),
+) -> dict[str, Any]:
     """Counts the saved answers of both models, decides and writes decision.json to ``out``.
 
-    ``folders``: role → where the answers of this model are.
+    ``folders``: role → where the answers of this model are. ``steady``: how well the candidate
+    keeps its answer on changed pictures.
     """
     models, pictures = {}, {}
     for dataset in dict.fromkeys(rule.dataset for rule in rules):
         for role in model.ROLES:
-            conditions, answers, _ = metrics.save(saved(folders[role], dataset))
-            if models.setdefault(role, conditions["model"]) != conditions["model"]:
+            facts, answers, _ = metrics.save(metrics.find(folders[role], dataset))
+            if models.setdefault(role, facts["model"]) != facts["model"]:
                 raise RuntimeError(f"{folders[role]}: runs of different models")
             pictures[role, dataset] = answers
     checks = [
@@ -213,10 +213,21 @@ def judge(folders: dict[str, Path], rules: Sequence[Rule], out: Path) -> dict[st
         for r in rules
     ]
     decision = {
-        "decision": together(checks),
+        "decision": together(checks, steady),
         "commit": stand_commit(),
         "models": models,
         "checks": [asdict(c) for c in checks],
+        "metamorphic": [
+            {
+                "change": s.name,
+                "certain_boxes": s.sure,
+                "lost": len(s.lost),
+                "lost_pct": round(s.lost_pct, 2),
+                "limit": s.limit,
+                "decision": PASS if s.passed else BLOCK,
+            }
+            for s in steady
+        ],
     }
     text = json.dumps(decision, indent=2) + "\n"
     (out / DECISION_FILE).write_text(text, encoding="utf-8")
@@ -230,7 +241,15 @@ def ask(path: Path, rules: Sequence[Rule], folder: Path) -> None:
         run.run(path, dataset, folder)
 
 
-def report(decision: dict[str, Any]) -> str:
+def look(path: Path, plan: changes.Plan, folder: Path, changed: Sequence[changes.Change]) -> None:
+    """Runs a model on the changed pictures."""
+    for change in changed:
+        print(f"\n{folder.name}, {plan.dataset}, {change.name}")
+        run.run(path, plan.dataset, folder, change)
+
+
+def report(decision: dict[str, Any], tables: Sequence[str] = ()) -> str:
+    """``tables`` go between the rules and the decision."""
     lines = [f"{role:10} {metrics.version({'model': m})}" for role, m in decision["models"].items()]
     for c in decision["checks"]:
         lines += [
@@ -240,7 +259,14 @@ def report(decision: dict[str, Any]) -> str:
             f"limit {c['limit']:+.2f}",
             f"  {c['decision']}",
         ]
+    lines += [f"\n{table}" for table in tables]
     return "\n".join([*lines, f"\nDecision: {decision['decision']}"])
+
+
+def same_model(folders: dict[str, Path], dataset: str) -> bool:
+    """Until there is a new model, the candidate is the current one."""
+    runs = [metrics.load(metrics.find(folder, dataset))[0] for folder in folders.values()]
+    return len({r["model"]["sha256"] for r in runs}) == 1
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -252,16 +278,33 @@ def main(argv: list[str] | None = None) -> int:
     source.add_argument("--saved", type=Path, help="folder from out/gate: decide by its answers")
     args = parser.parse_args(argv)
     try:
-        rules = read()
+        rules, plan = read(), changes.read()
         folder = args.saved or RUNS / new_run_id().replace(":", "-")
+        folders = {role: folder / role for role in model.ROLES}
         if not args.saved:  # the candidate first: a wrong file is seen at once
-            ask(args.candidate or model.fetch(model.CANDIDATE), rules, folder / model.CANDIDATE)
-            ask(model.fetch(model.CURRENT), rules, folder / model.CURRENT)
-        decision = judge({role: folder / role for role in model.ROLES}, rules, folder)
+            candidate = args.candidate or model.fetch(model.CANDIDATE)
+            current = model.fetch(model.CURRENT)
+            ask(candidate, rules, folders[model.CANDIDATE])
+            ask(current, rules, folders[model.CURRENT])
+            steady_changes = [c for c, _ in plan.metamorphic]
+            look(candidate, plan, folders[model.CANDIDATE], [*steady_changes, *plan.conditions])
+            if not same_model(folders, plan.dataset):
+                look(current, plan, folders[model.CURRENT], plan.conditions)
+        for where in folders.values():  # with --saved the numbers are already there
+            (where / METRICS_FILE).unlink(missing_ok=True)
+        steady = metamorphic.check(folders[model.CANDIDATE], plan)
+        decision = judge(folders, rules, folder, steady)
+        roles = [model.CANDIDATE] if same_model(folders, plan.dataset) else model.ROLES
+        tables = [f"{model.CANDIDATE} on changed pictures\n{metamorphic.table(steady)}"]
+        for role in roles:
+            shown = conditions.table(conditions.count(folders[role], plan), plan)
+            tables.append(f"{role} in bad conditions, decides nothing\n{shown}")
     except (OSError, HTTPException, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1
-    print(f"\n{report(decision)}\n{folder / DECISION_FILE}")
+    text = report(decision, tables)
+    (folder / REPORT_FILE).write_text(text + "\n", encoding="utf-8")
+    print(f"\n{text}\n{folder / REPORT_FILE}")
     return 0 if decision["decision"] == PASS else 1
 
 

@@ -17,6 +17,7 @@ sizes: {small_below: 16, large_from: 48}
 # Changes that must not change the answer. The right answer is not needed: the model is compared with
 # itself on the usual picture. Only boxes with a certainty of at least `sure` are looked at. A box is
 # lost if the other answer has no box of the same class in the same place, not even an uncertain one.
+# A model that is over a limit is not released.
 #
 # max_lost_pct is about twice what the current model has, for brightness more: there it has almost 0.
 sure: 0.5

@@ -12,8 +12,11 @@ one has no box of the same class with IoU of at least 0.5 there, not even an unc
 that come and go near the limit of 0.25 do not count: a model may well be in doubt about them.
 
 The changes and the limits are in ``scenarios/detection/conditions.yaml``. The exit code is 0 if the
-model is within all of them. A folder in ``out/metamorphic`` has all the answers, ``metrics.jsonl``
-and ``lost.jsonl``: every lost box, to look at the pictures.
+model is within all of them. The release decision (``stand.detection.gate``) makes the same check: a
+model that is over a limit is not released.
+
+A folder in ``out/metamorphic`` has all the answers, ``metrics.jsonl`` and ``lost.jsonl``: every
+lost box, to look at the pictures.
 """
 
 from __future__ import annotations
@@ -44,7 +47,9 @@ class Check:
 
     @property
     def lost_pct(self) -> float:
-        return 100 * len(self.lost) / self.sure
+        """A model that is not certain of a single box never changes its mind, but that is not a
+        reason to release it: all is lost."""
+        return 100 * len(self.lost) / self.sure if self.sure else 100.0
 
     @property
     def passed(self) -> bool:
@@ -78,28 +83,27 @@ def compare(
                 }
                 for b in lost(boxes, others, sure)
             ]
-    if not total:  # a model that sees nothing never changes its mind
-        raise RuntimeError(f"{name}: the model is not certain of a single box, nothing to compare")
     return Check(name, total, found, limit)
 
 
-def measure(path: Path, plan: changes.Plan, out: Path) -> list[Check]:
-    """Runs the model on the usual pictures and on all the changed ones."""
-    conditions, usual = metrics.load(run.run(path, plan.dataset, out))
+def check(folder: Path, plan: changes.Plan) -> list[Check]:
+    """Compares the saved answers of a model. Adds the numbers to ``metrics.jsonl`` there and writes
+    the lost boxes."""
+    conditions, usual = metrics.load(metrics.find(folder, plan.dataset))
     checks = []
     for change, limit in plan.metamorphic:
-        _, changed = metrics.load(run.run(path, plan.dataset, out, change))
+        _, changed = metrics.load(metrics.find(folder, plan.dataset, run.scenario(change)))
         checks.append(compare(change.name, usual, changed, plan.sure, limit))
     with MetricsWriter(
-        out / METRICS_FILE,
+        folder / METRICS_FILE,
         component="detection",
         version=metrics.version(conditions),
         run_id=conditions["run_id"],
     ) as writer:
-        for check in checks:
-            writer.write(f"{run.SCENARIO}_{check.name}", "lost_boxes_pct", round(check.lost_pct, 2))
-    text = "".join(json.dumps(line) + "\n" for check in checks for line in check.lost)
-    (out / LOST_FILE).write_text(text, encoding="utf-8")
+        for c in checks:
+            writer.write(f"{run.SCENARIO}_{c.name}", "lost_boxes_pct", round(c.lost_pct, 2))
+    text = "".join(json.dumps(line) + "\n" for c in checks for line in c.lost)
+    (folder / LOST_FILE).write_text(text, encoding="utf-8")
     return checks
 
 
@@ -119,7 +123,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     out = RUNS / new_run_id().replace(":", "-")
     try:
-        checks = measure(args.model or model.fetch(), changes.read(), out)
+        path, plan = args.model or model.fetch(), changes.read()
+        for change in (None, *(c for c, _ in plan.metamorphic)):
+            run.run(path, plan.dataset, out, change)
+        checks = check(out, plan)
     except (OSError, HTTPException, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1
