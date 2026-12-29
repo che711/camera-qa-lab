@@ -18,6 +18,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "model.h"
 #include "net.h"
 #include "nvs_flash.h"
 #include "ota.h"
@@ -106,9 +107,10 @@ void app_main(void)
     } else {
         ESP_LOGE(TAG, "CHECK CSI: FAIL, the camera did not start");
     }
-    /* Sound and the card are optional: the camera works without them, the error is only in the log and in /api/status. */
+    /* Sound, the card and ESP-DL are optional: the camera works without them, the error is only in the log and in /api/status. */
     audio_init(bus);
     sdcard_mount();
+    model_self_test();
     board_start();
     ESP_ERROR_CHECK(web_start());
 

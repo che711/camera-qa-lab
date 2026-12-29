@@ -38,7 +38,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
     assert set(answers.values()) == {"passed"}, text
-    assert len(answers) == 23
+    assert len(answers) == 24
     assert PASSWORD not in text
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
@@ -59,6 +59,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         ("applies a refused request", "test_partly_wrong_request"),
         ("ignores vflip", "test_flips[vflip]"),
         ("forgets settings", "test_restart"),
+        ("counts models wrong", "test_model_library"),
         ("takes a damaged file", "test_refuses[a damaged firmware-500]"),
         ("no rollback", "test_rollback"),
     ],
@@ -84,5 +85,5 @@ def test_does_not_break_a_recording(tmp_path):
         camera.recording = True
         answers, text = hil(camera, tmp_path, "-k", "test_restart")
         assert camera.reset == "power_on"
-    assert answers == {"test_restart": "error"}
+    assert answers == {"test_restart": "error", "test_model_library": "error"}
     assert "the camera is recording to the card" in text

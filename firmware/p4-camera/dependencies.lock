@@ -19,6 +19,16 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 0.5.3
+  espressif/dl_fft:
+    component_hash: 9b7287ae3e8a23ec55b7ce325cdbf9f9c06243eacacbea77235220ca95f30ca0
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    version: 0.8.1
   espressif/eppp_link:
     component_hash: 37eec7e7e8316f530a9e5a5531339bf2c297540f57b1c1135158579434db45e1
     dependencies:
@@ -33,6 +43,34 @@ dependencies:
       registry_url: https://components.espressif.com
       type: service
     version: 1.1.7
+  espressif/esp-dl:
+    component_hash: 699f043db00b03c1330101d94a144d38a0c17809e95bbffcdf50ee0546d2aedd
+    dependencies:
+    - name: espressif/dl_fft
+      registry_url: https://components.espressif.com
+      require: private
+      version: '>=0.8.0'
+    - name: espressif/esp_new_jpeg
+      registry_url: https://components.espressif.com
+      require: private
+      version: ^1
+    - name: idf
+      require: private
+      version: '*'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    targets:
+    - esp32
+    - esp32c2
+    - esp32c3
+    - esp32c5
+    - esp32c6
+    - esp32p4
+    - esp32s2
+    - esp32s3
+    - esp32s31
+    version: 3.3.18
   espressif/esp_cam_sensor:
     component_hash: 80d07d12ac94b5bd02c0feb81a9d6500f8c2bcae1f2cbb6ad882e20c39a84d35
     dependencies:
@@ -109,6 +147,25 @@ dependencies:
     targets:
     - esp32p4
     version: 2.5.0
+  espressif/esp_new_jpeg:
+    component_hash: e1e7e6991193c41ed6c9fc386702aa7821433319e7aa9c3147cd3236310cd69c
+    dependencies: []
+    source:
+      registry_url: https://components.espressif.com
+      type: service
+    targets:
+    - esp32
+    - esp32s2
+    - esp32s3
+    - esp32s31
+    - esp32p4
+    - esp32c2
+    - esp32c3
+    - esp32c5
+    - esp32c6
+    - esp32c61
+    - esp32h4
+    version: 1.0.2
   espressif/esp_sccb_intf:
     component_hash: 19581168165db9033bf1ff273c7ce5d37d1a861fc0975c38a06ae65123c084a8
     dependencies:
@@ -272,12 +329,13 @@ dependencies:
     version: 6.1.1
 direct_dependencies:
 - espressif/cjson
+- espressif/esp-dl
 - espressif/esp_codec_dev
 - espressif/esp_hosted
 - espressif/esp_video
 - espressif/esp_wifi_remote
 - espressif/mdns
 - idf
-manifest_hash: ae4587cffb2e9c0bb7dabba190c7ec59900b88868927b89daa2b88e0fa465ab5
+manifest_hash: 49cca6707fc47ca6a89a26511a06eb9c7254acb21e3fd9373710c5aa5709876d
 target: esp32p4
 version: 3.0.0

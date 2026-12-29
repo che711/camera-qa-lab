@@ -9,3 +9,5 @@ dependencies:
   # simple_video_server: host esp_hosted 2.x works with the firmware that Waveshare puts into the C6.
   espressif/esp_wifi_remote: "==1.6.3"
   espressif/esp_hosted: ">=2.11,<3.0"
+  # Runs ML models on the chip. The exact version: the answers of a model may change with the library
+  espressif/esp-dl: "==3.3.18"

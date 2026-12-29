@@ -133,6 +133,7 @@ class Handler(BaseHTTPRequestHandler):
                     "reset": camera.reset,
                     "fw": fw | {"trial": camera.on_trial()},
                     "stream": {"clients": 0},
+                    "model": {"self_test": camera.fault != "counts models wrong"},
                     "record": {"recording": camera.recording},
                     "net": {"wifi": {"ssid": WIFI, "ip": "192.168.1.50"}},
                 }

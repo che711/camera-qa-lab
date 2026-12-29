@@ -1,4 +1,8 @@
-"""Restart of the camera on hardware: it comes back by itself, with the same settings and video."""
+"""Start of the camera on hardware.
+
+After a restart it comes back by itself, with the same settings and video. At every start it runs
+a tiny ML model whose right answer is known: if it counts wrong, no other model can be trusted.
+"""
 
 from __future__ import annotations
 
@@ -23,3 +27,10 @@ def test_restart(camera: Camera) -> None:
     with step("the camera gives a picture"):
         mode = NOT_DEFAULT["mode"]
         assert camera.picture_size() == (mode["width"], mode["height"])
+
+
+@allure.feature("ML model")
+@allure.title("The camera counted the test model right at the start")
+def test_model_library(camera: Camera) -> None:
+    with step("the answer is the same as the one inside the model"):
+        assert camera.status()["model"]["self_test"]

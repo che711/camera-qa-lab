@@ -52,6 +52,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "model.h"
 #include "net.h"
 #include "ota.h"
 #include "recorder.h"
@@ -376,6 +377,9 @@ static esp_err_t status_handler(httpd_req_t *req)
         cJSON_AddNumberToObject(sdj, "freq_khz", sd.freq_khz);
         cJSON_AddNumberToObject(sdj, "bus_width", sd.bus_width);
     }
+
+    cJSON *model = cJSON_AddObjectToObject(root, "model");
+    cJSON_AddBoolToObject(model, "self_test", model_self_test_ok());
 
     cJSON_AddItemToObject(root, "record", record_json());
 
