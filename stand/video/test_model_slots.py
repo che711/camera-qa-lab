@@ -1,15 +1,19 @@
 """Two slots for ML models in the flash of the camera, on hardware.
 
 The active model must survive everything: a refused file, a broken upload, a restart, a switch to
-another model and back. The tests write only to the other slot, a tiny model from the firmware
-project. If that slot holds a real model, they are skipped and do not erase it.
+another model and back, a model that crashes the chip. The tests write only to the other slot, a
+tiny model from the firmware project. If that slot holds a real model, they are skipped and do not
+erase it.
 """
 
 from __future__ import annotations
 
 import hashlib
+import struct
 import time
 from collections.abc import Iterator
+from contextlib import suppress
+from http.client import HTTPException
 
 import allure
 import pytest
@@ -44,11 +48,22 @@ def spare(camera: Camera) -> Iterator[int]:
         camera.activate(now["active"])
 
 
+def wrong_answer(model: bytes) -> bytes:
+    """Other weights in the tiny model, while the right answer inside the file is the same."""
+    return model[:4000] + bytes(b ^ 0x55 for b in model[4000:4100]) + model[4100:]
+
+
+def crashing(model: bytes) -> bytes:
+    """The checksum of the file is right, but the first link inside it leads out of the memory."""
+    return model[:16] + struct.pack("<I", 0x3FFFFFF0) + model[20:]
+
+
 def assert_active_untouched(camera: Camera, before: dict, uptime_s: int) -> dict:
     with step("the active model is the same, the camera did not restart"):
         after, active = camera.models(), before["active"]
         assert after["active"] == active
         assert after["slots"][active] == before["slots"][active]
+        assert bool(after["running"]) == bool(before["running"])
         assert camera.status()["uptime_s"] >= uptime_s, "the camera restarted"
     return after
 
@@ -124,10 +139,49 @@ def test_model_switch(camera: Camera, spare: int, model: bytes, password: str) -
             "name": NAME,
             "bytes": len(model),
             "sha256": hashlib.sha256(model).hexdigest(),
+            "answer": None,
             "ok": True,
+            "crashed": False,
         }
         assert after["slots"][1 - spare] == before["slots"][1 - spare]
     code, answer = camera.activate(1 - spare)
     with step("back to the previous model"):
         assert code == 200
         assert answer["active"] == before["active"]
+
+
+@allure.title("A model that gives a wrong answer does not become active")
+def test_wrong_model_is_not_activated(
+    camera: Camera, spare: int, model: bytes, password: str
+) -> None:
+    before, uptime_s = camera.models(), camera.status()["uptime_s"]
+    wrong = wrong_answer(model)
+    assert camera.upload_model(model_path(spare, NAME, wrong), wrong, password)[0] == 200
+    code, answer = camera.activate(spare)
+    with step(f"answer: {code}, {answer}"):
+        assert code == 409
+        assert "wrong answer" in answer["error"]
+    assert_active_untouched(camera, before, uptime_s)
+    camera.upload_model(model_path(spare, NAME, model), model, password)
+
+
+@allure.title("After a model that crashes the chip the camera comes back with the previous one")
+def test_model_that_crashes(camera: Camera, spare: int, model: bytes, password: str) -> None:
+    before, crash = camera.models(), crashing(model)
+    assert camera.upload_model(model_path(spare, NAME, crash), crash, password)[0] == 200
+    since = time.monotonic()
+    with suppress(OSError, HTTPException, ValueError):  # there is nobody to answer
+        code, answer = camera.activate(spare)
+        pytest.fail(f"the camera answered instead of crashing: {code}, {answer}")
+    status, _ = camera.wait_boot(since)
+    after = camera.models()
+    with step("one restart, the previous model is active and runs"):
+        assert status["reset"] in ("crash", "watchdog", "restart")
+        assert after["active"] == before["active"]
+        assert after["running"], after["problem"]
+    with step("the camera remembers which model it was"):
+        assert after["slots"][spare]["crashed"] is True
+    code, answer = camera.upload_model(model_path(spare, NAME, model), model, password)
+    with step("the slot takes the next model"):
+        assert code == 200
+        assert answer["slots"][spare]["crashed"] is False

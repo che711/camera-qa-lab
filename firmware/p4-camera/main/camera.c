@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
-#include <sys/mman.h>
 #include <unistd.h>
 
 #include "driver/jpeg_encode.h"
@@ -36,6 +35,7 @@
 
 #define CAM_I2C_FREQ      100000
 #define CAP_BUFFERS       3
+#define CACHE_LINE        128                 /* the biggest one of the chip, a frame must start at its edge */
 #define JPEG_SLOTS        4
 #define JPEG_SLOT_BYTES   (1920 * 1088)       /* with room to spare for 1080p */
 #define DEMAND_TIMEOUT_US (2 * 1000 * 1000)   /* keep encoding for 2 s after the last request for a frame */
@@ -62,8 +62,10 @@ typedef struct {
 
 static int s_fd = -1;
 static int s_isp_fd = -1;
+/* Taken once for the biggest mode and never given back. A model that is loaded later could break the free memory into
+ * pieces, and there would be no place for a Full HD frame. */
 static uint8_t *s_cap_buf[CAP_BUFFERS];
-static uint32_t s_cap_len[CAP_BUFFERS];
+static size_t s_cap_size;
 
 static cam_mode_t s_modes[CAM_MAX_MODES];
 static int s_mode_count;
@@ -499,9 +501,36 @@ static esp_err_t stream_stop(void)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
     ioctl(s_fd, VIDIOC_STREAMOFF, &type);
-    struct v4l2_requestbuffers req = {.count = 0, .type = type, .memory = V4L2_MEMORY_MMAP};
+    struct v4l2_requestbuffers req = {.count = 0, .type = type, .memory = V4L2_MEMORY_USERPTR};
     ioctl(s_fd, VIDIOC_REQBUFS, &req);
     return ESP_OK;
+}
+
+static esp_err_t init_cap_buffers(void)
+{
+    for (int i = 0; i < s_mode_count; i++) {
+        size_t bytes = s_modes[i].width * s_modes[i].height * 2; /* RGB565 */
+        s_cap_size = bytes > s_cap_size ? bytes : s_cap_size;
+    }
+    s_cap_size = (s_cap_size + CACHE_LINE - 1) / CACHE_LINE * CACHE_LINE;
+    for (int i = 0; i < CAP_BUFFERS; i++) {
+        s_cap_buf[i] = heap_caps_aligned_alloc(CACHE_LINE, s_cap_size, MALLOC_CAP_SPIRAM);
+        ESP_RETURN_ON_FALSE(s_cap_buf[i], ESP_ERR_NO_MEM, TAG, "capture buffer");
+    }
+    return ESP_OK;
+}
+
+/* Gives a buffer to the driver for the next frame. */
+static esp_err_t queue_buffer(int index)
+{
+    struct v4l2_buffer b = {
+        .type = V4L2_BUF_TYPE_VIDEO_CAPTURE,
+        .memory = V4L2_MEMORY_USERPTR,
+        .index = index,
+        .m.userptr = (unsigned long)s_cap_buf[index],
+        .length = s_cap_size,
+    };
+    return ioctl(s_fd, VIDIOC_QBUF, &b) == 0 ? ESP_OK : ESP_FAIL;
 }
 
 /* Sets the sensor mode and the RGB565 format and starts the stream. */
@@ -530,18 +559,13 @@ static esp_err_t stream_start(int mode, const cam_settings_t *s)
         return ESP_FAIL;
     }
 
-    struct v4l2_requestbuffers req = {.count = CAP_BUFFERS, .type = type, .memory = V4L2_MEMORY_MMAP};
+    struct v4l2_requestbuffers req = {.count = CAP_BUFFERS, .type = type, .memory = V4L2_MEMORY_USERPTR};
     if (ioctl(s_fd, VIDIOC_REQBUFS, &req) != 0) {
         return ESP_FAIL;
     }
     for (int i = 0; i < CAP_BUFFERS; i++) {
-        struct v4l2_buffer b = {.type = type, .memory = V4L2_MEMORY_MMAP, .index = i};
-        if (ioctl(s_fd, VIDIOC_QUERYBUF, &b) != 0) {
-            return ESP_FAIL;
-        }
-        s_cap_buf[i] = mmap(NULL, b.length, PROT_READ | PROT_WRITE, MAP_SHARED, s_fd, b.m.offset);
-        s_cap_len[i] = b.length;
-        if (ioctl(s_fd, VIDIOC_QBUF, &b) != 0) {
+        if (queue_buffer(i) != ESP_OK) {
+            ESP_LOGE(TAG, "QBUF %s failed", s_modes[mode].name);
             return ESP_FAIL;
         }
     }
@@ -726,7 +750,7 @@ static void capture_task(void *arg)
             xSemaphoreGive(s_apply_done);
         }
 
-        struct v4l2_buffer b = {.type = type, .memory = V4L2_MEMORY_MMAP};
+        struct v4l2_buffer b = {.type = type, .memory = V4L2_MEMORY_USERPTR};
         if (ioctl(s_fd, VIDIOC_DQBUF, &b) != 0) {
             continue;  /* 1 s timeout: a chance to check the settings queue */
         }
@@ -743,7 +767,7 @@ static void capture_task(void *arg)
                 win_enc++;
             }
         }
-        ioctl(s_fd, VIDIOC_QBUF, &b);
+        queue_buffer(b.index);
 
         if (now - win_t0 >= 1000000) {
             float sec = (now - win_t0) / 1e6f;
@@ -785,6 +809,7 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
         return ESP_FAIL;
     }
     query_isp_ctrls();
+    ESP_RETURN_ON_ERROR(init_cap_buffers(), TAG, "no memory for the frames");
 
     jpeg_encode_engine_cfg_t eng = {.timeout_ms = 200};
     ESP_RETURN_ON_FALSE(jpeg_new_encoder_engine(&eng, &s_jpeg) == ESP_OK, ESP_FAIL, TAG, "jpeg engine");

@@ -63,14 +63,14 @@ FIRMWARE     ?= firmware/p4-camera
 HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir \
                 --firmware=$(FIRMWARE)
 CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py \
-                stand/video/test_model_slots.py
+                stand/video/test_model_slots.py stand/video/test_detect.py
 
-hil: install  ## all firmware tests on the camera: needs the camera and the TestCard, about 5 minutes
+hil: install  ## all firmware tests on the camera: needs the camera and the TestCard, about 6 minutes
 	@# No terminal: there is nobody to type the password. Jenkins has a rule for sudo instead, jenkins/sudoers
 	@[ ! -t 0 ] || sudo -v
 	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py
 
-hil-camera: install  ## the camera without the bad network: no sudo, about 3 minutes
+hil-camera: install  ## the camera without the bad network: no sudo, about 4 minutes
 	$(HIL) $(CAMERA_TESTS)
 
 report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>

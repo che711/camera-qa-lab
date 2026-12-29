@@ -13,10 +13,15 @@
  *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password
  *
  * ML models (model_slots.c), they are apart from the firmware:
- *   GET  /api/model                  both slots, which one is active, the self-test of ESP-DL
- *   POST /api/model?slot=1&name=X&sha256=Y   writes the model to a slot: the body is the .espdl file, the header
- *                                    X-OTA-Password. The active slot is refused
- *   POST /api/model/activate?slot=1  makes the slot active: a switch to a new model or back to the previous one
+ *   GET  /api/model                  both slots, which one is active and whether it runs, the self-test of ESP-DL
+ *   POST /api/model?slot=1&name=X&sha256=Y&answer=Z   writes the model to a slot: the body is the .espdl file, the
+ *                                    header X-OTA-Password. The active slot is refused. answer: what the model must
+ *                                    answer to the test picture (model.h), it may be left out
+ *   POST /api/model/activate?slot=1  runs the model and makes the slot active: a switch to a new model or back to the
+ *                                    previous one. If the model does not work, the previous one stays
+ *   POST /api/detect/image?w=480&h=320   finds objects in the picture from the body, RGB888: the boxes and the time of
+ *                                    every step. &cores=2: count on both cores. &raw=1: the same JSON, a line break and
+ *                                    the numbers of the model, int8, in the order of "tensors"
  *
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
@@ -387,6 +392,9 @@ static esp_err_t status_handler(httpd_req_t *req)
 
     cJSON *model = cJSON_AddObjectToObject(root, "model");
     cJSON_AddBoolToObject(model, "self_test", model_self_test_ok());
+    model_state_t mst;
+    model_get_state(&mst);
+    cJSON_AddBoolToObject(model, "running", mst.running);
 
     cJSON_AddItemToObject(root, "record", record_json());
 
@@ -1045,11 +1053,34 @@ static esp_err_t ota_handler(httpd_req_t *req)
     return run_slow(req, ota_job);
 }
 
+static void add_text(cJSON *to, const char *key, const char *text)
+{
+    cJSON_AddItemToObject(to, key, text && text[0] ? cJSON_CreateString(text) : cJSON_CreateNull());
+}
+
+/* null instead of "yes" where nothing was compared. */
+static void add_checked(cJSON *to, const model_state_t *st)
+{
+    cJSON_AddItemToObject(to, "self_test", st->checked ? cJSON_CreateTrue() : cJSON_CreateNull());
+}
+
 static cJSON *models_json(void)
 {
     cJSON *root = cJSON_CreateObject();
     int active = model_active();
     cJSON_AddItemToObject(root, "active", active < 0 ? cJSON_CreateNull() : cJSON_CreateNumber(active));
+    model_state_t st;
+    model_get_state(&st);
+    if (st.running) {
+        cJSON *run = cJSON_AddObjectToObject(root, "running");
+        cJSON_AddBoolToObject(run, "detector", st.detector);
+        add_checked(run, &st);
+        add_text(run, "answer", st.answer);
+        cJSON_AddNumberToObject(run, "load_ms", lroundf(st.load_ms));
+    } else {
+        cJSON_AddNullToObject(root, "running");
+    }
+    add_text(root, "problem", model_problem());
     cJSON_AddBoolToObject(root, "self_test", model_self_test_ok());
     cJSON_AddNumberToObject(root, "max_bytes", model_slot_size());
     cJSON *slots = cJSON_AddArrayToObject(root, "slots");
@@ -1064,7 +1095,9 @@ static cJSON *models_json(void)
         cJSON_AddStringToObject(o, "name", m.name);
         cJSON_AddNumberToObject(o, "bytes", m.bytes);
         cJSON_AddStringToObject(o, "sha256", m.sha256);
+        add_text(o, "answer", m.answer);
         cJSON_AddBoolToObject(o, "ok", m.ok);
+        cJSON_AddBoolToObject(o, "crashed", m.crashed);
         cJSON_AddItemToArray(slots, o);
     }
     return root;
@@ -1078,7 +1111,7 @@ static esp_err_t model_get_handler(httpd_req_t *req)
 /* A field of the query string; an empty string if there is none or it is too long. */
 static const char *query_field(httpd_req_t *req, const char *key, char *out, size_t len)
 {
-    char query[256];
+    char query[320];
     out[0] = 0;
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         httpd_query_key_value(query, key, out, len) != ESP_OK) {
@@ -1100,11 +1133,12 @@ static esp_err_t model_job(httpd_req_t *req, cJSON *body)
     if (!upload_begin(req)) {
         return ESP_FAIL;
     }
-    char name[MODEL_NAME_LEN], sha256[65];
+    char name[MODEL_NAME_LEN], sha256[65], answer[66];
     const char *msg = NULL;
     query_field(req, "name", name, sizeof(name));
     query_field(req, "sha256", sha256, sizeof(sha256));
-    esp_err_t err = model_receive(req, query_slot(req), name, sha256, &msg);
+    query_field(req, "answer", answer, sizeof(answer));
+    esp_err_t err = model_receive(req, query_slot(req), name, sha256, answer, &msg);
     if (err == ESP_OK) {
         send_json(req, models_json());
     } else {
@@ -1119,16 +1153,144 @@ static esp_err_t model_post_handler(httpd_req_t *req)
     return run_slow(req, model_job);
 }
 
-/* No password, as with the settings: it only chooses between models that were uploaded with the password. */
-static esp_err_t model_activate_handler(httpd_req_t *req)
+/* One picture or one change of the model at a time: each needs megabytes, together they may not fit. */
+static atomic_bool s_model_busy;
+#define MODEL_BUSY "the model is busy: another picture is being processed or the model is being changed"
+
+/* Loading and the first run take about two seconds. */
+static esp_err_t activate_job(httpd_req_t *req, cJSON *body)
 {
     if (atomic_exchange(&s_updating, true)) {
         return upload_refuse(req, "409 Conflict", "an update is already running");
     }
+    if (atomic_exchange(&s_model_busy, true)) {
+        atomic_store(&s_updating, false);
+        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    }
     const char *msg = NULL;
     esp_err_t err = model_activate(query_slot(req), &msg);
+    atomic_store(&s_model_busy, false);
     atomic_store(&s_updating, false);
     return err == ESP_OK ? send_json(req, models_json()) : upload_refuse(req, error_status(err), msg);
+}
+
+/* No password, as with the settings: it only chooses between models that were uploaded with the password. */
+static esp_err_t model_activate_handler(httpd_req_t *req)
+{
+    return run_slow(req, activate_job);
+}
+
+/* ---------- finding objects ---------- */
+
+/* -1 if there is no such field or it is not a whole number. */
+static int query_number(httpd_req_t *req, const char *key)
+{
+    char text[8], *end;
+    query_field(req, key, text, sizeof(text));
+    long v = strtol(text, &end, 10);
+    return text[0] && !*end ? v : -1;
+}
+
+static double tenths(float v)
+{
+    return lroundf(v * 10) / 10.0;
+}
+
+static cJSON *answer_json(const model_answer_t *a)
+{
+    cJSON *root = cJSON_CreateObject();
+    model_slot_t m;
+    model_slot_get(model_active(), &m);
+    cJSON_AddStringToObject(root, "model_sha256", m.sha256);
+    cJSON *ms = cJSON_AddObjectToObject(root, "ms");
+    cJSON_AddNumberToObject(ms, "pre", tenths(a->pre_ms));
+    cJSON_AddNumberToObject(ms, "infer", tenths(a->infer_ms));
+    cJSON_AddNumberToObject(ms, "post", tenths(a->post_ms));
+    cJSON *found = cJSON_AddArrayToObject(root, "detections");
+    for (int i = 0; i < a->count; i++) {
+        cJSON *o = cJSON_CreateObject();
+        cJSON_AddStringToObject(o, "class", a->boxes[i].name);
+        cJSON_AddNumberToObject(o, "score", lround(a->boxes[i].score * 1e6) / 1e6);
+        cJSON_AddItemToObject(o, "box", cJSON_CreateIntArray(a->boxes[i].box, 4));
+        cJSON_AddItemToArray(found, o);
+    }
+    if (a->raw) {
+        cJSON *tensors = cJSON_AddArrayToObject(root, "tensors");
+        for (int i = 0; i < MODEL_TENSORS; i++) {
+            cJSON *o = cJSON_CreateObject();
+            cJSON_AddStringToObject(o, "name", a->tensors[i].name);
+            cJSON_AddItemToObject(o, "shape", cJSON_CreateIntArray(a->tensors[i].shape, 4));
+            cJSON_AddNumberToObject(o, "exponent", a->tensors[i].exponent);
+            cJSON_AddItemToArray(tensors, o);
+        }
+    }
+    return root;
+}
+
+static esp_err_t send_raw(httpd_req_t *req, const model_answer_t *a)
+{
+    cJSON *root = answer_json(a);
+    char *txt = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    if (!txt) {
+        return httpd_resp_send_500(req);
+    }
+    httpd_resp_set_type(req, "application/octet-stream");
+    esp_err_t err = httpd_resp_send_chunk(req, txt, strlen(txt));
+    free(txt);
+    if (err == ESP_OK && (err = httpd_resp_send_chunk(req, "\n", 1)) == ESP_OK &&
+        (err = httpd_resp_send_chunk(req, (const char *)a->raw, a->raw_bytes)) == ESP_OK) {
+        err = httpd_resp_send_chunk(req, NULL, 0);
+    }
+    return err;
+}
+
+static esp_err_t detect_picture(httpd_req_t *req)
+{
+    int w = query_number(req, "w"), h = query_number(req, "h"), cores = query_number(req, "cores");
+    if (w < MODEL_SIDE_MIN || w > MODEL_SIDE_MAX || h < MODEL_SIDE_MIN || h > MODEL_SIDE_MAX) {
+        return upload_refuse(req, "400 Bad Request", "w and h: the size of the picture, from 32 to 1920");
+    }
+    if (w * h > MODEL_PIXELS_MAX) {
+        return upload_refuse(req, "400 Bad Request", "the picture is bigger than 1920x1080");
+    }
+    size_t bytes = w * h * 3;
+    if (req->content_len != bytes) {
+        return upload_refuse(req, "400 Bad Request", "the body must be w * h * 3 bytes: RGB888, without a header");
+    }
+    uint8_t *rgb = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+    if (!rgb) {
+        return upload_refuse(req, "500 Internal Server Error", "out of memory");
+    }
+    if (ota_recv_exact(req, rgb, bytes) != ESP_OK) {
+        free(rgb);
+        return ESP_FAIL; /* there is nobody to answer to */
+    }
+    model_answer_t answer;
+    const char *msg = NULL;
+    esp_err_t err = model_detect(rgb, w, h, cores == 2 ? 2 : 1, query_number(req, "raw") == 1, &answer, &msg);
+    free(rgb);
+    if (err != ESP_OK) {
+        return upload_refuse(req, error_status(err), msg);
+    }
+    err = answer.raw ? send_raw(req, &answer) : send_json(req, answer_json(&answer));
+    free(answer.raw);
+    return err;
+}
+
+static esp_err_t detect_job(httpd_req_t *req, cJSON *body)
+{
+    if (atomic_exchange(&s_model_busy, true)) {
+        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    }
+    esp_err_t err = detect_picture(req);
+    atomic_store(&s_model_busy, false);
+    return err;
+}
+
+static esp_err_t detect_image_handler(httpd_req_t *req)
+{
+    return run_slow(req, detect_job);
 }
 
 esp_err_t web_start(void)
@@ -1160,6 +1322,7 @@ esp_err_t web_start(void)
         {.uri = "/api/model", .method = HTTP_GET, .handler = model_get_handler},
         {.uri = "/api/model", .method = HTTP_POST, .handler = model_post_handler},
         {.uri = "/api/model/activate", .method = HTTP_POST, .handler = model_activate_handler},
+        {.uri = "/api/detect/image", .method = HTTP_POST, .handler = detect_image_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},

@@ -26,7 +26,7 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
@@ -38,12 +38,13 @@ import onnxruntime as ort
 from stand.common.results import new_run_id, stand_commit
 from stand.detection import coco, dataset, model, sets
 from stand.detection.changes import Change
-from stand.detection.detector import Detector
+from stand.detection.detector import Detection, Detector
 
 RUNS = Path("out/detection")
 PREDICTIONS_FILE = "predictions.jsonl"
 RUN_FILE = "run.json"
 SCENARIO = "file_pc"  # the picture from a file, the model on the computer
+PICTURE = {"fits_into": list(coco.VIEW), "jpeg_quality": coco.JPEG_QUALITY}
 
 
 def scenario(change: Change | None = None) -> str:
@@ -54,6 +55,31 @@ def shown(path: Path) -> np.ndarray:
     """The picture as the TestCard shows it, RGB."""
     data = np.frombuffer(coco.for_screen(path.read_bytes()), np.uint8)
     return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+
+
+def line(number: int, width: int, height: int, found: list[Detection]) -> dict[str, Any]:
+    """One line of predictions.jsonl."""
+    return {
+        "id": number,
+        "width": width,
+        "height": height,
+        "detections": [
+            {"class": d.name, "score": round(d.score, 6), "box": list(d.box)} for d in found
+        ],
+    }
+
+
+def dataset_info(name: str, pictures: int) -> dict[str, Any]:
+    sha256 = hashlib.sha256(sets.list_file(name).read_bytes()).hexdigest()
+    return {"name": name, "sha256": sha256, "pictures": pictures}
+
+
+def save(folder: Path, lines: list[dict[str, Any]], conditions: dict[str, Any]) -> Path:
+    folder.mkdir(parents=True)
+    text = "".join(json.dumps(line) + "\n" for line in lines)
+    (folder / PREDICTIONS_FILE).write_text(text, encoding="utf-8")
+    (folder / RUN_FILE).write_text(json.dumps(conditions, indent=2) + "\n", encoding="utf-8")
+    return folder
 
 
 def predict(
@@ -69,21 +95,14 @@ def predict(
         image = shown(path)
         height, width = image.shape[:2]
         found = detector(change.apply(image, number) if change else image)
-        boxes = [change.back(d.box, width, height) if change else d.box for d in found]
-        return {
-            "id": number,
-            "width": width,
-            "height": height,
-            "detections": [
-                {"class": d.name, "score": round(d.score, 6), "box": list(box)}
-                for d, box in zip(found, boxes, strict=True)
-            ],
-        }
+        if change:
+            found = [replace(d, box=change.back(d.box, width, height)) for d in found]
+        return line(number, width, height, found)
 
     lines = []
     with ThreadPoolExecutor(os.cpu_count()) as pool:
-        for line in pool.map(one, files.items()):
-            lines.append(line)
+        for answer in pool.map(one, files.items()):
+            lines.append(answer)
             if len(lines) % 100 == 0 or len(lines) == len(files):
                 print(f"\rmodel: {len(lines)} of {len(files)}", end="", flush=True)
     print()
@@ -112,12 +131,8 @@ def run(path: Path, name: str, out: Path = RUNS, change: Change | None = None) -
         "commit": stand_commit(),
         "scenario": scenario(change),
         "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
-        "dataset": {
-            "name": name,
-            "sha256": hashlib.sha256(sets.list_file(name).read_bytes()).hexdigest(),
-            "pictures": len(files),
-        },
-        "picture": {"fits_into": list(coco.VIEW), "jpeg_quality": coco.JPEG_QUALITY},
+        "dataset": dataset_info(name, len(files)),
+        "picture": PICTURE,
         **({"change": {"name": change.change, **change.values}} if change else {}),
         "settings": asdict(detector.settings),
         "software": {
@@ -129,11 +144,7 @@ def run(path: Path, name: str, out: Path = RUNS, change: Change | None = None) -
         "seconds": round(time.monotonic() - started, 1),
     }
     ending = f"_{change.name}" if change else ""
-    folder = out / f"{run_id.replace(':', '-')}_{name}_{path.stem}{ending}"
-    folder.mkdir(parents=True)
-    text = "".join(json.dumps(line) + "\n" for line in lines)
-    (folder / PREDICTIONS_FILE).write_text(text, encoding="utf-8")
-    (folder / RUN_FILE).write_text(json.dumps(conditions, indent=2) + "\n", encoding="utf-8")
+    folder = save(out / f"{run_id.replace(':', '-')}_{name}_{path.stem}{ending}", lines, conditions)
     count = Counter(d["class"] for line in lines for d in line["detections"])
     ours = ", ".join(f"{c} {count[c]}" for c in reversed(dataset.CLASSES))
     print(f"{len(lines)} pictures in {conditions['seconds']} s; found: {ours}")

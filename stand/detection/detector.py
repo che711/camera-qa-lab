@@ -13,6 +13,7 @@ The board counts in 32-bit numbers and cuts the fractional part off, so the same
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -87,19 +88,27 @@ def fit(image: np.ndarray, where: Place) -> np.ndarray:
     return square
 
 
+def raw_limit(limit: float) -> np.float32:
+    """The limit for a score as a limit for the raw number that the score is made of."""
+    return np.float32(-np.log(1 / limit - 1))
+
+
 def decode(
-    outputs: list[np.ndarray], limit: float, where: Place, width: int, height: int
+    outputs: list[np.ndarray], limits: Sequence[float], where: Place, width: int, height: int
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Raw numbers → all the boxes that are certain enough: class, score, corners in the picture."""
+    """Raw numbers → all the boxes that are certain enough: class, score, corners in the picture.
+
+    ``limits`` are for the raw numbers, one for each of the three grids.
+    """
     classes, scores, corners = [], [], []
     back = np.float32([width, height, width, height]) / np.float32(
         [where.width, where.height, where.width, where.height]
     )
     margin = np.float32([where.left, where.top, where.left, where.top])
-    raw_limit = np.float32(-np.log(1 / limit - 1))  # the same limit, but for the raw numbers
-    for stride, box, score in zip(STRIDES, outputs[0::2], outputs[1::2], strict=True):
+    grids = zip(STRIDES, outputs[0::2], outputs[1::2], limits, strict=True)
+    for stride, box, score, limit in grids:
         score = score[0].transpose(1, 2, 0)
-        y, x, c = np.nonzero(score > raw_limit)
+        y, x, c = np.nonzero(score > limit)
         # How far the sides are from the centre of the cell: the average of 0…15 by likelihood.
         likely = box[0].transpose(1, 2, 0)[y, x].reshape(-1, 4, STEPS)
         likely = np.exp(likely - likely.max(axis=2, keepdims=True))
@@ -133,6 +142,19 @@ def suppress(scores: np.ndarray, corners: np.ndarray, settings: Settings) -> lis
     return kept
 
 
+def boxes(
+    outputs: list[np.ndarray], limits: Sequence[float], width: int, height: int, settings: Settings
+) -> list[Detection]:
+    """Raw numbers → the answer for a picture of this size."""
+    classes, scores, corners = decode(outputs, limits, place(width, height), width, height)
+    found = suppress(scores, corners, settings)
+    # The edges are cut only now: the board looks for repeats before that.
+    inside = corners.clip(0, [width - 1, height - 1] * 2)
+    return [
+        Detection(NAMES[classes[n]], float(scores[n]), tuple(inside[n].tolist())) for n in found
+    ]
+
+
 class Detector:
     """One model file. May be called from several threads at once."""
 
@@ -155,17 +177,15 @@ class Detector:
         if shapes != expected or takes != [[1, 3, INPUT, INPUT]]:
             raise RuntimeError(f"{path}: not the inputs and outputs of the Espressif YOLO11n 320")
 
+    def raw(self, square: np.ndarray) -> list[np.ndarray]:
+        """The six arrays that the model gives for the input square, in the order of OUTPUTS."""
+        name = self.session.get_inputs()[0].name
+        given = square.astype(np.float32).transpose(2, 0, 1)[None] / 255
+        return self.session.run(list(OUTPUTS), {name: given})
+
     def __call__(self, image: np.ndarray) -> list[Detection]:
         """``image`` is RGB, height × width × 3."""
         height, width = image.shape[:2]
         where = place(width, height)
-        square = fit(image, where).astype(np.float32) / 255
-        name = self.session.get_inputs()[0].name
-        outputs = self.session.run(list(OUTPUTS), {name: square.transpose(2, 0, 1)[None]})
-        classes, scores, corners = decode(outputs, self.settings.score, where, width, height)
-        found = suppress(scores, corners, self.settings)
-        # The edges are cut only now: the board looks for repeats before that.
-        inside = corners.clip(0, [width - 1, height - 1] * 2)
-        return [
-            Detection(NAMES[classes[n]], float(scores[n]), tuple(inside[n].tolist())) for n in found
-        ]
+        limits = [raw_limit(self.settings.score)] * len(STRIDES)
+        return boxes(self.raw(fit(image, where)), limits, width, height, self.settings)

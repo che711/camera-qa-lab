@@ -25,13 +25,35 @@ FOLDER = Path("ml/models")
 
 
 @dataclass(frozen=True)
+class Chip:
+    """The file for the camera."""
+
+    url: str
+    sha256: str
+    answer: str  # what the camera must answer to its test picture, see models.yaml
+
+
+@dataclass(frozen=True)
 class Model:
     url: str
     sha256: str
+    chip: Chip | None = None  # the same model for the camera
 
     @property
     def file(self) -> str:
         return self.url.rsplit("/", 1)[1]
+
+
+def _fields(where: str, raw: object, names: tuple[str, ...], suffix: str) -> dict[str, str]:
+    if not isinstance(raw, dict) or set(raw) != set(names):
+        raise RuntimeError(f"{where}: expected exactly {' and '.join(names)}")
+    fields = {name: str(raw[name]) for name in names}
+    if not re.fullmatch(rf"https://\S+/[^/\s]+{re.escape(suffix)}", fields["url"]):
+        raise RuntimeError(f"{where}: url must be an https link to an {suffix} file")
+    for name in names[1:]:
+        if not re.fullmatch(r"[0-9a-f]{64}", fields[name]):
+            raise RuntimeError(f"{where}: {name} must be 64 digits from 0 to f")
+    return fields
 
 
 def read(path: Path = LIST) -> dict[str, Model]:
@@ -41,14 +63,11 @@ def read(path: Path = LIST) -> dict[str, Model]:
         raise RuntimeError(f"{path}: expected exactly {' and '.join(ROLES)}")
     models = {}
     for role, fields in raw.items():
-        if not isinstance(fields, dict) or set(fields) != {"url", "sha256"}:
-            raise RuntimeError(f"{path}: {role}: expected exactly url and sha256")
-        url, sha256 = str(fields["url"]), str(fields["sha256"])
-        if not re.fullmatch(r"https://\S+/[^/\s]+\.onnx", url):
-            raise RuntimeError(f"{path}: {role}: url must be an https link to an .onnx file")
-        if not re.fullmatch(r"[0-9a-f]{64}", sha256):
-            raise RuntimeError(f"{path}: {role}: sha256 must be 64 digits from 0 to f")
-        models[role] = Model(url, sha256)
+        where, chip = f"{path}: {role}", None
+        if isinstance(fields, dict) and "chip" in fields:
+            names = ("url", "sha256", "answer")
+            chip = Chip(**_fields(f"{where}: chip", fields.pop("chip"), names, ".espdl"))
+        models[role] = Model(**_fields(where, fields, ("url", "sha256"), ".onnx"), chip=chip)
     return models
 
 

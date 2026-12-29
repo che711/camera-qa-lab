@@ -5,7 +5,7 @@ idf_component_register(SRCS "main.c" "board.c" "camera.c" "net.c" "web.c" "setti
                        REQUIRES esp_driver_i2c esp_driver_jpeg esp_timer esp_http_server esp_netif esp_eth
                                 esp_wifi esp_event nvs_flash esp_app_format app_update bootloader_support esp_psram
                                 esp_partition esp_driver_i2s esp_driver_sdmmc esp_driver_gpio esp_driver_gptimer esp_driver_tsens
-                                sdmmc fatfs esp_ipa)
+                                sdmmc fatfs esp_ipa mbedtls)
 
 # ESP-DL needs the model at an address divisible by 16, EMBED_FILES does not promise that.
 idf_component_get_property(espdl_dir espressif__esp-dl COMPONENT_DIR)

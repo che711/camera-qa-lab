@@ -108,7 +108,8 @@ void app_main(void)
     } else {
         ESP_LOGE(TAG, "CHECK CSI: FAIL, the camera did not start");
     }
-    /* Sound, the card and ESP-DL are optional: the camera works without them, the error is only in the log and in /api/status. */
+    /* Sound, the card and the model are optional: the camera works without them, the error is only in the log and in
+     * /api/status and /api/model. */
     audio_init(bus);
     sdcard_mount();
     model_self_test();
