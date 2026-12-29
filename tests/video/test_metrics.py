@@ -5,7 +5,7 @@ from stand.common.results import MetricsWriter, read_metrics
 from stand.video.analyze.check import LogCheck
 from stand.video.analyze.metrics import ViewedFrame, measure, recovery_ms
 from stand.video.analyze.tags import TagReading
-from stand.video.run import CLEAN, ProfileRun, main, report, result_dir, write_metrics
+from stand.video.run import CLEAN, ProfileRun, main, report, result_dir, summary, write_metrics
 
 MS = 1000
 START = 1_798_000_000_000_000  # computer clock, Unix
@@ -89,6 +89,10 @@ def test_metrics_of_a_run_with_outage(tmp_path):
     assert got["tunnel_step2", "fps_mean"] == 0
     assert ("tunnel_step2", "latency_added_p50_ms") not in got  # there were no frames
     assert "video came back 0.4 s after the outage" in report(run, clean)
+    assert summary(run) == (
+        "tunnel: 9.2 fps, longest pause 5.45 s, frozen 54 % of the time, lost tags 50 %, "
+        "breaks of the stream: 1"
+    )
 
 
 def test_report_survives_a_run_without_frames(tmp_path):
@@ -97,6 +101,7 @@ def test_report_survives_a_run_without_frames(tmp_path):
         CLEAN, [], START, START + 1000 * MS, [START], 3, LogCheck(0, 0, (0, 0), 0, 0)
     )
     assert "—" in report(empty, clean)
+    assert "clean: 0.0 fps" in summary(empty)
     with MetricsWriter(tmp_path / "metrics.jsonl", component="video", version="fake") as writer:
         write_metrics(writer, empty, clean)
     assert read_metrics(tmp_path / "metrics.jsonl")

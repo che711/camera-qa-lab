@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import logging
 import multiprocessing
 import os
 import re
@@ -49,6 +50,8 @@ from stand.video.analyze.tags import read_jpeg
 from stand.video.boards import only_run
 from stand.video.pattern.testcard import read_log
 from stand.video.viewer.mjpeg import Recorder
+
+log = logging.getLogger(__name__)
 
 RESULTS = Path(__file__).resolve().parents[2] / "results" / "video"
 INCOMPLETE = "_incomplete"  # the run is still going or was interrupted
@@ -121,8 +124,8 @@ def run_profile(
         if profile.is_static:
             time.sleep(hold_s)
     net.apply(Impairment())
-    log = read_log(testcard, start=max(0, before.next - 2000 // before.period_ms))
-    if log.session != before.session:
+    shown = read_log(testcard, start=max(0, before.next - 2000 // before.period_ms))
+    if shown.session != before.session:
         raise RuntimeError("the Measure screen on the TestCard was restarted during the run")
 
     readings = pool.map(read_jpeg, [f.jpeg for f in recorder.frames], chunksize=16)
@@ -138,7 +141,7 @@ def run_profile(
         closed_us=recorder.closed_us,
         step_starts_us=starts,
         breaks=recorder.breaks,
-        check=check_against_log(good, log.frames, before.next, log.period_ms),
+        check=check_against_log(good, shown.frames, before.next, shown.period_ms),
         pictures=[f.jpeg for f in recorder.frames],
     )
 
@@ -167,8 +170,28 @@ HEADER = (
 )
 
 
+def _lost(run: ProfileRun) -> str:
+    return f"{100 * (1 - run.check.seen / run.check.shown):.0f}" if run.check.shown else "—"
+
+
+def summary(run: ProfileRun) -> str:
+    """The result of a profile in one line, for the log of the test."""
+    total = run.total
+    text = (
+        f"{run.profile.name}: {total.fps:.1f} fps, "
+        f"longest pause {total.longest_freeze_ms / 1000:.2f} s, "
+        f"frozen {total.frozen_ms / 10 / total.seconds:.0f} % of the time, "
+        f"lost tags {_lost(run)} %"
+    )
+    if run.breaks:
+        text += f", breaks of the stream: {run.breaks}"
+    if run.check.wrong:
+        text += f", tags not matching the TestCard log: {run.check.wrong}"
+    return text
+
+
 def report(run: ProfileRun, clean: ViewStats) -> str:
-    lost = f"{100 * (1 - run.check.seen / run.check.shown):.0f}" if run.check.shown else "—"
+    lost = _lost(run)
     lines = [_row(run.profile.name, run.total, clean, f" {lost:>8} {run.breaks:>6}")]
     lines += [_row(f"  {step.impairment.describe()}", s, clean) for step, s in run.steps]
     if run.recovery_ms is not None:
@@ -332,6 +355,9 @@ def run_all(
     minutes = sum(p.duration_s or args.seconds for p in profiles) / 60
     print(f"camera {ip} via {dev}, {version}, {stream['width']}×{stream['height']} MJPEG")
     print(f"profiles: {len(profiles)}, about {minutes:.0f} min\n\n{HEADER}", flush=True)
+    log.info(
+        "%s, %d×%d MJPEG, recordings: %d", version, stream["width"], stream["height"], len(profiles)
+    )
 
     clean: ViewStats | None = None
     wrong = 0
@@ -346,12 +372,21 @@ def run_all(
         try:
             with Netem(dev, ingress=True, src=ip, sudo=sudo) as net:
                 for profile in profiles:
+                    seconds = profile.duration_s or args.seconds
+                    what = profile.steps[0].impairment.describe()
+                    log.info(
+                        "%s: %s, recording %g s",
+                        profile.name,
+                        what if profile.is_static else profile.title,
+                        seconds,
+                    )
                     run = run_profile(net, profile, camera, testcard, args.seconds, pool)
                     if clean is None:
                         clean = run.total
                         if clean.lag_p50_ms is None:
                             raise RuntimeError("the camera sent no frames even with no impairment")
                     print(report(run, clean), flush=True)
+                    log.info(summary(run))
                     write_metrics(writer, run, clean)
                     write_frames(out_dir / f"frames_{profile.name}.csv", run)
                     wrong += run.check.wrong

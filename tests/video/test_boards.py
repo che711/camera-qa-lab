@@ -57,12 +57,17 @@ def server(monkeypatch):
         server.shutdown()
 
 
-def test_sets_what_differs_and_puts_it_back(server):
+def test_sets_what_differs_and_puts_it_back(server, caplog):
     with prepared(server.url, server.url, WANTED):
         assert server.settings["quality"] == 40
         assert server.screen == "measure"
     assert server.settings["quality"] == 90
     assert server.changes == [{"quality": 40}, {"quality": 90}]  # the mode was already right
+    assert caplog.messages == [
+        'camera for the time of the test: {"quality": 90} → {"quality": 40}',
+        "the TestCard shows the Measure screen",
+        'camera settings restored: {"quality": 90}',
+    ]
 
 
 @pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt, SystemExit])

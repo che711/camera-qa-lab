@@ -9,6 +9,7 @@ are needed. This is how an Allure report is made for an old run.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import replace
 from pathlib import Path
 
@@ -32,6 +33,8 @@ from stand.video.conftest import RUN_DIR
 from stand.video.report import pauses_svg, step
 from stand.video.run import CLEAN, CLEAN_AFTER, ProfileRun, make_parser, resolve, run_all
 
+log = logging.getLogger(__name__)
+
 PROFILE = "loss_only"
 # The limit was chosen from runs with a frame of this size. At quality 90 the frame is four times
 # bigger, and the pauses are longer with any firmware.
@@ -52,6 +55,9 @@ def save_clip(run_dir: Path, runs: dict[str, ProfileRun]) -> None:
         write_clip(run_dir / CLIP_FILE, ("no loss", runs[CLEAN.name]), (label, runs[longest]))
     except (OSError, RuntimeError) as e:
         print(f"WARNING: the report will have no clip: {e}")
+        log.warning("the report will have no clip: %s", e)
+    else:
+        log.info("the clip is ready: no loss on the left, %s on the right", label)
 
 
 @pytest.fixture

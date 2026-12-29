@@ -59,7 +59,9 @@ def _restore(camera: str, before: Mapping[str, Any]) -> bool:
             return True
     # Not an error: the test already has its answer, and it must not be lost.
     command = f"curl -X POST -d '{json.dumps(before)}' {camera}/api/settings"
-    print(f"WARNING: the camera settings were not restored, do it yourself: {command}")
+    text = f"the camera settings were not restored, do it yourself: {command}"
+    print(f"WARNING: {text}")
+    log.warning(text)
     return False
 
 
@@ -82,12 +84,17 @@ def prepared(camera: str, testcard: str, wanted: Mapping[str, Any]) -> Iterator[
     try:
         if before:
             change = {name: wanted[name] for name in before}
-            print(f"\ncamera for the time of the test: {json.dumps(before)} → {json.dumps(change)}")
+            text = f"camera for the time of the test: {json.dumps(before)} → {json.dumps(change)}"
+            print(f"\n{text}")
+            log.info(text)
             applied = _settings(camera, change)
             if any(applied[name] != value for name, value in change.items()):
                 raise RuntimeError(f"the camera did not accept the settings {json.dumps(change)}")
         open_measure(testcard)
+        log.info("the TestCard shows the Measure screen")
         yield
     finally:
         if before and _restore(camera, before):
-            print(f"camera settings restored: {json.dumps(before)}")
+            text = f"camera settings restored: {json.dumps(before)}"
+            print(text)
+            log.info(text)
