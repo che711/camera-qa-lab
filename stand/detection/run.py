@@ -37,6 +37,7 @@ import onnxruntime as ort
 
 from stand.common.results import new_run_id, stand_commit
 from stand.detection import coco, dataset, model, sets
+from stand.detection.changes import Change
 from stand.detection.detector import Detector
 
 RUNS = Path("out/detection")
@@ -51,19 +52,27 @@ def shown(path: Path) -> np.ndarray:
     return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
 
 
-def predict(detector: Detector, files: dict[int, Path]) -> list[dict[str, Any]]:
-    """Lines of predictions.jsonl in the order of the set."""
+def predict(
+    detector: Detector, files: dict[int, Path], change: Change | None = None
+) -> list[dict[str, Any]]:
+    """Lines of predictions.jsonl in the order of the set.
+
+    With ``change`` the model sees the changed pictures, the boxes are still those of the usual one.
+    """
 
     def one(item: tuple[int, Path]) -> dict[str, Any]:
         number, path = item
         image = shown(path)
+        height, width = image.shape[:2]
+        found = detector(change.apply(image, number) if change else image)
+        boxes = [change.back(d.box, width, height) if change else d.box for d in found]
         return {
             "id": number,
-            "width": image.shape[1],
-            "height": image.shape[0],
+            "width": width,
+            "height": height,
             "detections": [
-                {"class": d.name, "score": round(d.score, 6), "box": list(d.box)}
-                for d in detector(image)
+                {"class": d.name, "score": round(d.score, 6), "box": list(box)}
+                for d, box in zip(found, boxes, strict=True)
             ],
         }
 
@@ -87,17 +96,17 @@ def cpu() -> str:
     return names[0] if names else platform.machine()
 
 
-def run(path: Path, name: str, out: Path = RUNS) -> Path:
-    """Runs the model on the set. Returns the folder of the run."""
+def run(path: Path, name: str, out: Path = RUNS, change: Change | None = None) -> Path:
+    """Runs the model on the set, with ``change`` on changed pictures. Returns the run folder."""
     detector = Detector(path)
     files = sets.fetch(name)
     run_id = new_run_id()
     started = time.monotonic()
-    lines = predict(detector, files)
+    lines = predict(detector, files, change)
     conditions = {
         "run_id": run_id,
         "commit": stand_commit(),
-        "scenario": SCENARIO,
+        "scenario": f"{SCENARIO}_{change.name}" if change else SCENARIO,
         "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
         "dataset": {
             "name": name,
@@ -105,6 +114,7 @@ def run(path: Path, name: str, out: Path = RUNS) -> Path:
             "pictures": len(files),
         },
         "picture": {"fits_into": list(coco.VIEW), "jpeg_quality": coco.JPEG_QUALITY},
+        **({"change": {"name": change.change, **change.values}} if change else {}),
         "settings": asdict(detector.settings),
         "software": {
             "onnxruntime": ort.__version__,
@@ -114,7 +124,8 @@ def run(path: Path, name: str, out: Path = RUNS) -> Path:
         "cpu": cpu(),
         "seconds": round(time.monotonic() - started, 1),
     }
-    folder = out / f"{run_id.replace(':', '-')}_{name}_{path.stem}"
+    ending = f"_{change.name}" if change else ""
+    folder = out / f"{run_id.replace(':', '-')}_{name}_{path.stem}{ending}"
     folder.mkdir(parents=True)
     text = "".join(json.dumps(line) + "\n" for line in lines)
     (folder / PREDICTIONS_FILE).write_text(text, encoding="utf-8")

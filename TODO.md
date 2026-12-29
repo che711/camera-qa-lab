@@ -28,3 +28,4 @@
       Spoil the model on purpose in several ways: CI must reject every spoiled one and accept the good one 10 times out of 10.
 - [ ] Add tests for checking microSD card
 - [ ] Add ai reviewer and destroyer 
+- [ ] 
