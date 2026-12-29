@@ -1,10 +1,11 @@
 import hashlib
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
 
-from stand.detection import gate, metrics, model, run, sets
+from stand.detection import changes, gate, metrics, model, run, sets
 from stand.detection.gate import BLOCK, NOT_ENOUGH, PASS, Rule
 from stand.detection.metrics import Box, Object, Picture
 
@@ -185,7 +186,12 @@ def test_rule_needs_a_suitable_set():
 
 @pytest.fixture
 def stand(tmp_path, monkeypatch):
-    """Two small sets, the rules for them, and a model that sees as many people as its file says."""
+    """Two small sets, the rules for them, and a model that sees as many people as its file says.
+
+    A second number in the file is how many of them it sees in a mirror.
+    """
+    plan = replace(changes.read(), dataset="offline-v9")
+    monkeypatch.setattr(changes, "read", lambda: plan)
     monkeypatch.setattr(sets, "LISTS", tmp_path)
     monkeypatch.setattr(gate, "RUNS", tmp_path / "gate")
     rules = (
@@ -200,9 +206,12 @@ def stand(tmp_path, monkeypatch):
         lines = [json.dumps({"id": n, **line, "boxes": boxes}) + "\n" for n in range(100)]
         sets.list_file(name).write_text("".join(lines))
 
-    def answer(path, name, out):
-        seen = int(path.read_text()) if name == "offline-v9" else 0
-        folder = out / name
+    def answer(path, name, out, change=None):
+        usual, *mirrored = map(int, path.read_text().split())
+        if change and change.name == "mirror" and mirrored:
+            [usual] = mirrored
+        seen = usual if name == "offline-v9" else 0
+        folder = out / (f"{name}_{change.name}" if change else name)
         folder.mkdir(parents=True)
         person = [{"class": "person", "score": 0.9, "box": [0, 0, 100, 100]}]
         lines = [
@@ -213,7 +222,7 @@ def stand(tmp_path, monkeypatch):
         (folder / run.PREDICTIONS_FILE).write_text(text)
         conditions = {
             "run_id": "2026-12-29T12:00:00Z",
-            "scenario": "file_pc",
+            "scenario": run.scenario(change),
             "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
             "dataset": {
                 "name": name,
@@ -236,7 +245,35 @@ def stand(tmp_path, monkeypatch):
 
 def test_current_model_against_itself(stand, capsys):
     assert gate.main([]) == 0
-    assert capsys.readouterr().out.count(PASS) == 4  # three rules and the decision
+    out = capsys.readouterr().out
+    assert out.count(PASS) == 8  # three rules, four changes of a picture and the decision
+    # It is the same file: the second table would be the same.
+    assert "candidate in bad conditions" in out and "current in bad conditions" not in out
+
+
+def test_steady_answer_is_needed_too(stand, capsys):
+    """By the rules this model is as good as the current one, but not in a mirror."""
+    assert gate.main(["--candidate", str(stand("wobbly.onnx", "90 80"))]) == 1
+    [folder] = gate.RUNS.iterdir()
+    decision = json.loads((folder / "decision.json").read_text())
+    assert decision["decision"] == BLOCK
+    assert {c["decision"] for c in decision["checks"]} == {PASS}
+    assert [(m["change"], m["decision"]) for m in decision["metamorphic"]] == [
+        ("mirror", BLOCK),
+        ("darker", PASS),
+        ("brighter", PASS),
+        ("shift", PASS),
+    ]
+    mirror = decision["metamorphic"][0]
+    assert (mirror["certain_boxes"], mirror["lost"], mirror["lost_pct"]) == (170, 10, 5.88)
+    out = capsys.readouterr().out
+    assert (folder / "report.txt").read_text() in out
+    assert "candidate in bad conditions" in out and "current in bad conditions" in out
+
+
+def test_model_that_sees_nothing_is_a_decision_too(stand, capsys):
+    assert gate.main(["--candidate", str(stand("blind.onnx", 0))]) == 1
+    assert "Decision: BLOCK" in capsys.readouterr().out
 
 
 def test_bad_candidate_is_stopped_and_can_be_judged_again(stand, capsys):
@@ -250,9 +287,11 @@ def test_bad_candidate_is_stopped_and_can_be_judged_again(stand, capsys):
     assert (offline["current"], offline["candidate"], offline["change"]) == (90, 60, -30)
     assert decision["models"]["candidate"]["file"] == "bad.onnx"
     assert (folder / "candidate" / "offline-v9" / "details.json").exists()
+    numbers = (folder / "candidate" / "metrics.jsonl").read_text()
     (folder / "decision.json").unlink()
     assert gate.main(["--saved", str(folder)]) == 1
     assert (folder / "decision.json").read_text() == text  # the same interval every time
+    assert (folder / "candidate" / "metrics.jsonl").read_text() == numbers  # and not twice
     assert "Decision: BLOCK" in capsys.readouterr().out
 
 

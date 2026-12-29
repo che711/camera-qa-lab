@@ -19,7 +19,7 @@ ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
 ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc firmware clean
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -96,6 +96,9 @@ data: install  ## download COCO pictures with boxes to datasets/coco, 1.2 GB, ab
 model-data: install  ## download the models and the pictures they are checked on, 0.5 GB
 	$(BIN)/python -m stand.detection.model
 	$(BIN)/python -m stand.detection.sets
+
+model-pc: install  ## may the new model go to the camera: both models on the computer, about 3 minutes
+	@$(BIN)/python -m stand.detection.gate
 
 firmware:  ## build the testcard firmware (needs PlatformIO)
 	pio run -d firmware/testcard -e s3

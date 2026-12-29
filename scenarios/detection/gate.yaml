@@ -6,7 +6,8 @@
 #   the whole interval is worse than the limit  — BLOCK
 #   the limit is inside the interval            — NOT ENOUGH DATA: do not release, add pictures
 #
-# The candidate is released only if every rule gives PASS.
+# The candidate is released only if every rule gives PASS and it keeps its answer on slightly changed
+# pictures: the limits for that are in conditions.yaml, part metamorphic.
 
 offline:
   dataset: offline-v1

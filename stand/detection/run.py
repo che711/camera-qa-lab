@@ -46,6 +46,10 @@ RUN_FILE = "run.json"
 SCENARIO = "file_pc"  # the picture from a file, the model on the computer
 
 
+def scenario(change: Change | None = None) -> str:
+    return f"{SCENARIO}_{change.name}" if change else SCENARIO
+
+
 def shown(path: Path) -> np.ndarray:
     """The picture as the TestCard shows it, RGB."""
     data = np.frombuffer(coco.for_screen(path.read_bytes()), np.uint8)
@@ -106,7 +110,7 @@ def run(path: Path, name: str, out: Path = RUNS, change: Change | None = None) -
     conditions = {
         "run_id": run_id,
         "commit": stand_commit(),
-        "scenario": f"{SCENARIO}_{change.name}" if change else SCENARIO,
+        "scenario": scenario(change),
         "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
         "dataset": {
             "name": name,

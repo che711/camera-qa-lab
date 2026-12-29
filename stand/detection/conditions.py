@@ -5,7 +5,8 @@
 
 One number for all the pictures hides a lot: a model may find 9 large objects out of 10 and 1 small
 one out of 10. So recall is counted apart for every condition and for small, medium and large
-objects. The conditions are in ``scenarios/detection/conditions.yaml``. Nothing is decided here.
+objects. The conditions are in ``scenarios/detection/conditions.yaml``. Nothing is decided by them:
+the release decision (``stand.detection.gate``) only shows this table.
 
 Precision has no sizes: a false box belongs to no object, so it is neither small nor large.
 
@@ -28,6 +29,8 @@ from stand.detection.metrics import DECISIVE, OVERLAP, Count, Picture
 
 RUNS = Path("out/conditions")
 SIZES = ("small", "medium", "large")
+
+Results = dict[str, tuple[Count, dict[str, Count]]]  # scenario → all the objects, and by size
 
 
 def size(box: metrics.Corners, plan: changes.Plan) -> str:
@@ -52,18 +55,15 @@ def by_size(pictures: Sequence[Picture], plan: changes.Plan) -> dict[str, Count]
     return totals
 
 
-def measure(path: Path, plan: changes.Plan, out: Path) -> dict[str, tuple[Count, dict[str, Count]]]:
-    """Runs the model in every condition. Condition → all the objects, the objects by size."""
+def count(folder: Path, plan: changes.Plan) -> Results:
+    """Counts the saved answers of a model and adds the numbers to ``metrics.jsonl`` there."""
     results = {}
     for change in (None, *plan.conditions):
-        folder = run.run(path, plan.dataset, out, change)
-        conditions, pictures = metrics.load(folder)
-        results[conditions["scenario"]] = (
-            metrics.count(pictures, DECISIVE),
-            by_size(pictures, plan),
-        )
+        scenario = run.scenario(change)
+        conditions, pictures = metrics.load(metrics.find(folder, plan.dataset, scenario))
+        results[scenario] = (metrics.count(pictures, DECISIVE), by_size(pictures, plan))
     with MetricsWriter(
-        out / METRICS_FILE,
+        folder / METRICS_FILE,
         component="detection",
         version=metrics.version(conditions),
         run_id=conditions["run_id"],
@@ -78,12 +78,12 @@ def measure(path: Path, plan: changes.Plan, out: Path) -> dict[str, tuple[Count,
     return results
 
 
-def table(results: dict[str, tuple[Count, dict[str, Count]]], plan: changes.Plan) -> str:
+def table(results: Results, plan: changes.Plan) -> str:
     def share(value: float | None) -> str:
         return "—" if value is None else f"{value:.1f} %"
 
     usual, sizes = results[run.SCENARIO]
-    names = {run.SCENARIO: "usual"} | {f"{run.SCENARIO}_{c.name}": c.name for c in plan.conditions}
+    names = {run.SCENARIO: "usual"} | {run.scenario(c): c.name for c in plan.conditions}
     lines = [
         f"{' + '.join(DECISIVE)}, recall" + "".join(f"{s:>10}" for s in ("all", "change", *SIZES)),
         f"{'objects':20}{usual.objects:>10}{'':10}"
@@ -111,7 +111,10 @@ def main(argv: list[str] | None = None) -> int:
     out = RUNS / new_run_id().replace(":", "-")
     try:
         plan = changes.read()
-        results = measure(args.model or model.fetch(), plan, out)
+        path = args.model or model.fetch()
+        for change in (None, *plan.conditions):
+            run.run(path, plan.dataset, out, change)
+        results = count(out, plan)
     except (OSError, HTTPException, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1

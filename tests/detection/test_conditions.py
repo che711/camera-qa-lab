@@ -65,8 +65,8 @@ def test_uncertain_box_may_come_and_go():
 
 
 def test_silent_model_is_not_a_stable_one():
-    with pytest.raises(RuntimeError, match="not certain of a single box"):
-        metamorphic.compare("mirror", [Picture(1, [], [])], [Picture(1, [], [])], 0.5, 4)
+    check = metamorphic.compare("mirror", [Picture(1, [], [])], [Picture(1, [], [])], 0.5, 4)
+    assert (check.lost_pct, check.passed) == (100, False)
 
 
 @pytest.fixture

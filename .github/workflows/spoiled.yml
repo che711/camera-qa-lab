@@ -1,0 +1,90 @@
+name: Spoiled models
+
+# The check of the check itself. The stand gets models that are spoiled on purpose and must stop them,
+# then the good model against itself 10 times, and must let it through every time.
+#
+# It takes longer than CI and only depends on these files, so it does not start for the others.
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "stand/detection/**"
+      - stand/common/results.py
+      - "scenarios/detection/**"
+      - pyproject.toml
+      - .github/workflows/spoiled.yml
+  pull_request:
+    paths:
+      - "stand/detection/**"
+      - stand/common/results.py
+      - "scenarios/detection/**"
+      - pyproject.toml
+      - .github/workflows/spoiled.yml
+  workflow_dispatch:
+
+concurrency:
+  group: spoiled-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # First, so that the jobs below do not download the same half a gigabyte seven times.
+  data:
+    name: Pictures and models
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      # The same cache as in ci.yml.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            datasets/coco/images
+            ml/models
+          key: model-data-${{ hashFiles('scenarios/detection/*.jsonl', 'scenarios/detection/models.yaml') }}
+          restore-keys: model-data-
+
+      - name: make model-data
+        run: make model-data
+
+  spoiled:
+    name: ${{ matrix.case }}
+    needs: data
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # one missed fault must not hide the others
+      matrix:
+        # All the cases of stand/detection/spoil.py, tests/detection/test_ci.py checks that.
+        case: [not_divided, wrong_classes, threshold_060, threshold_010, repeats, red_and_blue, same]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Dependencies
+        run: make install
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            datasets/coco/images
+            ml/models
+          key: model-data-${{ hashFiles('scenarios/detection/*.jsonl', 'scenarios/detection/models.yaml') }}
+          restore-keys: model-data-
+
+      - name: The stand and this model
+        run: .venv/bin/python -m stand.detection.spoil --only ${{ matrix.case }}

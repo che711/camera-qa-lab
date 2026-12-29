@@ -33,7 +33,7 @@ import numpy as np
 
 from stand.common.results import METRICS_FILE, MetricsWriter
 from stand.detection import dataset, sets
-from stand.detection.run import PREDICTIONS_FILE, RUN_FILE
+from stand.detection.run import PREDICTIONS_FILE, RUN_FILE, SCENARIO
 
 DETAILS_FILE = "details.json"
 OVERLAP = 0.5
@@ -175,6 +175,18 @@ def picture_of(sample: sets.Sample, answer: dict[str, Any]) -> Picture:
         if d["class"] in CLASSES
     ]
     return Picture(sample.id, objects, boxes)
+
+
+def find(folder: Path, dataset: str, scenario: str = SCENARIO) -> Path:
+    """The run of a model on this set in this scenario, out of all its runs in ``folder``."""
+    found = []
+    for path in sorted(folder.glob(f"*/{RUN_FILE}")):
+        conditions = json.loads(path.read_text(encoding="utf-8"))
+        if (conditions["dataset"]["name"], conditions["scenario"]) == (dataset, scenario):
+            found.append(path.parent)
+    if len(found) != 1:
+        raise RuntimeError(f"{folder}: {len(found)} runs on {dataset}, need 1 ({scenario})")
+    return found[0]
 
 
 def load(folder: Path) -> tuple[dict[str, Any], list[Picture]]:
