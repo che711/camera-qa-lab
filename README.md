@@ -321,6 +321,13 @@ Show pictures from the computer on the TestCard without saving them on the board
 .venv/bin/python -m stand.detection.show ml/data/coco    # a folder or files
 ```
 
+Find the screen of the TestCard in the camera frame by four AprilTags in its corners, and check that it does not move:
+
+```bash
+.venv/bin/python -m stand.detection.screen                # where the screen is
+.venv/bin/python -m stand.detection.screen --seconds 600  # and how far it moves in 10 minutes
+```
+
 Download COCO pictures with boxes, 1.2 GB: 4000 in `train` for fine-tuning the model and 2133 in `val` only for checking it:
 
 ```bash

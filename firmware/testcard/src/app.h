@@ -14,7 +14,8 @@ extern Preferences prefs;
 enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate };
 static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate"};
 
-static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid"};
+static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid",
+                                       "tags"};
 static const int PICTURE_COUNT = sizeof PICTURES / sizeof PICTURES[0];
 static const int SENT_PICTURE = -1;  // number of the picture sent over the network (keepSent)
 

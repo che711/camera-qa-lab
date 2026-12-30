@@ -272,6 +272,24 @@ static void drawImage(int i) {
   lcd.setRotation(LCD_ROTATION);
 }
 
+static void drawTag(int number, int x, int y, int cell) {
+  lcd.fillRect(x, y, TAG_BORDER * cell, TAG_BORDER * cell, TFT_BLACK);
+  for (int i = 0; i < TAG_BITS; i++)
+    if (tagBitWhite(TAG_CODES[number], i)) lcd.fillRect(x + TAG_BIT_X[i] * cell, y + TAG_BIT_Y[i] * cell, cell, cell, TFT_WHITE);
+}
+
+// The calibration screen: tags 0…3 in the corners of the part that the camera sees, clockwise from the top left one on the
+// upright screen. By them the stand finds a picture in the camera's frame, see stand/detection/screen.py: it knows these
+// sizes too. The margin leaves room for the white border of a tag (one cell) and for a camera that has moved a little.
+static const int CORNER_CELL = 8, CORNER_MARGIN = 16;
+static void drawCornerTags() {
+  const int side = TAG_BORDER * CORNER_CELL, left = CORNER_MARGIN, right = lcd.height() - CORNER_MARGIN - side;
+  const int top = CORNER_MARGIN, bottom = VIEW_H - CORNER_MARGIN - side;
+  const int along[] = {left, right, right, left}, down[] = {top, top, bottom, bottom};
+  lcd.fillScreen(TFT_WHITE);
+  for (int i = 0; i < 4; i++) drawTag(i, VIEW_TOP + down[i], lcd.height() - along[i] - side, CORNER_CELL);
+}
+
 static void drawPicture(int i, bool label) {
   if (i == SENT_PICTURE || i >= PICTURE_COUNT) drawImage(i);
   const int W = lcd.width(), H = lcd.height();
@@ -311,6 +329,7 @@ static void drawPicture(int i, bool label) {
       lcd.fillTriangle(1, 1, 40, 1, 1, 40, TFT_RED);  // corner (0,0)
       break;
     }
+    case 8: drawCornerTags(); break;
   }
   if (!label) return;  // a command from the network gives a clean picture: a caption would get into the camera's frame
   const bool coco = i >= PICTURE_COUNT;
