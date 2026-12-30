@@ -51,10 +51,15 @@ def scenario(change: Change | None = None) -> str:
     return f"{SCENARIO}_{change.name}" if change else SCENARIO
 
 
+def decoded(jpeg: bytes) -> np.ndarray:
+    """RGB, height × width × 3."""
+    image = cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR)
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+
 def shown(path: Path) -> np.ndarray:
     """The picture as the TestCard shows it, RGB."""
-    data = np.frombuffer(coco.for_screen(path.read_bytes()), np.uint8)
-    return cv2.cvtColor(cv2.imdecode(data, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+    return decoded(coco.for_screen(path.read_bytes()))
 
 
 def line(number: int, width: int, height: int, found: list[Detection]) -> dict[str, Any]:
@@ -67,6 +72,11 @@ def line(number: int, width: int, height: int, found: list[Detection]) -> dict[s
             {"class": d.name, "score": round(d.score, 6), "box": list(d.box)} for d in found
         ],
     }
+
+
+def file_model(path: Path) -> dict[str, str]:
+    """The model of the computer for run.json."""
+    return {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
 def dataset_info(name: str, pictures: int) -> dict[str, Any]:
@@ -130,7 +140,7 @@ def run(path: Path, name: str, out: Path = RUNS, change: Change | None = None) -
         "run_id": run_id,
         "commit": stand_commit(),
         "scenario": scenario(change),
-        "model": {"file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()},
+        "model": file_model(path),
         "dataset": dataset_info(name, len(files)),
         "picture": PICTURE,
         **({"change": {"name": change.change, **change.values}} if change else {}),

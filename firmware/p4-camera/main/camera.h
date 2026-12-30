@@ -44,6 +44,16 @@ typedef struct {
     int slot;
 } cam_frame_t;
 
+/* One frame as it came from the sensor, not compressed. */
+typedef struct {
+    uint8_t *data;      /* RGB565, two bytes per pixel, the low byte first; free() it */
+    size_t len;
+    uint32_t id;        /* its number since the start of the camera */
+    int64_t ts_us;      /* as in cam_frame_t */
+    uint16_t width;
+    uint16_t height;
+} cam_raw_t;
+
 typedef struct {
     float capture_fps;  /* frames per second from the sensor */
     float encode_fps;   /* JPEG frames per second (encoded only while somebody is watching) */
@@ -71,5 +81,8 @@ esp_err_t camera_apply(const cam_settings_t *s);
 /* Waits for a frame newer than after_seq (0: any ready one). true if a frame was taken; return it with camera_frame_put. */
 bool camera_frame_get(uint32_t after_seq, TickType_t wait, cam_frame_t *f);
 void camera_frame_put(cam_frame_t *f);
+
+/* A copy of one frame. All of it was exposed after the call: what was on the screen before is not in it. */
+esp_err_t camera_raw_get(TickType_t wait, cam_raw_t *f);
 
 void camera_get_stats(cam_stats_t *st);

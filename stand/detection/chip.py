@@ -18,20 +18,19 @@ table that is printed at the end.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import statistics
 import sys
 import time
 import urllib.request
 from collections import deque
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import closing
 from dataclasses import asdict, dataclass
 from http.client import HTTPException
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 from urllib.error import HTTPError
 
 import numpy as np
@@ -47,6 +46,8 @@ SAME_BOX = 0.5  # boxes of one class that overlap at least this much are the sam
 TIMEOUT_S = 30
 ATTEMPTS = 5  # a full set takes most of an hour, one lost connection must not spoil it
 PAUSE_S = 5  # the camera needs time to notice that nobody waits for its answer
+
+T, R = TypeVar("T"), TypeVar("R")
 
 
 @dataclass(frozen=True)
@@ -108,23 +109,28 @@ def ask_again(camera: str, image: np.ndarray, cores: int) -> Answer:
     raise AssertionError("not reached")
 
 
-def answers(
-    camera: str, files: dict[int, Path], cores: int
-) -> Iterator[tuple[int, np.ndarray, Answer]]:
-    """Picture number, picture, answer. The camera is a picture ahead, so it never waits for us."""
-
-    def one(item: tuple[int, Path]) -> tuple[int, np.ndarray, Answer]:
-        image = run.shown(item[1])
-        return item[0], image, ask_again(camera, image, cores)
-
+def ahead(one: Callable[[T], R], items: Iterable[T]) -> Iterator[R]:
+    """The results of ``one``. It works an item ahead, so the camera never waits for us."""
     with ThreadPoolExecutor(1) as pool:
-        asked: deque[Future[tuple[int, np.ndarray, Answer]]] = deque()
-        for item in files.items():
+        asked: deque[Future[R]] = deque()
+        for item in items:
             asked.append(pool.submit(one, item))
             if len(asked) > 1:
                 yield asked.popleft().result()
         if asked:
             yield asked.popleft().result()
+
+
+def answers(
+    camera: str, files: dict[int, Path], cores: int
+) -> Iterator[tuple[int, np.ndarray, Answer]]:
+    """Picture number, picture, answer."""
+
+    def one(item: tuple[int, Path]) -> tuple[int, np.ndarray, Answer]:
+        image = run.shown(item[1])
+        return item[0], image, ask_again(camera, image, cores)
+
+    return ahead(one, files.items())
 
 
 def running(camera: str) -> dict[str, Any]:
@@ -134,6 +140,11 @@ def running(camera: str) -> dict[str, Any]:
     if not now.get("running") or not now["running"]["detector"]:
         raise RuntimeError(f"no detector runs on the camera: {now.get('problem') or now}")
     return now["slots"][now["active"]]
+
+
+def chip_model(slot: dict[str, Any]) -> dict[str, str]:
+    """The model of the camera for run.json."""
+    return {"file": f"{slot['name']}.espdl", "sha256": slot["sha256"]}
 
 
 def boxes_of_numbers(answer: Answer, width: int, height: int) -> list[Detection]:
@@ -202,49 +213,70 @@ class Difference:
         }
 
 
+class Comparison:
+    """The chip against the computer on the same pictures, one by one."""
+
+    def __init__(self, computer: Detector, cores: int) -> None:
+        self.computer, self.cores = computer, cores
+        self.ms: list[dict[str, float]] = []
+        self.other_input: list[int] = []
+        self.other_boxes: list[int] = []
+        self.outputs = {name: Difference() for name in detector.OUTPUTS}
+        self.both = self.only_chip = self.only_computer = 0
+        self.moved: list[float] = []
+
+    def add(self, number: int, image: np.ndarray, answer: Answer) -> list[Detection]:
+        """``image`` is what the model of the camera got. Returns the answer of the computer."""
+        height, width = image.shape[:2]
+        square = detector.fit(image, detector.place(width, height))
+        given = answer.tensors["input"]
+        expected = np.clip(np.rint(square / 255 / given.step), -128, 127).transpose(2, 0, 1)
+        if (given.numbers[0] != expected).any():
+            self.other_input.append(number)
+        for name, array in zip(detector.OUTPUTS, self.computer.raw(square), strict=True):
+            self.outputs[name].add(answer.tensors[name], array)
+        if not same_boxes(answer.detections, boxes_of_numbers(answer, width, height)):
+            self.other_boxes.append(number)
+        ours = self.computer(image)
+        same = pairs(ours, answer.detections)
+        self.both += len(same)
+        self.only_computer += len(ours) - len(same)
+        self.only_chip += len(answer.detections) - len(same)
+        self.moved += [chip.score - pc.score for pc, chip in same]
+        self.ms.append(answer.ms)
+        return ours
+
+    def result(self) -> dict[str, Any]:
+        """For chip.json and for ``table``."""
+        return {
+            "cores": self.cores,
+            "ms": {s: round(statistics.median(m[s] for m in self.ms), 1) for s in STAGES},
+            "infer_ms_max": max(m["infer"] for m in self.ms),
+            "pictures_with_other_input": self.other_input,
+            "pictures_with_other_boxes": self.other_boxes,
+            "outputs": {name: d.summary() for name, d in self.outputs.items()},
+            "boxes": {
+                "both": self.both,
+                "only_chip": self.only_chip,
+                "only_computer": self.only_computer,
+                "score_change": round(statistics.mean(self.moved), 4) if self.moved else None,
+            },
+        }
+
+
 def compare(
     camera: str, computer: Detector, files: dict[int, Path], cores: int
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Lines of predictions.jsonl and the table."""
-    lines, ms, other_input, other_boxes = [], [], [], []
-    outputs = {name: Difference() for name in detector.OUTPUTS}
-    both, only_chip, only_computer, moved = 0, 0, 0, []
+    lines, comparison = [], Comparison(computer, cores)
     with closing(answers(camera, files, cores)) as source:
         for number, image, answer in source:
+            comparison.add(number, image, answer)
             height, width = image.shape[:2]
-            square = detector.fit(image, detector.place(width, height))
-            given = answer.tensors["input"]
-            expected = np.clip(np.rint(square / 255 / given.step), -128, 127).transpose(2, 0, 1)
-            if (given.numbers[0] != expected).any():
-                other_input.append(number)
-            for name, array in zip(detector.OUTPUTS, computer.raw(square), strict=True):
-                outputs[name].add(answer.tensors[name], array)
-            if not same_boxes(answer.detections, boxes_of_numbers(answer, width, height)):
-                other_boxes.append(number)
-            ours = computer(image)
-            same = pairs(ours, answer.detections)
-            both += len(same)
-            only_computer += len(ours) - len(same)
-            only_chip += len(answer.detections) - len(same)
-            moved += [chip.score - pc.score for pc, chip in same]
-            ms.append(answer.ms)
             lines.append(run.line(number, width, height, answer.detections))
             print(f"\rcamera: {len(lines)} of {len(files)}", end="", flush=True)
     print()
-    return lines, {
-        "cores": cores,
-        "ms": {s: round(statistics.median(m[s] for m in ms), 1) for s in STAGES},
-        "infer_ms_max": max(m["infer"] for m in ms),
-        "pictures_with_other_input": other_input,
-        "pictures_with_other_boxes": other_boxes,
-        "outputs": {name: d.summary() for name, d in outputs.items()},
-        "boxes": {
-            "both": both,
-            "only_chip": only_chip,
-            "only_computer": only_computer,
-            "score_change": round(statistics.mean(moved), 4) if moved else None,
-        },
-    }
+    return lines, comparison.result()
 
 
 def table(result: dict[str, Any], pictures: int) -> str:
@@ -285,11 +317,8 @@ def run_chip(camera: str, name: str, cores: int = 1, out: Path = run.RUNS) -> Pa
         "run_id": run_id,
         "commit": stand_commit(),
         "scenario": SCENARIO,
-        "model": {"file": f"{slot['name']}.espdl", "sha256": slot["sha256"]},
-        "compared_with": {
-            "file": path.name,
-            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-        },
+        "model": chip_model(slot),
+        "compared_with": run.file_model(path),
         "firmware": {"version": firmware["version"], "built": firmware["built"]},
         "dataset": run.dataset_info(name, len(files)),
         "picture": run.PICTURE,

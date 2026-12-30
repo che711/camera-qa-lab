@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network, [half a second per photo](#the-model-on-the-camera). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
+**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). It is measured [where the quality is lost](#where-the-quality-is-lost) on the way from a file to the lens. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -156,7 +156,7 @@ The changes that stopped the model are in bold. No single rule is enough: a mode
 
 **How small a loss the stand notices.** The recall may fall by 3 points, and the check has an error of its own because the photos are chosen by chance. A loss of 1.7 points passed, a loss of 2.8 gave NOT ENOUGH DATA, a loss of 5.6 gave BLOCK.
 
-These numbers are for the model on the computer. The same model compressed for the chip, looking through the lens, will find less: how much less is the question for v0.3.
+These numbers are for the model on the computer. The same model on the chip, looking through the lens, finds less: [how much less](#where-the-quality-is-lost).
 
 ### The model on the camera
 
@@ -164,7 +164,7 @@ The camera runs the same YOLO11n, squeezed to int8: every number of the model ta
 
 - **It sees the same picture.** The camera and the computer prepare the photo in the same way, number for number, in 50 of 50.
 - **It draws the boxes in the same way.** The computer made boxes of the raw numbers of the camera and got the same ones, in 50 of 50.
-- **It finds fewer objects.** 112 boxes were found by both, 31 only by the computer and 2 only by the camera. In people, cars, cats and dogs that is a recall of 53.8 % against 59.4 %. 50 photos with 106 objects are too few for a conclusion, the big sets are next.
+- **It finds fewer objects.** 112 boxes were found by both, 31 only by the computer and 2 only by the camera. In people, cars, cats and dogs that is a recall of 53.8 % against 59.4 %. 50 photos with 106 objects are too few for a conclusion, [600 photos](#where-the-quality-is-lost) say more.
 
 How long one photo takes, the middle of the measurements:
 
@@ -175,7 +175,28 @@ How long one photo takes, the middle of the measurements:
 
 This is the model alone. Preparing the photo and making the boxes add 12 ms, or up to 20 ms with a viewer. With a viewer the second core does not help: it is busy with the video.
 
-<!-- REMINDER: update together with the v0.3 code, then delete. Add the table of the four model measurements (A, B, C, D) and the conclusion about where quality is lost. -->
+#### Where the quality is lost
+
+The same 600 photos go four ways, and the ways differ in one thing at a time. 30 December 2026, people and cars, 1198 objects, recall / precision:
+
+| | Model on the computer | Model on the camera |
+|---|---|---|
+| **photo from a file** | **A** 61.5 % / 82.3 % | **B** 59.0 % / 81.5 % |
+| **through the screen and the lens** | **C** 54.0 % / 85.4 % | **D** 52.8 % / 84.5 % |
+
+**Most of it is lost on the screen and the lens, not on the chip.** The brackets hold the 95 % interval, that is, how much the number could be different on other photos:
+
+| Change | Recall, points |
+|---|---|
+| A → B: the model squeezed for the chip | −2.5 [−3.7, −1.4] |
+| A → C: the screen, the lens and the light | **−7.5** [−9.4, −5.8] |
+| A → D: everything together, as on the device | −8.7 [−10.5, −6.9] |
+| C → D: the squeezed model on the shots | −1.2 [−2.1, −0.2] |
+
+- **The losses do not add up.** A part of what the squeezed model would lose is already lost in the lens.
+- **Small objects suffer most.** From a file the computer finds 8.6 % of them, through the lens 4.1 %. Of the large ones it finds 86.6 % and 78.9 %.
+- **The stand repeats itself.** Two runs in a row gave a recall of 53.8 % and 54.3 % on the computer, 53.2 % and 52.5 % on the camera. More than 2 points apart would mean that the stand has to be repaired first. The table is counted over both runs.
+- **It is a photo of a screen,** not of a real street, and the lens looks at it from close by.
 
 ### What the stand does not check
 
@@ -273,7 +294,7 @@ make hil-camera   # settings, update, restart and the ML model: no sudo, about 4
 | update over the network | the update is installed and confirmed; a new firmware that restarts too early is rolled back; a wrong password, a wrong or damaged file and a broken upload do no harm |
 | restart | the camera comes back by itself with the same settings and video |
 | ML model slots | a switch to another model survives a restart, and the way back works; a wrong password, a wrong or damaged file, a broken upload and a write over the active model do no harm; a model that gives wrong answers is not switched on, and after a model that crashes the camera the previous one goes on working |
-| ML model | the camera runs the model from [models.yaml](scenarios/detection/models.yaml), and its answer to the test picture matches the reference number for number; it finds a drawn stop sign; a picture of a wrong size is refused |
+| ML model | the camera runs the model from [models.yaml](scenarios/detection/models.yaml), and its answer to the test picture matches the reference number for number; it finds a drawn stop sign; a picture of a wrong size is refused; the model gets exactly the frame that the camera then gives to the computer; the video and the API go on while the model runs |
 | bad network | the longest pause at 2 % packet loss |
 
 The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
@@ -319,6 +340,20 @@ Show pictures from the computer on the TestCard without saving them on the board
 
 ```bash
 .venv/bin/python -m stand.detection.show ml/data/coco    # a folder or files
+```
+
+Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
+
+```bash
+.venv/bin/python -m stand.detection.camera                        # --dataset smoke-v1: 50 photos, to see that it works
+```
+
+The run does not count if the screen moved by more than 2 pixels of the frame, if the frame shows another photo or if somebody changed the settings of the boards. Then put the four measurements side by side and see where the quality is lost. With the folders of two runs in a row the stand is checked too: their recall may differ by 2 points at most:
+
+```bash
+.venv/bin/python -m stand.detection.run --dataset hil-v1          # A: a photo from a file, the computer
+.venv/bin/python -m stand.detection.chip --dataset hil-v1         # B: a photo from a file, the camera
+.venv/bin/python -m stand.detection.losses out/detection/<run A> out/detection/<run B> out/detection/<run 1>_camera_{pc,chip} out/detection/<run 2>_camera_{pc,chip}
 ```
 
 Find the screen of the TestCard in the camera frame by four AprilTags in its corners, and check that it does not move:
@@ -382,6 +417,14 @@ Find objects in any photo:
 ```bash
 ffmpeg -i photo.jpg -vf scale=640:480 -f rawvideo -pix_fmt rgb24 photo.rgb
 curl --data-binary @photo.rgb "http://p4cam.local/api/detect/image?w=640&h=480"
+```
+
+Find objects in what the camera sees now, in the whole frame or in a part of it, and take the same frame without compression, RGB565:
+
+```bash
+curl -X POST http://p4cam.local/api/detect/capture                          # the answer has frame_id
+curl -X POST "http://p4cam.local/api/detect/capture?x=80&y=160&w=610&h=310"
+curl -o frame.rgb565 "http://p4cam.local/api/detect/frame?id=<frame_id>"    # only the last frame is kept
 ```
 
 The slots appeared in firmware 1.4.0 together with a new partition table, and the table is not updated over the network. If `/api/model` answers with an empty `slots` list, flash the table once by cable; the settings and the firmware stay in place:

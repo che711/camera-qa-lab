@@ -105,6 +105,14 @@ class Camera:
         except HTTPError as e:
             return e.code, json.loads(e.read())
 
+    def data(self, path: str, body: bytes | None = None) -> bytes:
+        """An answer that is not only JSON: raw numbers of the model, a frame."""
+        with urllib.request.urlopen(self.url + path, body, timeout=UPLOAD_TIMEOUT_S) as response:
+            answer = response.read()
+        asked = f"{'GET' if body is None else 'POST'} {path}{_sent(body)}"
+        log.info("%s → %d bytes", asked, len(answer))
+        return answer
+
     def status(self) -> dict[str, Any]:
         return self.call("/api/status")[1]
 

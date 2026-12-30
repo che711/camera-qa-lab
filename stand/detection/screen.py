@@ -42,6 +42,7 @@ MAX_SHIFT_PX = 2.0  # pixels of the frame, about one pixel of the screen
 MAX_ERROR_PX = 1.0  # usually 0.3
 SETTLE_S = 0.5  # the frame that the camera is sending may be from before the change
 SHOT = Path("out/detection/screen.jpg")
+PLACE_FILE = "screen.json"
 
 
 def _places() -> np.ndarray:
@@ -72,15 +73,27 @@ class Place:
         half = self.size[0] / 2
         return _project(self.numbers, _scaled(points)) * half + np.array(self.size) / 2
 
-    def picture(self, width: int, height: int, points: Any = None) -> np.ndarray:
-        """Points of a picture that is on the screen → the frame. By default its four corners.
+    def to_screen(self, points: Any) -> np.ndarray:
+        """Points of the frame → the same points of the screen: ``to_frame`` backwards."""
+        seen = np.asarray(points, float).reshape(-1, 2) - np.array(self.size) / 2
+        seen = flat = seen / (self.size[0] / 2)
+        # How far the lens pulled a point depends on where it was before, so in steps: 0.1, 0.001…
+        for _ in range(6):
+            flat = seen / (1 - self.numbers[8] * (flat**2).sum(axis=1, keepdims=True))
+        back = np.linalg.inv(np.append(self.numbers[:8], 1).reshape(3, 3))
+        turned = np.column_stack([flat, np.ones(len(flat))]) @ back.T
+        half = np.array(coco.VIEW) / 2
+        return turned[:, :2] / turned[:, 2:] * half[1] + half
 
-        The TestCard puts a picture in the middle: drawJpeg in the firmware.
-        """
+    def picture(self, width: int, height: int, points: Any = None) -> np.ndarray:
+        """Points of a picture that is on the screen → the frame. By default its four corners."""
         if points is None:
             points = [(0, 0), (width, 0), (width, height), (0, height)]
-        start = (coco.VIEW[0] - width + 1) // 2, (coco.VIEW[1] - height) // 2
-        return self.to_frame(np.asarray(points, float) + start)
+        return self.to_frame(np.asarray(points, float) + corner(width, height))
+
+    def to_picture(self, width: int, height: int, points: Any) -> np.ndarray:
+        """Points of the frame → points of a picture that is on the screen."""
+        return self.to_screen(points) - corner(width, height)
 
     @property
     def scale(self) -> float:
@@ -94,6 +107,14 @@ class Place:
         """How far the visible part of the screen sticks out of the frame, 0: all of it is there."""
         corners = self.picture(*coco.VIEW)
         return max(0.0, float(-corners.min()), float((corners - self.size).max()))
+
+
+def corner(width: int, height: int) -> tuple[int, int]:
+    """Where the top left corner of a picture is on the screen.
+
+    The TestCard puts a picture in the middle: drawJpeg in the firmware.
+    """
+    return (coco.VIEW[0] - width + 1) // 2, (coco.VIEW[1] - height) // 2
 
 
 def _scaled(points: Any) -> np.ndarray:
@@ -135,6 +156,18 @@ def _fit(tags: np.ndarray, size: tuple[int, int]) -> tuple[np.ndarray, float]:
         numbers = numbers + np.linalg.lstsq(slope, left(numbers), rcond=None)[0]
     apart = left(numbers).reshape(-1, 2) * half
     return numbers[:9], float(np.sqrt((apart**2).sum(axis=1).mean()))
+
+
+def save(place: Place, folder: Path) -> None:
+    """Without this the frames of a run say nothing about where the picture is in them."""
+    facts = {"size": place.size, "tags": place.tags.round(3).tolist()}
+    (folder / PLACE_FILE).write_text(json.dumps(facts) + "\n", encoding="utf-8")
+
+
+def saved(folder: Path) -> Place:
+    facts = json.loads((folder / PLACE_FILE).read_text(encoding="utf-8"))
+    size, tags = tuple(facts["size"]), np.array(facts["tags"])
+    return Place(size, tags, *_fit(tags, size))
 
 
 def find(frame: np.ndarray) -> Place:
