@@ -1,10 +1,15 @@
 """The ML model on the camera, on hardware: it runs, counts right and finds an object.
 
-The pictures go to the camera over the network, its lens is not used. How well the model finds
-objects is measured apart, on many pictures: ``stand.detection.chip``.
+Most of the pictures go to the camera over the network, its lens is not used. How well the model
+finds objects is measured apart, on many pictures: ``stand.detection.chip`` and
+``stand.detection.camera``.
 """
 
 from __future__ import annotations
+
+import json
+import time
+from itertools import pairwise
 
 import allure
 import cv2
@@ -12,12 +17,16 @@ import numpy as np
 import pytest
 
 from stand.detection import metrics, model
+from stand.detection.camera import Part, rgb
 from stand.video.camera import UPLOAD_TIMEOUT_S, Camera, detect_path
 from stand.video.report import step
+from stand.video.viewer.mjpeg import Recorder
 
 pytestmark = allure.feature("ML model")
 
 SIGN = (92, 23, 229, 160)  # where the model on the computer sees it, certainty 0.95
+CAPTURE = "/api/detect/capture"
+MAX_PAUSE_S = 1.0  # in the video while the model runs; usually 0.1
 
 
 def stop_sign() -> np.ndarray:
@@ -110,3 +119,72 @@ def test_refuses_picture(detector: Camera, what: str, path: str, size: int) -> N
         assert code == 400
     with step("the camera did not restart"):
         assert detector.status()["uptime_s"] >= uptime_s
+
+
+@allure.title("The model sees the same frame that the camera gives to the computer")
+def test_frame_of_the_model(detector: Camera, testcard_on: None) -> None:
+    part = Part(150, 250, 500, 300)
+    head, _, numbers = detector.data(f"{CAPTURE}?{part.query}&raw=1", b"").partition(b"\n")
+    facts = json.loads(head)
+    frame = detector.data(f"/api/detect/frame?id={facts['frame_id']}")
+    with step("there is a picture in the frame"):
+        cut = part.of(rgb(frame, facts["width"], facts["height"]))
+        assert cut.std() > 10, "does the camera see the TestCard?"
+    # The computer cuts the same part out and sends it back as an ordinary picture.
+    path = f"{detect_path(part.w, part.h)}&raw=1"
+    head, _, expected = detector.data(path, cut.tobytes()).partition(b"\n")
+    with step("the raw numbers of the model are the same, one for one"):
+        assert numbers == expected
+    with step("the boxes are the same, but counted from the corner of the whole frame"):
+        shift = (part.x, part.y, part.x, part.y)
+        boxes = [np.add(d["box"], shift).tolist() for d in json.loads(head)["detections"]]
+        assert [d["box"] for d in facts["detections"]] == boxes
+
+
+@allure.title("Only the last frame is kept, and every request takes a new one")
+def test_last_frame(detector: Camera) -> None:
+    first, second = (detector.call(CAPTURE, b"")[1] for _ in range(2))
+    with step("the second frame is later than the first one"):
+        assert second["frame_id"] > first["frame_id"]
+        assert second["camera_us"] > first["camera_us"]
+    with step("the model got the whole frame, nothing else was asked for"):
+        assert second["part"] == [0, 0, second["width"], second["height"]]
+    with step("the first frame is gone"):
+        assert detector.call(f"/api/detect/frame?id={first['frame_id']}")[0] == 404
+    with step("the second one is there, whole"):
+        frame = detector.data(f"/api/detect/frame?id={second['frame_id']}")
+        assert len(frame) == second["width"] * second["height"] * 2
+
+
+@allure.title("Refuses {what}")
+@pytest.mark.parametrize(
+    ("what", "query"),
+    [
+        ("a part without its height", "x=0&y=0&w=300"),
+        ("a part that sticks out to the right", "x=501&y=0&w=300&h=300"),
+        ("a part that sticks out at the bottom", "x=0&y=501&w=300&h=300"),
+        ("a part that begins outside", "x=-1&y=0&w=300&h=300"),
+        ("a part 16 pixels wide", "x=0&y=0&w=16&h=300"),
+    ],
+)
+def test_refuses_part(detector: Camera, what: str, query: str) -> None:
+    detector.change({"mode": {"width": 800, "height": 800, "fps": 50}})
+    code, answer = detector.call(f"{CAPTURE}?{query}", b"")
+    with step(f"answer: {code}, {answer}"):
+        assert code == 400
+
+
+@allure.title("The video and the API go on while the model runs")
+def test_video_goes_on(detector: Camera) -> None:
+    with Recorder(detector.url) as recorder:
+        time.sleep(1)
+        start = time.time_ns() // 1000
+        for _ in range(3):
+            assert detector.call(CAPTURE, b"")[0] == 200
+            detector.status()
+        end = time.time_ns() // 1000
+    during = [f.arrived_us for f in recorder.frames if start <= f.arrived_us <= end]
+    pauses = [(b - a) / 1e6 for a, b in pairwise([start, *during, end])]
+    with step(f"{len(during)} frames in {(end - start) / 1e6:.1f} s, pause {max(pauses):.2f} s"):
+        assert recorder.breaks == 0
+        assert max(pauses) < MAX_PAUSE_S

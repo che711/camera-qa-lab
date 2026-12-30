@@ -10,7 +10,7 @@ import json
 import threading
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qsl, urlsplit
 
@@ -58,7 +58,10 @@ class FakeCamera(ThreadingHTTPServer):
         real = slot("yolo", b"EDL2 a real model")
         self.models = [real | {"sha256": CHIP.sha256, "answer": CHIP.answer}, None]
         self.files, self.active = [b"", b""], 0
-        self.answers = self.loads = 0
+        self.answers = self.loads = self.frame_id = 0
+        self.frame: np.ndarray | None = None  # BGR, the one that the model saw last
+        self.video = threading.Event()
+        self.video.set()
 
     def restart(self, slot: str | None = None) -> None:
         """Goes down for a moment; with ``slot`` it starts the new firmware from there."""
@@ -97,7 +100,7 @@ class FakeCamera(ThreadingHTTPServer):
         self.settings = self.shot = new
         return None
 
-    def jpeg(self) -> bytes:
+    def picture(self) -> np.ndarray:
         shot, mode = self.shot, self.shot["mode"]
         rows, columns = np.mgrid[0 : mode["height"], 0 : mode["width"]]
         picture = np.dstack([columns // 6, rows // 6, (columns * rows) // 5000]).astype(np.uint8)
@@ -108,8 +111,11 @@ class FakeCamera(ThreadingHTTPServer):
             picture = picture[::-1]
         if shot["hmirror"]:
             picture = picture[:, ::-1]
-        quality = [cv2.IMWRITE_JPEG_QUALITY, shot["quality"]]
-        return cv2.imencode(".jpg", np.ascontiguousarray(picture), quality)[1].tobytes()
+        return np.ascontiguousarray(picture)
+
+    def jpeg(self) -> bytes:
+        quality = [cv2.IMWRITE_JPEG_QUALITY, self.shot["quality"]]
+        return cv2.imencode(".jpg", self.picture(), quality)[1].tobytes()
 
     def take_model(self, wanted: dict, body: bytes, length: int) -> tuple[str | None, int]:
         """The reason for a refusal or None, and the code of the answer."""
@@ -176,6 +182,37 @@ class FakeCamera(ThreadingHTTPServer):
                 found = []
         return {"ms": {"pre": 5.6, "infer": 467.2, "post": 5.5}, "detections": found}, 200
 
+    def capture(self, query: dict) -> tuple[dict, bytes, int]:
+        """The answer, the raw numbers of the model and the code."""
+        frame, self.frame_id = self.picture(), self.frame_id + 3
+        height, width = frame.shape[:2]
+        x, y, w, h = (int(query.get(k, -1)) for k in "xywh") if query else (0, 0, width, height)
+        wide = x + w > width and self.fault != "takes a part that sticks out"
+        if wide or x < 0 or y < 0 or y + h > height or min(w, h) < 32:
+            return {"error": "x, y, w and h: a part of the frame"}, b"", 400
+        if self.fault == "video stops for the model":
+            self.video.clear()
+            time.sleep(1.2)
+            self.video.set()
+        self.frame = frame[::-1] if self.fault == "gives another frame" else frame
+        colours = cv2.cvtColor(frame[max(y, 0) :][:h, max(x, 0) :][:, :w], cv2.COLOR_BGR2RGB)
+        numbers = numbers_of((colours & (0xF8, 0xFC, 0xF8)).astype(np.uint8).tobytes())
+        left, top, right, bottom = SIGN
+        box = [left + x, top + y, right + x, bottom + y]
+        facts = {"frame_id": self.frame_id, "camera_us": self.frame_id * 29_000}
+        facts |= {"width": width, "height": height, "part": [x, y, w, h]}
+        found = [{"class": "stop sign", "score": 0.9, "box": box}]
+        return facts | {"detections": found}, numbers, 200
+
+    def raw_frame(self) -> bytes:
+        b, g, r = self.frame.astype(np.uint16).transpose(2, 0, 1)
+        return ((r >> 3) << 11 | (g >> 2) << 5 | b >> 3).astype("<u2").tobytes()
+
+
+def numbers_of(rgb: bytes) -> bytes:
+    """Instead of the raw numbers of a model: another picture gives other ones."""
+    return hashlib.sha256(rgb).digest()
+
 
 def slot(name: str, body: bytes) -> dict:
     sha256 = hashlib.sha256(body).hexdigest()
@@ -210,6 +247,12 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(self.settings())
         elif self.path == "/api/model":
             self.answer(camera.model_state())
+        elif self.path == "/stream":
+            self.stream()
+        elif self.path.startswith("/api/detect/frame"):
+            wanted = self.path.partition("id=")[2]
+            kept = camera.fault == "gives any frame" or wanted == str(camera.frame_id)
+            self.answer(*((camera.raw_frame(),) if kept else ({"error": "no such frame"}, 404)))
         elif self.path.startswith("/api/frames"):
             self.answer({"running": True})
         else:
@@ -225,6 +268,20 @@ class Handler(BaseHTTPRequestHandler):
                     "net": {"wifi": {"ssid": WIFI, "ip": "192.168.1.50"}},
                 }
             )
+
+    def with_numbers(self, value: dict, numbers: bytes, code: int, raw: object) -> None:
+        self.answer(json.dumps(value).encode() + b"\n" + numbers if raw else value, code)
+
+    def stream(self) -> None:
+        jpeg = self.server.jpeg()
+        self.send_response(200)
+        self.end_headers()
+        with suppress(OSError):  # the viewer has left
+            for n in range(1, 1000):
+                self.server.video.wait()
+                head = f"Content-Length: {len(jpeg)}\r\nX-Seq: {n}\r\nX-Timestamp-Us: {n * 30_000}"
+                self.wfile.write(f"\r\n--frame\r\n{head}\r\n\r\n".encode() + jpeg)
+                time.sleep(0.03)
 
     def settings(self) -> dict:
         now = dict(self.server.settings)
@@ -259,7 +316,11 @@ class Handler(BaseHTTPRequestHandler):
             if done := camera.activate(int(query["slot"])):
                 self.model(*done)
         elif path == "/api/detect/image":
-            self.answer(*camera.detect(query, body))
+            value, code = camera.detect(query, body)
+            self.with_numbers(value, numbers_of(body), code, "raw" in query)
+        elif path == "/api/detect/capture":
+            raw = query.pop("raw", None)
+            self.with_numbers(*camera.capture(query), raw)
         elif self.path == "/api/settings":
             try:
                 error = camera.change(json.loads(body))

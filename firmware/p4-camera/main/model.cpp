@@ -160,16 +160,21 @@ static size_t raw_size(Loaded &l)
     return sum;
 }
 
-static void detect(Loaded &l, const uint8_t *rgb, int width, int height, int cores, model_answer_t *out)
+static void detect(Loaded &l, const model_picture_t &p, int cores, model_answer_t *out)
 {
     dl::image::img_t picture = {};
-    picture.data = const_cast<uint8_t *>(rgb);
-    picture.width = width;
-    picture.height = height;
-    picture.pix_type = dl::image::DL_IMAGE_PIX_TYPE_RGB888;
+    picture.data = const_cast<uint8_t *>(p.data);
+    picture.width = p.width;
+    picture.height = p.height;
+    /* 5 and 6 bits of a colour become 8, the new low bits are zeros. The computer does the same, camera.py. */
+    picture.pix_type = p.rgb565 ? dl::image::DL_IMAGE_PIX_TYPE_RGB565LE : dl::image::DL_IMAGE_PIX_TYPE_RGB888;
+    std::vector<int> part;
+    if (p.w) {
+        part = {p.x, p.y, p.x + p.w, p.y + p.h};
+    }
 
     int64_t t0 = esp_timer_get_time();
-    l.pre->preprocess(picture);
+    l.pre->preprocess(picture, part);
     out->pre_ms = ms_since(t0);
 
     out->raw_bytes = 0;
@@ -182,7 +187,9 @@ static void detect(Loaded &l, const uint8_t *rgb, int width, int height, int cor
     t0 = esp_timer_get_time();
     l.post->clear_result();
     l.post->postprocess();
-    std::list<dl::detect::result_t> &found = l.post->get_result(width, height);
+    /* the library counts the boxes from the corner of the part */
+    std::list<dl::detect::result_t> &found =
+        p.w ? l.post->get_result(p.w, p.h) : l.post->get_result(p.width, p.height);
     out->post_ms = ms_since(t0);
 
     out->count = 0;
@@ -197,7 +204,7 @@ static void detect(Loaded &l, const uint8_t *rgb, int width, int height, int cor
         b.name = NAMES[r.category];
         b.score = r.score;
         for (int i = 0; i < 4; i++) {
-            b.box[i] = r.box[i];
+            b.box[i] = r.box[i] + (p.w ? (i % 2 ? p.y : p.x) : 0);
         }
     }
     for (int i = 0; i < 6; i++) {
@@ -205,17 +212,16 @@ static void detect(Loaded &l, const uint8_t *rgb, int width, int height, int cor
     }
 }
 
-esp_err_t model_detect(const uint8_t *rgb, int width, int height, int cores, bool raw, model_answer_t *out,
-                       const char **msg)
+esp_err_t model_detect(const model_picture_t *picture, int cores, bool raw, model_answer_t *out, const char **msg)
 {
     struct Args {
-        const uint8_t *rgb;
-        int width, height, cores;
+        const model_picture_t *picture;
+        int cores;
         bool raw;
         model_answer_t *out;
         esp_err_t err;
         const char *msg;
-    } args = {rgb, width, height, cores, raw, out, ESP_OK, NULL};
+    } args = {picture, cores, raw, out, ESP_OK, NULL};
     *out = {};
 
     xSemaphoreTake(s_busy, portMAX_DELAY);
@@ -232,7 +238,7 @@ esp_err_t model_detect(const uint8_t *rgb, int width, int height, int cores, boo
                 a->msg = "out of memory";
                 return;
             }
-            detect(*s_loaded, a->rgb, a->width, a->height, a->cores, a->out);
+            detect(*s_loaded, *a->picture, a->cores, a->out);
         },
         &args);
     xSemaphoreGive(s_busy);
@@ -319,7 +325,11 @@ static esp_err_t test_answer(Loaded &l, char *hex)
     draw_test_picture(rgb.get());
     model_answer_t answer = {};
     answer.raw = raw.get();
-    detect(l, rgb.get(), TEST_WIDTH, TEST_HEIGHT, 1, &answer);
+    model_picture_t picture = {};
+    picture.data = rgb.get();
+    picture.width = TEST_WIDTH;
+    picture.height = TEST_HEIGHT;
+    detect(l, picture, 1, &answer);
 
     uint8_t sum[32];
     size_t len = 0;

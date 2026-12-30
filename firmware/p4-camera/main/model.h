@@ -16,10 +16,18 @@ extern "C" {
 #define MODEL_SIDE_MAX 1920
 #define MODEL_PIXELS_MAX (1920 * 1080) /* a bigger picture does not fit into the memory next to the model */
 
+/* A picture and the part of it that the model gets. */
+typedef struct {
+    const uint8_t *data;
+    int width, height;
+    bool rgb565;    /* two bytes per pixel, the low byte first: a frame of the camera. false: RGB888 */
+    int x, y, w, h; /* the part; w = 0: the whole picture */
+} model_picture_t;
+
 typedef struct {
     const char *name; /* the class: "person", "car", ... */
     float score;
-    int box[4];       /* left, top, right, bottom in pixels of the picture */
+    int box[4];       /* left, top, right, bottom in pixels of the whole picture */
 } model_box_t;
 
 /* Raw numbers of the model, before boxes are made of them. The real value is number * 2^exponent. */
@@ -64,10 +72,9 @@ esp_err_t model_load(const char *partition, const char *reference, const char **
 
 void model_get_state(model_state_t *out);
 
-/* Finds objects in a picture, RGB888, sides from MODEL_SIDE_MIN to MODEL_SIDE_MAX,
- * not more than MODEL_PIXELS_MAX in all. cores: 1 or 2. */
-esp_err_t model_detect(const uint8_t *rgb, int width, int height, int cores, bool raw, model_answer_t *out,
-                       const char **msg);
+/* Finds objects in a picture. The part for the model lies inside the picture, its sides are from MODEL_SIDE_MIN to
+ * MODEL_SIDE_MAX. cores: 1 or 2. */
+esp_err_t model_detect(const model_picture_t *picture, int cores, bool raw, model_answer_t *out, const char **msg);
 
 #ifdef __cplusplus
 }

@@ -99,6 +99,14 @@ def test_picture_stands_where_the_firmware_draws_it(frame):
     assert np.allclose(place.picture(276, 368, [(10, 20)]), place.to_frame([(32, 20)]))
 
 
+def test_way_back_from_the_frame(frame):
+    place = screen.find(frame)
+    points = np.array([(0, 0), (320, 0), (17.5, 340), (160, 184), (320, 368)], float)
+    assert np.allclose(place.to_screen(place.to_frame(points)), points, atol=1e-4)
+    in_frame = place.picture(276, 368, [(10, 20)])
+    assert np.allclose(place.to_picture(276, 368, in_frame), [(10, 20)], atol=1e-4)
+
+
 def test_shows_the_tags_before_it_looks(frame, monkeypatch):
     calls, picture = [], "tags"
 

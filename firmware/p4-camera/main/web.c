@@ -22,6 +22,11 @@
  *   POST /api/detect/image?w=480&h=320   finds objects in the picture from the body, RGB888: the boxes and the time of
  *                                    every step. &cores=2: count on both cores. &raw=1: the same JSON, a line break and
  *                                    the numbers of the model, int8, in the order of "tensors"
+ *   POST /api/detect/capture         takes a frame and finds objects in it. The frame is exposed after the request.
+ *                                    ?x=10&y=20&w=700&h=460: only in this part of the frame; the boxes are still in
+ *                                    pixels of the whole frame. &cores and &raw as above
+ *   GET  /api/detect/frame?id=N      the same frame, not compressed: width * height * 2 bytes, RGB565, the low byte
+ *                                    first. Only the last frame is kept, until the next request to the model
  *
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
@@ -1155,7 +1160,16 @@ static esp_err_t model_post_handler(httpd_req_t *req)
 
 /* One picture or one change of the model at a time: each needs megabytes, together they may not fit. */
 static atomic_bool s_model_busy;
-#define MODEL_BUSY "the model is busy: another picture is being processed or the model is being changed"
+#define MODEL_BUSY "the model is busy: another picture is being processed or sent, or the model is being changed"
+
+/* The frame of the last /api/detect/capture, data is NULL if there is none. Belongs to the one who took s_model_busy. */
+static cam_raw_t s_frame;
+
+static void forget_frame(void)
+{
+    free(s_frame.data);
+    s_frame = (cam_raw_t) {0};
+}
 
 /* Loading and the first run take about two seconds. */
 static esp_err_t activate_job(httpd_req_t *req, cJSON *body)
@@ -1167,6 +1181,7 @@ static esp_err_t activate_job(httpd_req_t *req, cJSON *body)
         atomic_store(&s_updating, false);
         return upload_refuse(req, "409 Conflict", MODEL_BUSY);
     }
+    forget_frame(); /* loading needs its memory */
     const char *msg = NULL;
     esp_err_t err = model_activate(query_slot(req), &msg);
     atomic_store(&s_model_busy, false);
@@ -1196,9 +1211,17 @@ static double tenths(float v)
     return lroundf(v * 10) / 10.0;
 }
 
-static cJSON *answer_json(const model_answer_t *a)
+/* part: what the model got of s_frame; NULL if the picture came over the network. */
+static cJSON *answer_json(const model_answer_t *a, const model_picture_t *part)
 {
     cJSON *root = cJSON_CreateObject();
+    if (part) {
+        cJSON_AddNumberToObject(root, "frame_id", s_frame.id);
+        cJSON_AddNumberToObject(root, "camera_us", (double)s_frame.ts_us);
+        cJSON_AddNumberToObject(root, "width", s_frame.width);
+        cJSON_AddNumberToObject(root, "height", s_frame.height);
+        cJSON_AddItemToObject(root, "part", cJSON_CreateIntArray((const int[]) {part->x, part->y, part->w, part->h}, 4));
+    }
     model_slot_t m;
     model_slot_get(model_active(), &m);
     cJSON_AddStringToObject(root, "model_sha256", m.sha256);
@@ -1227,9 +1250,9 @@ static cJSON *answer_json(const model_answer_t *a)
     return root;
 }
 
-static esp_err_t send_raw(httpd_req_t *req, const model_answer_t *a)
+static esp_err_t send_raw(httpd_req_t *req, const model_answer_t *a, const model_picture_t *part)
 {
-    cJSON *root = answer_json(a);
+    cJSON *root = answer_json(a, part);
     char *txt = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     if (!txt) {
@@ -1245,9 +1268,25 @@ static esp_err_t send_raw(httpd_req_t *req, const model_answer_t *a)
     return err;
 }
 
+/* Runs the model and sends its answer. */
+static esp_err_t detect_and_reply(httpd_req_t *req, const model_picture_t *picture, bool is_frame)
+{
+    model_answer_t answer;
+    const char *msg = NULL;
+    int cores = query_number(req, "cores") == 2 ? 2 : 1;
+    esp_err_t err = model_detect(picture, cores, query_number(req, "raw") == 1, &answer, &msg);
+    if (err != ESP_OK) {
+        return upload_refuse(req, error_status(err), msg);
+    }
+    const model_picture_t *part = is_frame ? picture : NULL;
+    err = answer.raw ? send_raw(req, &answer, part) : send_json(req, answer_json(&answer, part));
+    free(answer.raw);
+    return err;
+}
+
 static esp_err_t detect_picture(httpd_req_t *req)
 {
-    int w = query_number(req, "w"), h = query_number(req, "h"), cores = query_number(req, "cores");
+    int w = query_number(req, "w"), h = query_number(req, "h");
     if (w < MODEL_SIDE_MIN || w > MODEL_SIDE_MAX || h < MODEL_SIDE_MIN || h > MODEL_SIDE_MAX) {
         return upload_refuse(req, "400 Bad Request", "w and h: the size of the picture, from 32 to 1920");
     }
@@ -1266,15 +1305,9 @@ static esp_err_t detect_picture(httpd_req_t *req)
         free(rgb);
         return ESP_FAIL; /* there is nobody to answer to */
     }
-    model_answer_t answer;
-    const char *msg = NULL;
-    esp_err_t err = model_detect(rgb, w, h, cores == 2 ? 2 : 1, query_number(req, "raw") == 1, &answer, &msg);
+    model_picture_t picture = {.data = rgb, .width = w, .height = h};
+    esp_err_t err = detect_and_reply(req, &picture, false);
     free(rgb);
-    if (err != ESP_OK) {
-        return upload_refuse(req, error_status(err), msg);
-    }
-    err = answer.raw ? send_raw(req, &answer) : send_json(req, answer_json(&answer));
-    free(answer.raw);
     return err;
 }
 
@@ -1283,6 +1316,7 @@ static esp_err_t detect_job(httpd_req_t *req, cJSON *body)
     if (atomic_exchange(&s_model_busy, true)) {
         return upload_refuse(req, "409 Conflict", MODEL_BUSY);
     }
+    forget_frame(); /* a big picture needs its memory */
     esp_err_t err = detect_picture(req);
     atomic_store(&s_model_busy, false);
     return err;
@@ -1291,6 +1325,86 @@ static esp_err_t detect_job(httpd_req_t *req, cJSON *body)
 static esp_err_t detect_image_handler(httpd_req_t *req)
 {
     return run_slow(req, detect_job);
+}
+
+/* Reads which part of s_frame the model must get. false: such a part does not exist. */
+static bool query_part(httpd_req_t *req, model_picture_t *p)
+{
+    static const char *const names[] = {"x", "y", "w", "h"};
+    int v[4], given = 0;
+    char text[8];
+    for (int i = 0; i < 4; i++) {
+        given += query_field(req, names[i], text, sizeof(text))[0] != 0;
+        v[i] = query_number(req, names[i]);
+    }
+    if (!given) {
+        v[0] = v[1] = 0;
+        v[2] = p->width;
+        v[3] = p->height;
+    }
+    p->x = v[0];
+    p->y = v[1];
+    p->w = v[2];
+    p->h = v[3];
+    return p->x >= 0 && p->y >= 0 && p->w >= MODEL_SIDE_MIN && p->h >= MODEL_SIDE_MIN && p->x + p->w <= p->width &&
+           p->y + p->h <= p->height;
+}
+
+static esp_err_t detect_frame(httpd_req_t *req)
+{
+    forget_frame();
+    esp_err_t err = camera_raw_get(pdMS_TO_TICKS(3000), &s_frame);
+    if (err != ESP_OK) {
+        return upload_refuse(req, "503 Service Unavailable", err == ESP_ERR_NO_MEM ? "out of memory" : "no frame");
+    }
+    model_picture_t picture = {.data = s_frame.data, .width = s_frame.width, .height = s_frame.height, .rgb565 = true};
+    if (!query_part(req, &picture)) {
+        char msg[128];
+        snprintf(msg, sizeof(msg), "x, y, w and h: a part of the frame, %dx%d, with sides from %d", picture.width,
+                 picture.height, MODEL_SIDE_MIN);
+        return upload_refuse(req, "400 Bad Request", msg);
+    }
+    return detect_and_reply(req, &picture, true);
+}
+
+static esp_err_t detect_capture_job(httpd_req_t *req, cJSON *body)
+{
+    if (atomic_exchange(&s_model_busy, true)) {
+        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    }
+    esp_err_t err = detect_frame(req);
+    atomic_store(&s_model_busy, false);
+    return err;
+}
+
+static esp_err_t detect_capture_handler(httpd_req_t *req)
+{
+    return run_slow(req, detect_capture_job);
+}
+
+/* A frame takes a second or more over Wi-Fi. */
+static esp_err_t frame_job(httpd_req_t *req, cJSON *body)
+{
+    if (atomic_exchange(&s_model_busy, true)) {
+        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    }
+    char id[16];
+    unsigned long wanted = strtoul(query_field(req, "id", id, sizeof(id)), NULL, 10);
+    esp_err_t err;
+    if (!s_frame.data || !id[0] || wanted != s_frame.id) {
+        err = upload_refuse(req, "404 Not Found", "no such frame: only the last one is kept");
+    } else {
+        httpd_resp_set_type(req, "application/octet-stream");
+        httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        err = httpd_resp_send(req, (const char *)s_frame.data, s_frame.len);
+    }
+    atomic_store(&s_model_busy, false);
+    return err;
+}
+
+static esp_err_t frame_handler(httpd_req_t *req)
+{
+    return run_slow(req, frame_job);
 }
 
 esp_err_t web_start(void)
@@ -1323,6 +1437,8 @@ esp_err_t web_start(void)
         {.uri = "/api/model", .method = HTTP_POST, .handler = model_post_handler},
         {.uri = "/api/model/activate", .method = HTTP_POST, .handler = model_activate_handler},
         {.uri = "/api/detect/image", .method = HTTP_POST, .handler = detect_image_handler},
+        {.uri = "/api/detect/capture", .method = HTTP_POST, .handler = detect_capture_handler},
+        {.uri = "/api/detect/frame", .method = HTTP_GET, .handler = frame_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},

@@ -4,6 +4,7 @@
  * A single capture task owns /dev/video0: it takes the frames, encodes them to JPEG and puts them into
  * a ring of JPEG_SLOTS buffers. Viewers (the HTTP stream, a snapshot) take the latest frame by reference
  * count, so a frame is encoded once for all of them. Encoding runs only while somebody is watching.
+ * The model takes a frame before the encoding, camera_raw_get: a copy is made for it.
  */
 #include "camera.h"
 
@@ -60,6 +61,12 @@ typedef struct {
     esp_err_t result;
 } apply_req_t;
 
+typedef struct {
+    cam_raw_t frame;
+    int skip;          /* frames to let go before the copy */
+    esp_err_t result;
+} raw_req_t;
+
 static int s_fd = -1;
 static int s_isp_fd = -1;
 /* Taken once for the biggest mode and never given back. A model that is loaded later could break the free memory into
@@ -89,6 +96,9 @@ static SemaphoreHandle_t s_lock;      /* slots, s_cur, statistics */
 static EventGroupHandle_t s_ev;
 static QueueHandle_t s_apply_q;
 static SemaphoreHandle_t s_apply_done;
+static raw_req_t *s_raw_req;          /* who waits for a raw frame; protected by s_lock */
+static SemaphoreHandle_t s_raw_done;
+static SemaphoreHandle_t s_raw_turn;  /* one raw frame at a time */
 
 static slot_t s_slots[JPEG_SLOTS];
 static int s_latest = -1;
@@ -96,6 +106,9 @@ static uint32_t s_seq;
 static volatile int64_t s_demand_us;
 static int s_skip_frames;           /* after a mode change: frames until the exposure settles */
 #define SKIP_AFTER_MODE_CHANGE 15
+/* The first frame after a request may have come before it. The second one may have begun before it: the lines are read
+ * during the whole period, and each was exposed for up to a period before that. The third one is all new. */
+#define SKIP_BEFORE_RAW 2
 
 static jpeg_encoder_handle_t s_jpeg;
 static cam_stats_t s_stats;
@@ -735,6 +748,36 @@ static void encode_frame(const uint8_t *src, uint32_t src_len, int64_t ts)
     }
 }
 
+/* ---------- a raw frame ---------- */
+
+/* Gives a copy of the frame to the one who waits for it in camera_raw_get. */
+static void copy_raw(const uint8_t *src, int64_t ts)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    raw_req_t *req = s_raw_req;
+    if (req && req->skip-- > 0) {
+        req = NULL;
+    } else {
+        s_raw_req = NULL;
+    }
+    xSemaphoreGive(s_lock);
+    if (!req) {
+        return;
+    }
+    cam_raw_t *f = &req->frame;
+    f->width = s_cur.width;
+    f->height = s_cur.height;
+    f->len = f->width * f->height * 2;
+    f->id = s_stats.frames;
+    f->ts_us = ts;
+    f->data = heap_caps_malloc(f->len, MALLOC_CAP_SPIRAM);
+    if (f->data) {
+        memcpy(f->data, src, f->len);
+    }
+    req->result = f->data ? ESP_OK : ESP_ERR_NO_MEM;
+    xSemaphoreGive(s_raw_done);
+}
+
 /* ---------- capture task ---------- */
 
 static void capture_task(void *arg)
@@ -762,9 +805,12 @@ static void capture_task(void *arg)
             win_frames++;
             if (s_skip_frames > 0) {
                 s_skip_frames--;
-            } else if (now - s_demand_us < DEMAND_TIMEOUT_US) {
-                encode_frame(s_cap_buf[b.index], b.bytesused, now);
-                win_enc++;
+            } else {
+                copy_raw(s_cap_buf[b.index], now);
+                if (now - s_demand_us < DEMAND_TIMEOUT_US) {
+                    encode_frame(s_cap_buf[b.index], b.bytesused, now);
+                    win_enc++;
+                }
             }
         }
         queue_buffer(b.index);
@@ -824,6 +870,8 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
     s_ev = xEventGroupCreate();
     s_apply_q = xQueueCreate(1, sizeof(apply_req_t *));
     s_apply_done = xSemaphoreCreateBinary();
+    s_raw_done = xSemaphoreCreateBinary();
+    s_raw_turn = xSemaphoreCreateMutex();
     s_stats.sensor_pid = sensor_pid;
 
     /* First start: settings from NVS; if the mode does not fit, the default mode. */
@@ -935,6 +983,30 @@ void camera_frame_put(cam_frame_t *f)
     }
     xSemaphoreGive(s_lock);
     f->slot = -1;
+}
+
+esp_err_t camera_raw_get(TickType_t wait, cam_raw_t *f)
+{
+    if (!s_lock) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    raw_req_t req = {.skip = SKIP_BEFORE_RAW, .result = ESP_ERR_TIMEOUT};
+    xSemaphoreTake(s_raw_turn, portMAX_DELAY);
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_raw_req = &req;
+    xSemaphoreGive(s_lock);
+    if (xSemaphoreTake(s_raw_done, wait) != pdTRUE) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        bool copying = s_raw_req == NULL;
+        s_raw_req = NULL;
+        xSemaphoreGive(s_lock);
+        if (copying) {
+            xSemaphoreTake(s_raw_done, portMAX_DELAY); /* right now it is being written into req */
+        }
+    }
+    xSemaphoreGive(s_raw_turn);
+    *f = req.frame;
+    return req.result;
 }
 
 void camera_get_stats(cam_stats_t *st)
