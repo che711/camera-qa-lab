@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from stand.detection import metrics, model
-from stand.video.camera import Camera, detect_path
+from stand.video.camera import UPLOAD_TIMEOUT_S, Camera, detect_path
 from stand.video.report import step
 
 pytestmark = allure.feature("ML model")
@@ -76,6 +76,20 @@ def test_finds_an_object(detector: Camera) -> None:
         assert all(answers[0][1]["ms"][stage] > 0 for stage in ("pre", "infer", "post"))
 
 
+@allure.title("An object that is just over the certainty limit is not lost")
+def test_uncertain_object(detector: Camera) -> None:
+    # The same sign, almost grey: 4 % of the contrast is left. The model gives it a score of 0.27,
+    # and the limit is 0.25. Firmware 1.5.0 rounded the limit up and found nothing here.
+    image = np.rint(128 + (stop_sign().astype(float) - 128) * 0.04).astype(np.uint8)
+    height, width = image.shape[:2]
+    code, answer = detector.call(detect_path(width, height), image.tobytes())
+    with step(f"answer: {code}, {answer.get('detections')}"):
+        assert code == 200
+        [found] = answer["detections"]
+        assert found["class"] == "stop sign"
+        assert 0.25 < found["score"] < 0.3
+
+
 @allure.title("Refuses {what}")
 @pytest.mark.parametrize(
     ("what", "path", "size"),
@@ -90,7 +104,8 @@ def test_finds_an_object(detector: Camera) -> None:
 )
 def test_refuses_picture(detector: Camera, what: str, path: str, size: int) -> None:
     uptime_s = detector.status()["uptime_s"]
-    code, answer = detector.call(path, bytes(size))
+    # The biggest picture is 6 MB. Right after a restart the camera takes it for up to 20 s.
+    code, answer = detector.call(path, bytes(size), timeout=UPLOAD_TIMEOUT_S)
     with step(f"answer: {code}, {answer}"):
         assert code == 400
     with step("the camera did not restart"):

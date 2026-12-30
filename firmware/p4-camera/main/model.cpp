@@ -1,7 +1,8 @@
 /*
  * ML models on the chip, with the ESP-DL library: a model from flash, a picture in, boxes out.
  *
- * The numbers and the order of the steps are those of Espressif's own example, coco_detect.cpp in esp-dl.
+ * The numbers and the order of the steps are those of Espressif's own example, coco_detect.cpp in esp-dl, except for
+ * SCORE_LIMIT, see library_limit.
  * stand/detection/detector.py does the same on the computer: change them only together.
  *
  * models/selftest.espdl is an example of Espressif (MIT): three small layers, with an input and the right output
@@ -9,6 +10,8 @@
  */
 #include "model.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -29,7 +32,7 @@
 #define TASK_CORE     1 /* the network is on core 0 */
 #define TASK_STACK    12288
 
-#define SCORE_LIMIT   0.25f
+#define SCORE_LIMIT   0.25f /* a box must be more certain than this */
 #define OVERLAP_LIMIT 0.7f
 #define MARGIN        114 /* grey, fills what the picture does not cover */
 #define BOX_NUMBERS   64  /* 4 sides, 16 numbers each */
@@ -187,6 +190,9 @@ static void detect(Loaded &l, const uint8_t *rgb, int width, int height, int cor
         if (out->count == MODEL_BOXES) {
             break;
         }
+        if (r.score <= SCORE_LIMIT) { /* let through by library_limit */
+            continue;
+        }
         model_box_t &b = out->boxes[out->count++];
         b.name = NAMES[r.category];
         b.score = r.score;
@@ -267,6 +273,21 @@ static bool is_detector(dl::Model &model)
     return true;
 }
 
+/* The limit to give to the library instead of SCORE_LIMIT. The library compares not the scores but the raw numbers that
+ * they are made of, and these go in steps, 0.25 or 0.5 in YOLO11n. It rounds the limit to a step and takes only what is
+ * higher: with 0.25 an object with a score of 0.27 is lost, and that is 3 % of all people and cars. Half a step lower
+ * nothing is lost, and detect() drops what is not over SCORE_LIMIT. Such boxes do not disturb the others: they are the
+ * last in the queue, both when repeats are removed and when only MODEL_BOXES are left. */
+static float library_limit(dl::Model &model)
+{
+    float step = 0;
+    for (int i = 1; i < 6; i += 2) {
+        step = std::max(step, ldexpf(1, model.get_output(OUTPUTS[i])->exponent));
+    }
+    float raw = -logf(1 / SCORE_LIMIT - 1) - step / 2;
+    return 1 / (1 + expf(-raw));
+}
+
 /* The test picture is made by a formula, so it is the same in every firmware: colored squares with noise on them.
  * It is not of the size of the input, to check the fitting too. A change here makes all the saved references wrong. */
 static void draw_test_picture(uint8_t *rgb)
@@ -339,8 +360,9 @@ static const char *load(Loaded &l, const char *partition, const char *reference,
     l.model->minimize(); /* the names of the layers are not needed any more */
     l.pre.reset(new dl::image::ImagePreprocessor(l.model.get(), {0, 0, 0}, {255, 255, 255}));
     l.pre->enable_letterbox({MARGIN, MARGIN, MARGIN});
-    l.post.reset(new dl::detect::yolo11PostProcessor(l.model.get(), l.pre.get(), SCORE_LIMIT, OVERLAP_LIMIT,
-                                                     MODEL_BOXES, {{8, 8, 4, 4}, {16, 16, 8, 8}, {32, 32, 16, 16}}));
+    l.post.reset(new dl::detect::yolo11PostProcessor(l.model.get(), l.pre.get(), library_limit(*l.model),
+                                                     OVERLAP_LIMIT, MODEL_BOXES,
+                                                     {{8, 8, 4, 4}, {16, 16, 8, 8}, {32, 32, 16, 16}}));
     if (test_answer(l, state->answer) != ESP_OK) {
         return "not enough memory for the test picture";
     }

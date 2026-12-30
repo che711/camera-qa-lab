@@ -1,6 +1,7 @@
 # The main change in every firmware version of the camera, one line per version.
 # The site (publish.py) shows it above the runs of that version. No line here: the site shows only the version.
 # Keep the quotes, otherwise YAML can take a version for a number.
+"1.5.1": "finds more people and cars, 59.9 % instead of 56.9 %: the certainty limit is no longer rounded"
 "1.5.0": "runs the ML model: finds objects in a photo sent over the network in half a second; does not start a model again if it crashed the camera"
 "1.4.0": "has two places for ML models, they are uploaded over the network; the camera does not run them yet"
 "1.3.0": "has the ESP-DL library for ML models and checks it at every start; no model yet"

@@ -169,8 +169,12 @@ class FakeCamera(ThreadingHTTPServer):
             return {"error": "the body must be w * h * 3 bytes"}, 400
         self.answers += 1
         score = 0.9 - 0.1 * self.answers if self.fault == "never answers twice alike" else 0.9
-        found = {"class": "stop sign", "score": score, "box": list(SIGN)}
-        return {"ms": {"pre": 5.6, "infer": 467.2, "post": 5.5}, "detections": [found]}, 200
+        found = [{"class": "stop sign", "score": score, "box": list(SIGN)}]
+        if np.ptp(np.frombuffer(body, np.uint8)) < 20:  # almost grey: the sign is hardly seen
+            found[0]["score"] = 0.27
+            if self.fault == "rounds the certainty limit":
+                found = []
+        return {"ms": {"pre": 5.6, "infer": 467.2, "post": 5.5}, "detections": found}, 200
 
 
 def slot(name: str, body: bytes) -> dict:
