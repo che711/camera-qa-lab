@@ -1,0 +1,66 @@
+{
+ "name": "Refuses a part 16 pixels wide",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}",
+   "status": "passed",
+   "start": 1798646310892,
+   "stop": 1798646310892
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "01983ec5-c118-48ca-a1b8-30f1877dc5f4-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a part 16 pixels wide'"
+  },
+  {
+   "name": "query",
+   "value": "'x=0&y=0&w=16&h=300'"
+  }
+ ],
+ "start": 1798646310425,
+ "stop": 1798646310892,
+ "uuid": "4438c306-cfdf-417b-b0ac-4c1fb53483dc",
+ "historyId": "0d14e9be0e43ead153ab2bcb79cede58",
+ "testCaseId": "df788f79bcf0e47f6ee32fea9d90c9c7",
+ "fullName": "stand.video.test_detect#test_refuses_part",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

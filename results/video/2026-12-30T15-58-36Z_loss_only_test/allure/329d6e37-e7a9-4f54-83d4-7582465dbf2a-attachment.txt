@@ -1,0 +1,9 @@
+16:54:45.288 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:45.331 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:45.343 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:45.656 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:45.678 POST /api/settings {"quality": 296} → 400 {"error": "value out of range or unknown mode"}
+16:54:45.678 step: refused: 400, value out of range or unknown mode
+16:54:45.679 step: the settings are the same
+16:54:45.688 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:45.710 camera settings restored

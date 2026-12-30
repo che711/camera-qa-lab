@@ -1,0 +1,74 @@
+{
+ "name": "Only the last frame is kept, and every request takes a new one",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the second frame is later than the first one",
+   "status": "passed",
+   "start": 1798646307937,
+   "stop": 1798646307937
+  },
+  {
+   "name": "the model got the whole frame, nothing else was asked for",
+   "status": "passed",
+   "start": 1798646307937,
+   "stop": 1798646307937
+  },
+  {
+   "name": "the first frame is gone",
+   "status": "passed",
+   "start": 1798646307937,
+   "stop": 1798646307948
+  },
+  {
+   "name": "the second one is there, whole",
+   "status": "passed",
+   "start": 1798646307948,
+   "stop": 1798646308282
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "d7b4ac27-5bc4-4902-8359-d054ecb61b48-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798646306667,
+ "stop": 1798646308282,
+ "uuid": "a84ec0d4-c520-4166-9f3d-3973b8782a78",
+ "historyId": "afc53a121723636fa2ea733e40267be2",
+ "testCaseId": "afc53a121723636fa2ea733e40267be2",
+ "fullName": "stand.video.test_detect#test_last_frame",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

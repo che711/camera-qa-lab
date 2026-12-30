@@ -1,0 +1,19 @@
+{
+ "uuid": "53fb0cc5-8e67-44d1-8141-07bd7985f041",
+ "befores": [
+  {
+   "name": "path",
+   "status": "passed",
+   "start": 1798646294596,
+   "stop": 1798646294596
+  }
+ ],
+ "afters": [
+  {
+   "name": "path::<lambda>",
+   "start": 1798646295090
+  }
+ ],
+ "start": 1798646294595,
+ "stop": 1798646295090
+}

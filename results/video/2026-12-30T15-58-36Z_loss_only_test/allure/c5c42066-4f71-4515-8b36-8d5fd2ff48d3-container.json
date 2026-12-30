@@ -1,0 +1,22 @@
+{
+ "uuid": "33b30e3f-279d-4b51-924f-e8baf9b141fe",
+ "children": [
+  "9dfc3217-5429-42f1-930c-56fe03d88f4d"
+ ],
+ "befores": [
+  {
+   "name": "same_build",
+   "status": "passed",
+   "start": 1798646171255,
+   "stop": 1798646171301
+  }
+ ],
+ "afters": [
+  {
+   "name": "same_build::<lambda>",
+   "start": 1798646237610
+  }
+ ],
+ "start": 1798646171255,
+ "stop": 1798646237610
+}

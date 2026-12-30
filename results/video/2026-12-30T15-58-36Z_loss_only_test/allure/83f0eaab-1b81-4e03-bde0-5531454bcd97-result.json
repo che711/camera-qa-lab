@@ -1,0 +1,62 @@
+{
+ "name": "A new firmware that restarts before it is confirmed is rolled back",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "uploaded in 47 s, came back after 15 s",
+   "status": "passed",
+   "start": 1798646156127,
+   "stop": 1798646156127
+  },
+  {
+   "name": "after the restart: ota_0, before the update: ota_0",
+   "status": "passed",
+   "start": 1798646171197,
+   "stop": 1798646171197
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "06873a55-8797-468f-9b7d-e09e46fc9ffd-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798646094491,
+ "stop": 1798646171198,
+ "uuid": "7cbfa963-d6fc-4029-bf70-1b4fda16adc1",
+ "historyId": "6904556e2373f539bb6e1a25ea04f9a4",
+ "testCaseId": "6904556e2373f539bb6e1a25ea04f9a4",
+ "fullName": "stand.video.test_ota#test_rollback",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

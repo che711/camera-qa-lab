@@ -1,0 +1,78 @@
+{
+ "name": "Refuses a damaged model",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'the checksum does not match, the file is damaged'}",
+   "status": "passed",
+   "start": 1798646256243,
+   "stop": 1798646256243
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798646256243,
+   "stop": 1798646256325
+  },
+  {
+   "name": "there is no half of a model in the slot, and it cannot become active",
+   "status": "passed",
+   "start": 1798646256325,
+   "stop": 1798646256351
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "00e7de05-45ba-4fdd-a424-f38d5dad338e-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a damaged model'"
+  },
+  {
+   "name": "code",
+   "value": "400"
+  }
+ ],
+ "start": 1798646255791,
+ "stop": 1798646256351,
+ "uuid": "532fd8cb-61c9-4d85-98de-7e274f3df564",
+ "historyId": "56a146cff35cd49ce139c4ef9cdd6a5b",
+ "testCaseId": "a456d76d3c3bd84ed8a2cbaddba465fb",
+ "fullName": "stand.video.test_model_slots#test_refuses_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

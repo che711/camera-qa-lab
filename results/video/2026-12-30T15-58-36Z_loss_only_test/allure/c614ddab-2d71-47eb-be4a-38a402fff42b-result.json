@@ -1,0 +1,62 @@
+{
+ "name": "A broken upload of a model leaves the slot empty, and the next one is possible",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798646258339,
+   "stop": 1798646258441
+  },
+  {
+   "name": "the next upload: 200",
+   "status": "passed",
+   "start": 1798646258596,
+   "stop": 1798646258597
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "62defea4-79c6-421f-a171-422534bf7005-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798646257111,
+ "stop": 1798646258597,
+ "uuid": "93782477-5044-417b-8ba3-5ba56f9f839b",
+ "historyId": "1248a587844091cc398d7f52b1929784",
+ "testCaseId": "1248a587844091cc398d7f52b1929784",
+ "fullName": "stand.video.test_model_slots#test_broken_model_upload",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a wrong password",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 403, {'error': 'wrong password'}",
+   "status": "passed",
+   "start": 1798646090413,
+   "stop": 1798646090413
+  },
+  {
+   "name": "the firmware is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798646090413,
+   "stop": 1798646090463
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "e4a2f16a-253d-4639-9376-e34a216435f5-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a wrong password'"
+  },
+  {
+   "name": "code",
+   "value": "403"
+  }
+ ],
+ "start": 1798646089194,
+ "stop": 1798646090463,
+ "uuid": "a8a9b9a5-587e-43b2-b634-4dcb17359655",
+ "historyId": "d82206306d4957c32a725222f56fefad",
+ "testCaseId": "540ffaeecdf2c9a1b0816db1a2a1d7e4",
+ "fullName": "stand.video.test_ota#test_refuses",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

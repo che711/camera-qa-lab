@@ -1,0 +1,72 @@
+{
+ "name": "Refuses firmware of another project",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'firmware of another project'}",
+   "status": "passed",
+   "start": 1798646090866,
+   "stop": 1798646090866
+  },
+  {
+   "name": "the firmware is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798646090866,
+   "stop": 1798646090908
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "65714410-8590-49b0-9495-dbcee1f94b69-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'firmware of another project'"
+  },
+  {
+   "name": "code",
+   "value": "400"
+  }
+ ],
+ "start": 1798646090752,
+ "stop": 1798646090908,
+ "uuid": "3e670894-0646-47af-b2e6-019442a764d2",
+ "historyId": "dc1216f9e7851fb8c2b394a9818e6aa2",
+ "testCaseId": "540ffaeecdf2c9a1b0816db1a2a1d7e4",
+ "fullName": "stand.video.test_ota#test_refuses",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

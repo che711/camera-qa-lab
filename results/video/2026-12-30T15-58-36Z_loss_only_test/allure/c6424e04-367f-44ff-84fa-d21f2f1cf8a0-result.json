@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a file that is not a firmware",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'not an ESP-IDF firmware, build/p4-camera.bin is needed'}",
+   "status": "passed",
+   "start": 1798646090646,
+   "stop": 1798646090646
+  },
+  {
+   "name": "the firmware is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798646090646,
+   "stop": 1798646090690
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "d81595d9-9b75-44f4-a716-efaedd57c7b1-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a file that is not a firmware'"
+  },
+  {
+   "name": "code",
+   "value": "400"
+  }
+ ],
+ "start": 1798646090516,
+ "stop": 1798646090691,
+ "uuid": "de9ccc4f-539e-4fc9-9edd-45b8a0189e00",
+ "historyId": "72bea6b1cd2e6d841810e6437941dddc",
+ "testCaseId": "540ffaeecdf2c9a1b0816db1a2a1d7e4",
+ "fullName": "stand.video.test_ota#test_refuses",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

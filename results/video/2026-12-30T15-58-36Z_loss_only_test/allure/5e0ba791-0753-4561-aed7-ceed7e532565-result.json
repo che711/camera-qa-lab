@@ -1,0 +1,68 @@
+{
+ "name": "The model sees the same frame that the camera gives to the computer",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "there is a picture in the frame",
+   "status": "passed",
+   "start": 1798646305183,
+   "stop": 1798646305185
+  },
+  {
+   "name": "the raw numbers of the model are the same, one for one",
+   "status": "passed",
+   "start": 1798646306614,
+   "stop": 1798646306614
+  },
+  {
+   "name": "the boxes are the same, but counted from the corner of the whole frame",
+   "status": "passed",
+   "start": 1798646306614,
+   "stop": 1798646306614
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "137d8ec9-03ab-46b9-9ce0-6addc6d77672-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798646303988,
+ "stop": 1798646306614,
+ "uuid": "b9f8be26-e59e-4c54-a7d4-b69b31b93009",
+ "historyId": "2e5449e12e9da323e7fa4cc1f6a3c209",
+ "testCaseId": "2e5449e12e9da323e7fa4cc1f6a3c209",
+ "fullName": "stand.video.test_detect#test_frame_of_the_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

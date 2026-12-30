@@ -1,0 +1,30 @@
+{
+ "uuid": "c1f7b6b3-a005-44e3-bde2-dcd2769b886c",
+ "children": [
+  "6d33fd72-c6d4-4e65-8c19-d806577bb5df",
+  "a22d3f91-a89e-45d3-b56c-462c4df2bc0d",
+  "532fd8cb-61c9-4d85-98de-7e274f3df564",
+  "d17d460e-fa71-4e2b-8b85-39444cfca44e",
+  "84a16dc2-489d-43b9-85a5-e11bb4462776",
+  "93782477-5044-417b-8ba3-5ba56f9f839b",
+  "242fd967-89e0-417c-a2e2-86b936816df7",
+  "df8fc430-c78b-4813-83b9-167cefe47c26",
+  "edecb092-c4af-48d5-adb6-e599e23f8e75"
+ ],
+ "befores": [
+  {
+   "name": "model",
+   "status": "passed",
+   "start": 1798646253940,
+   "stop": 1798646253940
+  }
+ ],
+ "afters": [
+  {
+   "name": "model::<lambda>",
+   "start": 1798646291378
+  }
+ ],
+ "start": 1798646253940,
+ "stop": 1798646291378
+}

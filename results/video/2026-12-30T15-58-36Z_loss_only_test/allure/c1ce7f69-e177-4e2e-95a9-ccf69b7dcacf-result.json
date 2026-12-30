@@ -1,0 +1,56 @@
+{
+ "name": "The camera counted the test model right at the start",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the answer is the same as the one inside the model",
+   "status": "passed",
+   "start": 1798646253826,
+   "stop": 1798646253887
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "d8dc3a40-0836-4a4e-beaf-f1ddbb0b9fcf-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798646253826,
+ "stop": 1798646253887,
+ "uuid": "80103920-e910-4286-83dd-cff8890d81ab",
+ "historyId": "12a59cc7f77fd9352e72d59136a57a48",
+ "testCaseId": "12a59cc7f77fd9352e72d59136a57a48",
+ "fullName": "stand.video.test_restart#test_model_library",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_restart"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_restart"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_restart.py"
+ ]
+}

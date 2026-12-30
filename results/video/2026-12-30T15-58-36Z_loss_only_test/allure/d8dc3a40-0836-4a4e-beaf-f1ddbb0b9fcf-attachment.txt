@@ -1,0 +1,4 @@
+16:57:33.824 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:57:33.826 step: the answer is the same as the one inside the model
+16:57:33.886 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+16:57:33.933 camera settings restored

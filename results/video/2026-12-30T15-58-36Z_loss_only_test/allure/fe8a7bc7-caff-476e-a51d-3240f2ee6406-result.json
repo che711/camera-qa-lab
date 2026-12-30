@@ -1,0 +1,76 @@
+{
+ "name": "Refuses a picture 1921 pixels wide",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'w and h: the size of the picture, from 32 to 1920'}",
+   "status": "passed",
+   "start": 1798646296789,
+   "stop": 1798646296789
+  },
+  {
+   "name": "the camera did not restart",
+   "status": "passed",
+   "start": 1798646296790,
+   "stop": 1798646296839
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "da506403-9d81-487e-9658-264b0e51eea6-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a picture 1921 pixels wide'"
+  },
+  {
+   "name": "path",
+   "value": "'/api/detect/image?w=1921&h=32'"
+  },
+  {
+   "name": "size",
+   "value": "184416"
+  }
+ ],
+ "start": 1798646296445,
+ "stop": 1798646296839,
+ "uuid": "237b7f7d-293b-45a4-8aea-c822b9fef07b",
+ "historyId": "c81ed22cf2e0a51ceb8b0e3b7b9e3019",
+ "testCaseId": "59a83ac59c1339246b4a94bf8d45be78",
+ "fullName": "stand.video.test_detect#test_refuses_picture",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

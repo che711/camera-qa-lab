@@ -1,0 +1,66 @@
+{
+ "name": "Refuses a part that sticks out to the right",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}",
+   "status": "passed",
+   "start": 1798646309318,
+   "stop": 1798646309318
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "84602090-4b84-464c-87f9-15d78f5e329d-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a part that sticks out to the right'"
+  },
+  {
+   "name": "query",
+   "value": "'x=501&y=0&w=300&h=300'"
+  }
+ ],
+ "start": 1798646308852,
+ "stop": 1798646309318,
+ "uuid": "0309eacd-85ee-4fa2-8dfb-be635dd77609",
+ "historyId": "e7a70ee88fe0ed6755cdde1785ac8013",
+ "testCaseId": "df788f79bcf0e47f6ee32fea9d90c9c7",
+ "fullName": "stand.video.test_detect#test_refuses_part",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

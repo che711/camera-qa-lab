@@ -1,0 +1,68 @@
+{
+ "name": "Refuses quality 296, in one byte it turns into 40",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, value out of range or unknown mode",
+   "status": "passed",
+   "start": 1798646085679,
+   "stop": 1798646085679
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798646085679,
+   "stop": 1798646085688
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "329d6e37-e7a9-4f54-83d4-7582465dbf2a-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'quality 296, in one byte it turns into 40'"
+  }
+ ],
+ "start": 1798646085290,
+ "stop": 1798646085688,
+ "uuid": "d4da2c4a-7d6a-4558-a42a-5ae1cf6afb2a",
+ "historyId": "3412f81dc037adeb20508c41b9c833a1",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

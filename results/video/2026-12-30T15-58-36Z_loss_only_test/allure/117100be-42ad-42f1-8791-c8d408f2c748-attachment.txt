@@ -1,0 +1,7 @@
+16:54:50.940 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+16:54:50.982 GET /api/status → 200 {"uptime_s": 3098, "reset": "crash", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": false, "ota": true}}
+16:54:52.278 POST /api/ota <65536 bytes> → 500 {"error": "the file is damaged"}
+16:54:52.278 step: answer: 500, {'error': 'the file is damaged'}
+16:54:52.278 step: the firmware is the same, the camera did not restart
+16:54:52.328 GET /api/status → 200 {"uptime_s": 3100, "reset": "crash", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": false, "ota": true}}
+16:54:52.353 camera settings restored
