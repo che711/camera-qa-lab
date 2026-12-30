@@ -139,16 +139,11 @@ def running(camera: str) -> dict[str, Any]:
 def boxes_of_numbers(answer: Answer, width: int, height: int) -> list[Detection]:
     """Boxes from the numbers of the chip, made by the program of the computer.
 
-    The chip compares whole numbers, so its limit is rounded to a whole number too.
+    Firmware 1.5.0 rounded the limit to a step of the numbers and lost objects: its boxes differ.
     """
-    limit = detector.raw_limit(Settings().score)
-    limits = [np.rint(limit / t.step) * t.step for t in scores(answer)]
+    limits = [detector.raw_limit(Settings().score)] * len(detector.STRIDES)
     outputs = [answer.tensors[name].values for name in detector.OUTPUTS]
     return detector.boxes(outputs, limits, width, height, Settings())
-
-
-def scores(answer: Answer) -> list[Tensor]:
-    return [answer.tensors[name] for name in detector.OUTPUTS[1::2]]
 
 
 def same_boxes(ours: list[Detection], theirs: list[Detection]) -> bool:

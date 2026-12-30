@@ -44,7 +44,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
     assert set(answers.values()) == {"passed"}, text
-    assert len(answers) == 41
+    assert len(answers) == 42
     assert PASSWORD not in text
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
@@ -75,6 +75,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         ("stays with the model that crashed it", "test_model_that_crashes"),
         ("another answer of the model", "test_active_model"),
         ("never answers twice alike", "test_finds_an_object"),
+        ("rounds the certainty limit", "test_uncertain_object"),
         (
             "takes a tiny picture",
             "test_refuses_picture[a picture 16 pixels wide-/api/detect/image?w=16&h=240-11520]",

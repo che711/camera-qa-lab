@@ -77,10 +77,10 @@ def test_cut_answer_is_an_error():
         chip.parse(body + b"\0")
 
 
-@pytest.mark.parametrize(("number", "found"), [(-1.0, 0), (-0.5, 1)])
-def test_limit_of_the_chip_is_rounded(number, found):
-    # The limit of 0.25 is −1.10 for a raw number. The chip rounds it to a step of 0.5, to −1.0, and
-    # the number must be higher. So −1.0, a score of 0.27, is lost, though 0.27 is over 0.25.
+@pytest.mark.parametrize(("number", "found"), [(-1.5, 0), (-1.0, 1)])
+def test_limit_is_not_rounded(number, found):
+    # The limit of 0.25 is −1.10 for a raw number. Rounded to a step of 0.5 it would be −1.0, and an
+    # object with −1.0, a score of 0.27, would be lost, though 0.27 is over 0.25.
     image = np.zeros((240, 320, 3), np.uint8)
     outputs = raw((1, 5, 7, DOG, 0.8, 2, 1, 3, 2))
     outputs[3][0, DOG, 7, 5] = number
