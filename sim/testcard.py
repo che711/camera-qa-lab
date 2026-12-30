@@ -1,7 +1,8 @@
-"""The Measure screen without a TestCard: a tag with the frame number, the time and the date.
+"""The screens of the TestCard without the board, 480 × 320, as the firmware draws them.
 
-The sizes are those the firmware draws on the 480 × 320 screen (``measureTask`` in
-firmware/testcard/src/main.cpp).
+``draw`` is Measure: a tag with the frame number, the time and the date (``measureTask`` in
+firmware/testcard/src/main.cpp). ``draw_corner_tags`` is the calibration screen
+(``drawCornerTags``).
 """
 
 from __future__ import annotations
@@ -9,9 +10,11 @@ from __future__ import annotations
 import cv2
 import numpy as np
 
+from stand.detection import screen as calibration
 from stand.video.analyze.tags import TAG_COUNT, tag_cells
 
 WIDTH, HEIGHT = 480, 320
+VIEW_TOP = 84  # the first column that the camera sees: on the stand it is the top row
 PERIOD_MS = 50  # how long one tag stays on the screen
 
 _CELL = 28
@@ -44,4 +47,18 @@ def draw(frame: int) -> np.ndarray:
     line = np.full((_DATE.stop - _DATE.start, HEIGHT), 255, np.uint8)
     cv2.putText(line, DATE, (94, 18), cv2.FONT_HERSHEY_DUPLEX, 0.75, 128, 1, cv2.LINE_AA)
     screen[:, _DATE] = np.rot90(line)
+    return screen
+
+
+def draw_corner_tags() -> np.ndarray:
+    """Tags 0…3 in the corners of what the camera sees, clockwise from the top left one."""
+    screen = np.full((HEIGHT, WIDTH), 255, np.uint8)
+    cell, side = calibration.CELL, calibration.SIDE
+    for number, corners in enumerate(calibration.PLACES):
+        along, down = corners.min(axis=0).astype(int)
+        x, y = VIEW_TOP + down, HEIGHT - along - side
+        screen[y : y + side, x : x + side] = 0
+        cells = np.rot90(tag_cells()[number], 2).astype(np.uint8) * 255
+        data = np.kron(cells, np.ones((cell, cell), np.uint8))
+        screen[y + cell : y + side - cell, x + cell : x + side - cell] = data
     return screen

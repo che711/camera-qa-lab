@@ -1,11 +1,13 @@
 """Sets of pictures that the model is checked on: lists with versions and checksums.
 
     python -m stand.detection.sets             # download the pictures of all the sets
-    python -m stand.detection.sets --build     # write the lists; needs make data
+    python -m stand.detection.sets --build     # write the lists that are missing; needs make data
 
 * ``smoke-v1``: 50 pictures out of ``offline-v1``, a quick check that everything works;
 * ``offline-v1``: all the suitable pictures of COCO val2017, the release decision is made on them;
-* ``empty-v1``: 1000 pictures without people, cars, cats and dogs, for counting false alarms.
+* ``empty-v1``: 1000 pictures without people, cars, cats and dogs, for counting false alarms;
+* ``hil-v1``: 600 pictures out of ``offline-v1`` for the hardware: the camera shoots them from the
+  screen of the TestCard, and that is too slow for the whole ``offline-v1``.
 
 A list is ``scenarios/detection/<set>.jsonl``, one line per picture. The boxes are in pixels of the
 original file: class, left, top, width, height::
@@ -22,6 +24,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import random
 import sys
 import zipfile
 from collections import Counter
@@ -29,6 +32,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from http.client import HTTPException
 from pathlib import Path
+from typing import Any
 
 import cv2
 
@@ -36,12 +40,13 @@ from stand.detection import coco, dataset
 
 LISTS = Path(__file__).resolve().parents[2] / "scenarios" / "detection"
 IMAGES = dataset.ROOT / "images"
-SMOKE, OFFLINE, EMPTY = "smoke-v1", "offline-v1", "empty-v1"
-SETS = (SMOKE, OFFLINE, EMPTY)
+SMOKE, OFFLINE, EMPTY, HIL = "smoke-v1", "offline-v1", "empty-v1", "hil-v1"
+SETS = (SMOKE, OFFLINE, EMPTY, HIL)
 
 SMOKE_PICTURES = 50
 SMOKE_PER_CLASS = 13  # four classes, 52 pictures: the last two are dropped
 EMPTY_PICTURES = 1000
+HIL_PICTURES = 600
 
 
 @dataclass(frozen=True)
@@ -103,10 +108,24 @@ def sample(picture: dataset.Picture, names: list[str], where: Path) -> Sample:
     return Sample(picture.id, sha256, picture.width, picture.height, boxes)
 
 
+def for_hardware(
+    offline: list[dataset.Picture], annotations: dict[str, Any]
+) -> list[dataset.Picture]:
+    """The pictures of the first shootings, 26 and 27 December 2026: those can be compared too.
+
+    They were chosen before the other sets, so the random order is not that of ``shuffled``.
+    """
+    place = {image["id"]: n for n, image in enumerate(annotations["images"])}
+    mixed = sorted(offline, key=lambda p: place[p.id])
+    random.Random(1).shuffle(mixed)
+    return mixed[:HIL_PICTURES]
+
+
 def build() -> None:
-    """Writes the lists from the COCO boxes. An existing list is never overwritten."""
-    if done := [name for name in SETS if list_file(name).exists()]:
-        raise RuntimeError(f"{', '.join(done)}: already there. A change needs a new version")
+    """Writes the missing lists from the COCO boxes. An existing list is never overwritten."""
+    missing = [name for name in SETS if not list_file(name).exists()]
+    if not missing:
+        raise RuntimeError(f"{', '.join(SETS)}: already there. A change needs a new version")
     with zipfile.ZipFile(dataset.archive()) as z:
         annotations = json.loads(z.read("annotations/instances_val2017.json"))
     names = dataset.class_names(annotations)
@@ -116,10 +135,11 @@ def build() -> None:
         SMOKE: dataset.pick(offline, names, SMOKE_PER_CLASS)[:SMOKE_PICTURES],
         OFFLINE: offline,
         EMPTY: dataset.shuffled(empty)[:EMPTY_PICTURES],
+        HIL: for_hardware(offline, annotations),
     }
     LISTS.mkdir(parents=True, exist_ok=True)
-    for name, pictures in chosen.items():
-        pictures = sorted(pictures, key=lambda p: p.id)
+    for name in missing:
+        pictures = sorted(chosen[name], key=lambda p: p.id)
         with ThreadPoolExecutor(dataset.THREADS) as pool:
             samples = list(pool.map(lambda p, n=name: sample(p, names, folder(n)), pictures))
         lines = [json.dumps(asdict(s), separators=(", ", ": ")) + "\n" for s in samples]
@@ -135,7 +155,9 @@ def summary(name: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Sets of pictures for checking the model")
-    parser.add_argument("--build", action="store_true", help="write the lists, needs make data")
+    parser.add_argument(
+        "--build", action="store_true", help="write the missing lists, needs make data"
+    )
     args = parser.parse_args()
     try:
         if args.build:

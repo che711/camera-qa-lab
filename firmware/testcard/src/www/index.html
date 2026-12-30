@@ -99,9 +99,8 @@
   .pictures i { display: grid; place-items: center; width: 100%; aspect-ratio: 320 / 368; border-radius: 8px; margin-bottom: 6px;
                 overflow: hidden; background: #15172b; box-shadow: inset 0 0 0 1px #8884; }
   .pictures canvas { display: block; width: 100%; }
-  .pictures .wide { grid-column: span 2; }
-  .wide i { flex: 1; display: flex; aspect-ratio: auto; contain: size; background: var(--hover); }  /* the height comes from the tiles next to it */
-  .wide img { flex: 1; min-width: 0; object-fit: cover; }
+  .pictures .photos { grid-template: 1fr 1fr / 1fr 1fr; background: var(--hover); }
+  .photos img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
   .level { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
   .level input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
   .level input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
@@ -263,7 +262,7 @@ const $ = id => document.getElementById(id);
 const PICTURES = [
   ['red', 'Red', '#f00'], ['green', 'Green', '#0f0'], ['blue', 'Blue', '#00f'], ['white', 'White', '#fff'],
   ['black', 'Black', '#000'],
-  ['bars', 'Bars'], ['gradients', 'Gradients'], ['grid', 'Grid'],
+  ['bars', 'Bars'], ['gradients', 'Gradients'], ['grid', 'Grid'], ['tags', 'Tags'],
 ];
 function presets(id, values, key, unit) {
   for (const v of values) {
@@ -571,6 +570,11 @@ const DRAW = {
     lcd.moveTo(1, 1); lcd.lineTo(41, 1); lcd.lineTo(1, 41);
     lcd.fill();
   },
+  tags() {  // drawCornerTags() in the firmware: tags 0…3 clockwise from the top left one
+    box('#fff');
+    [['d7e00984b', 16, 240], ['dda664ca7', 16, 16], ['dc4a1c821', 288, 16], ['e17b470e9', 288, 240]]
+      .forEach(([code, down, y]) => drawTag(code, TOP + down, y, 8));
+  },
 };
 for (const [name, , color] of PICTURES) if (color) DRAW[name] = () => box(color);
 const ABOUT = {
@@ -580,6 +584,7 @@ const ABOUT = {
   red: 'Shows dead pixels', green: 'Shows dead pixels', blue: 'Shows dead pixels', white: 'Shows dark spots and dust',
   black: 'Shows stray light', bars: 'Color check', gradients: 'The transitions must have no steps',
   grid: 'Focus and geometry: the circle must be round',
+  tags: 'By the four tags the stand finds the screen in the camera frame',
 };
 ABOUT.coco = ABOUT.picture = ['No COCO pictures', 'Upload them from the computer: make coco'];
 for (const [name, label] of PICTURES) ABOUT[name] = ['Picture "' + label + '"', ABOUT[name]];
@@ -632,14 +637,17 @@ function showPhoto(s) {
 
 // The cell of each of the 36 tag bits inside the 8×8 black square, as in tag36h11.h.
 const BIT_X = '123452343666665554654325434111112223', BIT_Y = '111112223123452343666665554654325434', TAGS = 587;
+function drawTag(code, x, y, cell) {
+  box('#000', x, y, 8 * cell, 8 * cell);
+  code = BigInt('0x' + code);
+  for (let i = 0; i < 36; i++) if (code >> BigInt(35 - i) & 1n) box('#fff', x + cell * BIT_X[i], y + cell * BIT_Y[i], cell, cell);
+}
 function drawFrame(f, time, date) {
   const known = f.synced && zone !== null;
   time ??= known ? boardTime(f.shown_us / 1000) : '--:--:--.---';
   date ??= known ? boardDate(f.shown_us / 1000) : '--.--.----';
   box('#fff');
-  box('#000', TOP + 20, 48, 224, 224);
-  const code = BigInt('0x' + f.code);
-  for (let i = 0; i < 36; i++) if (code >> BigInt(35 - i) & 1n) box('#fff', TOP + 20 + 28 * BIT_X[i], 48 + 28 * BIT_Y[i], 28, 28);
+  drawTag(f.code, TOP + 20, 48, 28);
   lcd.save();
   lcd.translate(TOP + 307, 160);
   lcd.rotate(-Math.PI / 2);
@@ -684,7 +692,7 @@ function tile(name, label, picture) {
 tile('measure', 'Measure', () => drawFrame({code: 'd7e00984b', synced: true}, '10:08:42.125', '28.12.2026'));
 tile('menu', 'Menu', () => DRAW.menu({ip: '', brightness: 80}));
 for (const [name, label] of PICTURES) tile(name, label, DRAW[name]);
-tile('coco', 'COCO').classList.add('wide');
+tile('coco', 'COCO').firstChild.classList.add('photos');
 
 let last = null, paused = false;
 function setPause(on) {

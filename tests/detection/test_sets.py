@@ -1,5 +1,6 @@
 import hashlib
 import json
+import zipfile
 from collections import Counter
 
 import cv2
@@ -13,6 +14,7 @@ FROZEN = {
     "smoke-v1": "0642430fb82a573cf3895eaa6144175e5529802c4143f8f37a4c477a9d8ac1ed",
     "offline-v1": "305de9673a9d99f9d7a77039d326331674b50d0ccb948e928a464ba3c5f7607f",
     "empty-v1": "33a6c1c0995cdd94cb097301176f7a7457a96b2cd5105b1d4130b2ae0f10bf28",
+    "hil-v1": "5b2fdfcfa0d22e59674310a443422ac130eaed98d7ff99f03715d2fd4b34efc7",
 }
 
 
@@ -38,7 +40,7 @@ def test_list_is_valid(name):
 
 
 def test_sets_are_big_enough():
-    smoke, offline, empty = (sets.read(name) for name in sets.SETS)
+    smoke, offline, empty, hil = (sets.read(name) for name in sets.SETS)
     assert len(smoke) == 50
     assert {box[0] for s in smoke for box in s.boxes} == set(dataset.CLASSES)
     count = Counter(box[0] for s in offline for box in s.boxes)
@@ -46,12 +48,15 @@ def test_sets_are_big_enough():
     assert all(s.boxes for s in offline)
     assert len(empty) >= 500
     assert not any(s.boxes for s in empty)
+    assert len(hil) == 600
+    count = Counter(box[0] for s in hil for box in s.boxes)
+    assert count == {"person": 1002, "car": 196, "cat": 53, "dog": 49}
 
 
 def test_sets_do_not_mix():
-    smoke, offline, empty = (sets.read(name) for name in sets.SETS)
+    smoke, offline, empty, hil = (sets.read(name) for name in sets.SETS)
     by_number = {s.id: s for s in offline}
-    assert all(by_number[s.id] == s for s in smoke)
+    assert all(by_number[s.id] == s for s in smoke + hil)
     assert not by_number.keys() & {s.id for s in empty}
 
 
@@ -89,11 +94,29 @@ def test_unknown_set():
         sets.read("offline-v0")
 
 
-def test_build_never_overwrites_a_list(small):
-    (sets.LISTS / "offline-v1.jsonl").write_text("old")
-    with pytest.raises(RuntimeError, match="offline-v1: already there"):
+def test_build_never_overwrites_a_list(small, monkeypatch):
+    for name in sets.SETS:
+        sets.list_file(name).write_text("old")
+    with pytest.raises(RuntimeError, match="hil-v1: already there"):
         sets.build()
-    assert (sets.LISTS / "offline-v1.jsonl").read_text() == "old"
+
+    # One list is missing: only that one is written.
+    sets.list_file(sets.HIL).unlink()
+    coco_file = {
+        "images": [{"id": n, "width": 4, "height": 3} for n in (9, 7, 8)],
+        "categories": [{"id": n, "name": c} for n, c in enumerate(["person", "cat", "dog", "car"])],
+        "annotations": [
+            {"image_id": n, "category_id": 0, "iscrowd": 0, "bbox": [0, 0, 2, 2]} for n in (7, 8, 9)
+        ],
+    }
+    with zipfile.ZipFile(small[0].parent / "boxes.zip", "w") as z:
+        z.writestr("annotations/instances_val2017.json", json.dumps(coco_file))
+    monkeypatch.setattr(dataset, "archive", lambda: small[0].parent / "boxes.zip")
+    monkeypatch.setattr(sets, "sample", lambda p, *_: sets.Sample(p.id, "", 4, 3, []))
+    sets.build()
+    assert [s.id for s in sets.read(sets.HIL)] == [7, 8, 9]
+    rest = [name for name in sets.SETS if name != sets.HIL]
+    assert all(sets.list_file(name).read_text() == "old" for name in rest)
 
 
 def test_only_our_classes_get_into_the_list(tmp_path):

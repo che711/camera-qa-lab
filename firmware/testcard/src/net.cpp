@@ -212,7 +212,7 @@ static esp_err_t onScreen(httpd_req_t* req) {
   }
   return sendError(req,
                    "name: menu, measure, coco, service, calibrate "
-                   "or a picture: red, green, blue, white, black, bars, gradients, grid "
+                   "or a picture: red, green, blue, white, black, bars, gradients, grid, tags "
                    "or a name from /api/images\n");
 }
 
