@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import socket
 import time
 import urllib.request
@@ -15,6 +16,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from http.client import HTTPException
+from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
@@ -63,9 +65,22 @@ def _short(answer: Mapping[str, Any]) -> str:
     return json.dumps(answer, ensure_ascii=False)
 
 
-def model_path(slot: int, name: str, model: bytes) -> str:
-    """Where to upload a model. The camera needs its checksum: the file has none inside."""
-    return f"/api/model?slot={slot}&name={name}&sha256={hashlib.sha256(model).hexdigest()}"
+def model_path(slot: int, name: str, model: bytes, answer: str | None = None) -> str:
+    """Where to upload a model. The camera needs its checksum: the file has none inside. ``answer``:
+    what it must answer to the test picture, otherwise the camera refuses to run it."""
+    path = f"/api/model?slot={slot}&name={name}&sha256={hashlib.sha256(model).hexdigest()}"
+    return f"{path}&answer={answer}" if answer else path
+
+
+def update_password(firmware: Path) -> str:
+    """The password for uploads, from the firmware project: it is not in git."""
+    secrets = firmware / "main" / "secrets.h"
+    if not secrets.exists():
+        raise RuntimeError(f"needs {secrets}")
+    found = re.search(r'^#define OTA_PASSWORD\s+"(.+?)"', secrets.read_text("utf-8"), re.M)
+    if not found:
+        raise RuntimeError(f"no OTA_PASSWORD in {secrets}: uploads over the network are off")
+    return found[1]
 
 
 def detect_path(width: int, height: int) -> str:

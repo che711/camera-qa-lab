@@ -20,6 +20,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "allure-pytest>=2.16",
+    "flatbuffers>=24",
     "onnx>=1.17",
     "pycocotools>=2.0.8",
     "pytest>=8",

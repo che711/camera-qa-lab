@@ -305,9 +305,11 @@ def table(result: dict[str, Any], pictures: int) -> str:
     return "\n".join(rows)
 
 
-def run_chip(camera: str, name: str, cores: int = 1, out: Path = run.RUNS) -> Path:
-    slot = running(camera)
-    path = model.fetch()
+def run_chip(
+    camera: str, name: str, cores: int = 1, out: Path = run.RUNS, computer: Path | None = None
+) -> Path:
+    """``computer``: the ONNX file to compare the camera with; without it, the current model."""
+    slot, path = running(camera), computer or model.fetch()
     files = sets.fetch(name)
     run_id, started = new_run_id(), time.monotonic()
     lines, result = compare(camera, Detector(path), files, cores)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -10,7 +9,7 @@ import allure
 import pytest
 
 from stand.video.boards import only_run, settings_kept
-from stand.video.camera import Camera
+from stand.video.camera import Camera, update_password
 from stand.video.pattern.testcard import open_measure
 from stand.video.report import ALLURE_DIR, ROOT, copy_allure, without_private
 from stand.video.run import resolve, wait_no_viewers
@@ -70,13 +69,10 @@ class Secret(str):
 @pytest.fixture(scope="session")
 @allure.title("The password for updates is known")
 def password(request: pytest.FixtureRequest) -> Secret:
-    secrets: Path = request.config.getoption("--firmware") / "main" / "secrets.h"
-    if not secrets.exists():
-        pytest.skip(f"needs {secrets}")
-    found = re.search(r'^#define OTA_PASSWORD\s+"(.+?)"', secrets.read_text("utf-8"), re.M)
-    if not found:
-        pytest.skip(f"no OTA_PASSWORD in {secrets}: the update over the network is off")
-    return Secret(found[1])
+    try:
+        return Secret(update_password(request.config.getoption("--firmware")))
+    except RuntimeError as e:
+        pytest.skip(str(e))
 
 
 @pytest.fixture(scope="session")

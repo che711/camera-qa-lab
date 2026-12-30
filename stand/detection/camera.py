@@ -236,9 +236,10 @@ def run_camera(
     cores: int = 1,
     keep_frames: bool = False,
     out: Path = run.RUNS,
+    computer: Path | None = None,
 ) -> list[Path]:
-    """Returns the folders of both measurements, the camera first."""
-    slot, path, files = chip.running(camera), model.fetch(), sets.fetch(name)
+    """Returns the folders of both measurements, the camera first. ``computer``: as in run_chip."""
+    slot, path, files = chip.running(camera), computer or model.fetch(), sets.fetch(name)
     run_id, started = new_run_id(), time.monotonic()
     folder = f"{run_id.replace(':', '-')}_{name}"
     frames = out / f"{folder}_frames"

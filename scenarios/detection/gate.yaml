@@ -1,4 +1,6 @@
-# When a new model may go to the camera. The rules are applied by python -m stand.detection.gate.
+# When a new model may go to the camera. A rule is applied where its field `where` says:
+#   computer — make model-pc, the .onnx files
+#   camera   — make model-chip and make model-camera, the .espdl files on the camera itself
 #
 # Both models answer on the same pictures. A rule looks at the change: the candidate minus the current
 # model. On other pictures the change would be a bit different, so it is not one number but an interval:
@@ -10,6 +12,7 @@
 # pictures: the limits for that are in conditions.yaml, part metamorphic.
 
 offline:
+  where: computer
   dataset: offline-v1
   metric: recall_pct
   classes: [person, car]  # there are fewer than 200 cats and dogs each, too few to decide by them
@@ -17,6 +20,7 @@ offline:
   confidence: 0.95        # 0.95: the interval holds the true change in 95 cases out of 100
 
 precision:
+  where: computer
   dataset: offline-v1
   metric: precision_pct
   classes: [person, car]
@@ -26,9 +30,30 @@ precision:
   confidence: 0.95
 
 false_alarms:
+  where: computer
   dataset: empty-v1
   metric: false_alarms_per_100_images  # of all four classes
   # The current model has 6.1. If another one has as many, but on other pictures, the interval is ±2.4:
   # with a limit below that a model that is not worse would not pass.
   max_increase: 3
+  confidence: 0.95
+
+hil:
+  where: camera
+  dataset: hil-v1
+  metric: recall_pct
+  classes: [person, car]
+  # Wider than on the computer: there are 1198 objects here instead of 4367, and through the lens no
+  # two shots of a picture are the same.
+  max_drop_pp: 5
+  confidence: 0.95
+
+hil_precision:
+  where: camera
+  dataset: hil-v1
+  metric: precision_pct
+  classes: [person, car]
+  # Without this rule a model that finds more, but draws many false boxes, would pass: with a
+  # certainty limit of 0.1 instead of 0.25 the recall is 7 points higher, the precision 19 lower.
+  max_drop_pp: 5
   confidence: 0.95
