@@ -70,6 +70,8 @@ def test_rules_in_the_repository():
         ("recall_pct", "recall", "offline: metric must be one of"),
         ("[person, car]", "[person, truck]", "offline: classes must be from"),
         ("offline-v1", "offline-v0", "offline: no set offline-v0"),
+        ("where: computer", "where: here", "offline: where must be computer or camera"),
+        ("  where: camera\n", "", "hil: expected exactly"),
     ],
 )
 def test_mistake_in_the_rules_is_refused(old, new, message, tmp_path):
@@ -78,7 +80,14 @@ def test_mistake_in_the_rules_is_refused(old, new, message, tmp_path):
     path = tmp_path / "gate.yaml"
     path.write_text(text.replace(old, new, 1))
     with pytest.raises(RuntimeError, match=message):
-        gate.read(path)
+        gate.read(path, gate.CAMERA)
+
+
+def test_place_without_rules_is_refused(tmp_path):
+    path = tmp_path / "gate.yaml"
+    path.write_text(gate.RULES.read_text().replace("where: camera", "where: computer"))
+    with pytest.raises(RuntimeError, match="no rules for the camera"):
+        gate.read(path, gate.CAMERA)
 
 
 @pytest.mark.parametrize(
@@ -194,9 +203,13 @@ def stand(tmp_path, monkeypatch):
     monkeypatch.setattr(changes, "read", lambda: plan)
     monkeypatch.setattr(sets, "LISTS", tmp_path)
     monkeypatch.setattr(gate, "RUNS", tmp_path / "gate")
-    rules = (
-        gate.RULES.read_text().replace("offline-v1", "offline-v9").replace("empty-v1", "empty-v9")
-    )
+    rules = gate.RULES.read_text()
+    for old, new in (
+        ("offline-v1", "offline-v9"),
+        ("empty-v1", "empty-v9"),
+        ("hil-v1", "offline-v9"),
+    ):
+        rules = rules.replace(old, new)
     (tmp_path / "gate.yaml").write_text(rules)
     monkeypatch.setattr(
         gate, "read", lambda path=tmp_path / "gate.yaml", read=gate.read: read(path)

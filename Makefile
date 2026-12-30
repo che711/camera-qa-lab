@@ -19,10 +19,10 @@ ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
 ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc model-chip model-camera firmware clean
 
 help:  ## list the targets
-	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
 
 $(VENV)/.installed: pyproject.toml
 	$(PYTHON) -m venv $(VENV)
@@ -100,6 +100,13 @@ model-data: install  ## download the models and the pictures they are checked on
 
 model-pc: install  ## may the new model go to the camera: both models on the computer, about 3 minutes
 	@$(BIN)/python -m stand.detection.gate
+
+# FIRMWARE, see above: the password for uploading a model is in its main/secrets.h
+model-chip: install  ## the same decision on the camera, the pictures from files: about 20 minutes
+	@$(BIN)/python -m stand.detection.hil chip --firmware $(FIRMWARE)
+
+model-camera: install  ## the same through the screen and the lens: needs the TestCard, about 40 minutes
+	@$(BIN)/python -m stand.detection.hil camera --firmware $(FIRMWARE)
 
 firmware:  ## build the testcard firmware (needs PlatformIO)
 	pio run -d firmware/testcard -e s3

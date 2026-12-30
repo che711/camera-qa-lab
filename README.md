@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). It is measured [where the quality is lost](#where-the-quality-is-lost) on the way from a file to the lens. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer).
+**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). It is measured [where the quality is lost](#where-the-quality-is-lost) on the way from a file to the lens. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -47,6 +47,9 @@ a program draws the TestCard ─▶ ffmpeg (H.264) ─▶ MediaMTX ─▶ Chrome
 
 The model on the computer, make model-pc:
 COCO photos ─▶ the current model and the new one ─▶ found, missed and false boxes ─▶ PASS, BLOCK or NOT ENOUGH DATA
+
+The same on the camera, make model-chip and make model-camera:
+COCO photos ─▶ over the network, or the TestCard and the lens ─▶ both models in turn on the P4 camera ─▶ the same three answers
 ```
 
 - **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-v5/README.md) against outside light has been designed but not printed yet.
@@ -198,6 +201,34 @@ The same 600 photos go four ways, and the ways differ in one thing at a time. 30
 - **The stand repeats itself.** Two runs in a row gave a recall of 53.8 % and 54.3 % on the computer, 53.2 % and 52.5 % on the camera. More than 2 points apart would mean that the stand has to be repaired first. The table is counted over both runs.
 - **It is a photo of a screen,** not of a real street, and the lens looks at it from close by.
 
+#### The release decision on the camera
+
+`make model-pc` checks the model before it is squeezed for the chip. The squeezed file is another one and may turn out worse, so it is checked on the camera: the current model and the new one work on it in turn, on the same 600 photos. The recall and the precision for people and cars may each fall by 5 points at most.
+
+**The good model passes.** 30 December 2026, the current model against itself:
+
+| | Recall, points | Precision, points | Decision |
+|---|---|---|---|
+| photos from files, `make model-chip` | 0 | 0 | PASS |
+| through the lens, `make model-camera` | −0.5 [−1.9, +0.9] | −1.5 [−3.8, +0.9] | PASS |
+
+From files the camera gave the same answers to all the 600 photos. Through the lens no two shots are the same, so the difference is not zero. There are four such runs of one model now, and in all 12 pairs the answer is PASS.
+
+**The stand is checked on the camera too,** with models spoiled on purpose:
+
+| What is wrong with the model | Recall, points | Precision, points | Decision |
+|---|---|---|---|
+| the input is 64 times too big | **−58.0** | **−11.0** | BLOCK |
+| the numbers of the classes are shifted by one | **−59.0** | **−81.6** | BLOCK |
+| certainty limit 0.6 instead of 0.25 | **−13.9** | +16.6 | BLOCK |
+| the same through the lens | **−14.9** | +13.7 | BLOCK |
+| red and blue are swapped | **−4.5** | +1.2 | NOT ENOUGH DATA |
+| the same through the lens | **−5.6** | −0.5 | NOT ENOUGH DATA |
+| certainty limit 0.1 instead of 0.25 | +6.9 | **−19.0** | BLOCK |
+
+- **Both rules are needed.** With a limit of 0.1 the model finds more objects, so its recall is even better than that of the good one, but it draws many false boxes. Only the precision gives it away.
+- **How small a loss of recall it notices.** Up to about 3.7 points pass, from about 6.4 it is BLOCK, in between the answer is NOT ENOUGH DATA, and that is not a release either. This is a calculation: random boxes were taken away from a real run.
+
 ### What the stand does not check
 
 The stand checks the camera and how it copes with a bad connection. Everything runs in one local network, and a bad internet connection is simulated by `netem`, so you will not see here:
@@ -225,7 +256,7 @@ Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs ad
 
 An extra or missing field is an error: CI checks all the files in `results/`.
 
-Checks of a model go to `out/gate/`, not to `results/`: the same model on the same photos gives the same numbers, so they can be repeated at any time. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision.
+Checks of a model go to `out/gate/`, those on the camera to `out/hil/`, not to `results/`: the same model on the same photos gives the same numbers, through the lens almost the same, so they can be repeated at any time. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision.
 
 ## Quick start
 
@@ -307,6 +338,20 @@ Compare the model on the camera with the same model on the computer, 50 photos, 
 .venv/bin/python -m stand.detection.chip --dataset smoke-v1
 ```
 
+Decide on the camera itself whether the new model may be released. The answers are the same as in `make model-pc`:
+
+```bash
+make model-chip      # photos from files, about 20 minutes, no TestCard needed
+make model-camera    # through the screen and the lens, about 40 minutes: do not touch the stand
+```
+
+Both need the photos from `make model-data`, the current model on the camera and the password from `secrets.h`. The new model is the `candidate` with its field `chip` in [models.yaml](scenarios/detection/models.yaml). It goes to the slot that is not active, and afterwards the camera is as before: the same model works, and the slot has what it had. A model is released by you, not by the command. To check your own file, and to check the stand with spoiled models:
+
+```bash
+.venv/bin/python -m stand.detection.hil chip --candidate new.espdl --onnx new.onnx
+.venv/bin/python -m stand.detection.spoil_chip chip      # about 70 minutes
+```
+
 Watch the camera for an hour on a good network, without `sudo`. Slow memory leaks and rare hangs do not show up in 5 minutes. The run fails if the camera restarted, the video broke off or more than 20 KB of memory was lost per hour:
 
 ```bash
@@ -370,8 +415,6 @@ make data
 ```
 
 Do not use the created `datasets/coco/data.yaml` for training: `val` is listed in it as the validation set, and the best version of the model would be chosen by it. Set aside a part of `train` for that.
-
-<!-- REMINDER: update together with the v0.3 code, then delete. Add make model-chip (the model on the board, the picture from a file) and make model-camera (screen, lens, model). -->
 
 ## Firmware
 

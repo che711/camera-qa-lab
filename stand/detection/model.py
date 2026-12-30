@@ -2,8 +2,9 @@
 
     python -m stand.detection.model     # download both to ml/models, 10.5 MB each
 
-These are ordinary models (fp32), for the computer. The files are not in git: the script downloads
-them and compares the checksums, so everybody checks the same models.
+These are ordinary models (fp32), for the computer. The same models for the camera (int8, 3 MB) are
+downloaded by ``stand.detection.hil`` when it needs them. The files are not in git: the script
+compares their checksums, so everybody checks the same models.
 """
 
 from __future__ import annotations
@@ -30,7 +31,7 @@ class Chip:
 
     url: str
     sha256: str
-    answer: str  # what the camera must answer to its test picture, see models.yaml
+    answer: str | None = None  # to the test picture, see models.yaml; None: not known yet
 
 
 @dataclass(frozen=True)
@@ -38,10 +39,6 @@ class Model:
     url: str
     sha256: str
     chip: Chip | None = None  # the same model for the camera
-
-    @property
-    def file(self) -> str:
-        return self.url.rsplit("/", 1)[1]
 
 
 def _fields(where: str, raw: object, names: tuple[str, ...], suffix: str) -> dict[str, str]:
@@ -65,23 +62,37 @@ def read(path: Path = LIST) -> dict[str, Model]:
     for role, fields in raw.items():
         where, chip = f"{path}: {role}", None
         if isinstance(fields, dict) and "chip" in fields:
-            names = ("url", "sha256", "answer")
-            chip = Chip(**_fields(f"{where}: chip", fields.pop("chip"), names, ".espdl"))
+            raw_chip, names = fields.pop("chip"), ("url", "sha256", "answer")
+            if role == CANDIDATE and isinstance(raw_chip, dict) and "answer" not in raw_chip:
+                names = names[:2]
+            chip = Chip(**_fields(f"{where}: chip", raw_chip, names, ".espdl"))
         models[role] = Model(**_fields(where, fields, ("url", "sha256"), ".onnx"), chip=chip)
     return models
 
 
-def fetch(role: str = CURRENT, folder: Path = FOLDER) -> Path:
-    """The file of the model: from ``folder`` or from its link. The checksum must match."""
-    model = read()[role]
-    path = folder / model.sha256[:7] / model.file  # two models may have the same file name
-    if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != model.sha256:
-        data = coco.request(model.url)
-        if hashlib.sha256(data).hexdigest() != model.sha256:
+def _fetch(role: str, file: Model | Chip, folder: Path) -> Path:
+    # Two models may have the same file name.
+    path = folder / file.sha256[:7] / file.url.rsplit("/", 1)[1]
+    if not path.exists() or hashlib.sha256(path.read_bytes()).hexdigest() != file.sha256:
+        data = coco.request(file.url)
+        if hashlib.sha256(data).hexdigest() != file.sha256:
             raise RuntimeError(f"{role}: wrong file downloaded, the checksum does not match")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     return path
+
+
+def fetch(role: str = CURRENT, folder: Path = FOLDER) -> Path:
+    """The file of the model: from ``folder`` or from its link. The checksum must match."""
+    return _fetch(role, read()[role], folder)
+
+
+def fetch_chip(role: str = CURRENT, folder: Path = FOLDER) -> tuple[Path, str | None]:
+    """The same for the file of the camera, and what the camera must answer to its test picture."""
+    chip = read()[role].chip
+    if not chip:
+        raise RuntimeError(f"{role}: no file for the camera in {LIST.name}, field chip")
+    return _fetch(role, chip, folder), chip.answer
 
 
 def main() -> int:

@@ -47,10 +47,11 @@ PASS, BLOCK, NOT_ENOUGH = "PASS", "BLOCK", "NOT ENOUGH DATA"
 RECALL, PRECISION = "recall_pct", "precision_pct"
 ALARMS = "false_alarms_per_100_images"
 FIELDS = {  # what a rule consists of depends on its metric
-    RECALL: {"dataset", "metric", "classes", "max_drop_pp", "confidence"},
-    PRECISION: {"dataset", "metric", "classes", "max_drop_pp", "confidence"},
-    ALARMS: {"dataset", "metric", "max_increase", "confidence"},
+    RECALL: {"where", "dataset", "metric", "classes", "max_drop_pp", "confidence"},
+    PRECISION: {"where", "dataset", "metric", "classes", "max_drop_pp", "confidence"},
+    ALARMS: {"where", "dataset", "metric", "max_increase", "confidence"},
 }
+COMPUTER, CAMERA = PLACES = ("computer", "camera")  # where a rule is applied
 
 DRAWS = 10_000
 SEED = 0  # the same answers always give the same interval
@@ -83,8 +84,9 @@ class Check:
     decision: str
 
 
-def read(path: Path = RULES) -> list[Rule]:
-    """The rules. A mistake in the file must not switch a rule off, so nothing is guessed."""
+def read(path: Path = RULES, where: str = COMPUTER) -> list[Rule]:
+    """The rules for this place. A mistake in the file must not switch a rule off, so nothing is
+    guessed, and the rules for the other place are checked too."""
 
     def positive(value: Any) -> bool:
         return isinstance(value, int | float) and not isinstance(value, bool) and value > 0
@@ -94,25 +96,30 @@ def read(path: Path = RULES) -> list[Rule]:
         raise RuntimeError(f"{path}: no rules")
     rules = []
     for name, fields in raw.items():
-        where = f"{path}: {name}"
+        title = f"{path}: {name}"
         metric = fields.get("metric") if isinstance(fields, dict) else None
         if metric not in FIELDS:
-            raise RuntimeError(f"{where}: metric must be one of {', '.join(FIELDS)}")
+            raise RuntimeError(f"{title}: metric must be one of {', '.join(FIELDS)}")
         if set(fields) != FIELDS[metric]:
-            raise RuntimeError(f"{where}: expected exactly {', '.join(sorted(FIELDS[metric]))}")
+            raise RuntimeError(f"{title}: expected exactly {', '.join(sorted(FIELDS[metric]))}")
+        if fields["where"] not in PLACES:
+            raise RuntimeError(f"{title}: where must be {' or '.join(PLACES)}")
         classes = tuple(fields.get("classes", metrics.CLASSES))
         if not classes or not set(classes) <= set(metrics.CLASSES):
-            raise RuntimeError(f"{where}: classes must be from {', '.join(metrics.CLASSES)}")
+            raise RuntimeError(f"{title}: classes must be from {', '.join(metrics.CLASSES)}")
         limit = fields["max_increase" if metric == ALARMS else "max_drop_pp"]
         if not positive(limit):
-            raise RuntimeError(f"{where}: the limit must be a number above 0, got {limit}")
+            raise RuntimeError(f"{title}: the limit must be a number above 0, got {limit}")
         confidence = fields["confidence"]
         if not positive(confidence) or confidence >= 1:
-            raise RuntimeError(f"{where}: confidence must be between 0 and 1, got {confidence}")
+            raise RuntimeError(f"{title}: confidence must be between 0 and 1, got {confidence}")
         if not sets.list_file(fields["dataset"]).exists():
-            raise RuntimeError(f"{where}: no set {fields['dataset']}")
+            raise RuntimeError(f"{title}: no set {fields['dataset']}")
         signed = limit if metric == ALARMS else -limit
-        rules.append(Rule(name, fields["dataset"], metric, classes, signed, confidence))
+        if fields["where"] == where:
+            rules.append(Rule(name, fields["dataset"], metric, classes, signed, confidence))
+    if not rules:
+        raise RuntimeError(f"{path}: no rules for the {where}")
     return rules
 
 
@@ -195,16 +202,17 @@ def judge(
     rules: Sequence[Rule],
     out: Path,
     steady: Sequence[metamorphic.Check] = (),
+    scenario: str = run.SCENARIO,
 ) -> dict[str, Any]:
     """Counts the saved answers of both models, decides and writes decision.json to ``out``.
 
     ``folders``: role → where the answers of this model are. ``steady``: how well the candidate
-    keeps its answer on changed pictures.
+    keeps its answer on changed pictures. ``scenario``: which of the runs in the folders to take.
     """
     models, pictures = {}, {}
     for dataset in dict.fromkeys(rule.dataset for rule in rules):
         for role in model.ROLES:
-            facts, answers, _ = metrics.save(metrics.find(folders[role], dataset))
+            facts, answers, _ = metrics.save(metrics.find(folders[role], dataset, scenario))
             if models.setdefault(role, facts["model"]) != facts["model"]:
                 raise RuntimeError(f"{folders[role]}: runs of different models")
             pictures[role, dataset] = answers
@@ -215,6 +223,7 @@ def judge(
     decision = {
         "decision": together(checks, steady),
         "commit": stand_commit(),
+        "scenario": scenario,
         "models": models,
         "checks": [asdict(c) for c in checks],
         "metamorphic": [
