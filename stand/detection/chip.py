@@ -24,6 +24,10 @@ import statistics
 import sys
 import time
 import urllib.request
+from collections import deque
+from collections.abc import Iterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import closing
 from dataclasses import asdict, dataclass
 from http.client import HTTPException
 from pathlib import Path
@@ -41,6 +45,8 @@ CHIP_FILE = "chip.json"
 STAGES = ("pre", "infer", "post")
 SAME_BOX = 0.5  # boxes of one class that overlap at least this much are the same object
 TIMEOUT_S = 30
+ATTEMPTS = 5  # a full set takes most of an hour, one lost connection must not spoil it
+PAUSE_S = 5  # the camera needs time to notice that nobody waits for its answer
 
 
 @dataclass(frozen=True)
@@ -87,6 +93,38 @@ def ask(camera: str, image: np.ndarray, raw: bool = False, cores: int = 1) -> An
             return parse(response.read())
     except HTTPError as e:
         raise RuntimeError(f"the camera refused: {e.code} {e.read().decode()}") from e
+
+
+def ask_again(camera: str, image: np.ndarray, cores: int) -> Answer:
+    """The raw numbers too. The answer to a picture is always the same, so it is safe to repeat."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return ask(camera, image, raw=True, cores=cores)
+        except (OSError, HTTPException) as e:
+            if attempt == ATTEMPTS:
+                raise
+            print(f"\nno answer, attempt {attempt} of {ATTEMPTS}: {e}")
+            time.sleep(PAUSE_S)
+    raise AssertionError("not reached")
+
+
+def answers(
+    camera: str, files: dict[int, Path], cores: int
+) -> Iterator[tuple[int, np.ndarray, Answer]]:
+    """Picture number, picture, answer. The camera is a picture ahead, so it never waits for us."""
+
+    def one(item: tuple[int, Path]) -> tuple[int, np.ndarray, Answer]:
+        image = run.shown(item[1])
+        return item[0], image, ask_again(camera, image, cores)
+
+    with ThreadPoolExecutor(1) as pool:
+        asked: deque[Future[tuple[int, np.ndarray, Answer]]] = deque()
+        for item in files.items():
+            asked.append(pool.submit(one, item))
+            if len(asked) > 1:
+                yield asked.popleft().result()
+        if asked:
+            yield asked.popleft().result()
 
 
 def running(camera: str) -> dict[str, Any]:
@@ -176,28 +214,27 @@ def compare(
     lines, ms, other_input, other_boxes = [], [], [], []
     outputs = {name: Difference() for name in detector.OUTPUTS}
     both, only_chip, only_computer, moved = 0, 0, 0, []
-    for number, path in files.items():
-        image = run.shown(path)
-        height, width = image.shape[:2]
-        answer = ask(camera, image, raw=True, cores=cores)
-        square = detector.fit(image, detector.place(width, height))
-        given = answer.tensors["input"]
-        expected = np.clip(np.rint(square / 255 / given.step), -128, 127).transpose(2, 0, 1)
-        if (given.numbers[0] != expected).any():
-            other_input.append(number)
-        for name, array in zip(detector.OUTPUTS, computer.raw(square), strict=True):
-            outputs[name].add(answer.tensors[name], array)
-        if not same_boxes(answer.detections, boxes_of_numbers(answer, width, height)):
-            other_boxes.append(number)
-        ours = computer(image)
-        same = pairs(ours, answer.detections)
-        both += len(same)
-        only_computer += len(ours) - len(same)
-        only_chip += len(answer.detections) - len(same)
-        moved += [chip.score - pc.score for pc, chip in same]
-        ms.append(answer.ms)
-        lines.append(run.line(number, width, height, answer.detections))
-        print(f"\rcamera: {len(lines)} of {len(files)}", end="", flush=True)
+    with closing(answers(camera, files, cores)) as source:
+        for number, image, answer in source:
+            height, width = image.shape[:2]
+            square = detector.fit(image, detector.place(width, height))
+            given = answer.tensors["input"]
+            expected = np.clip(np.rint(square / 255 / given.step), -128, 127).transpose(2, 0, 1)
+            if (given.numbers[0] != expected).any():
+                other_input.append(number)
+            for name, array in zip(detector.OUTPUTS, computer.raw(square), strict=True):
+                outputs[name].add(answer.tensors[name], array)
+            if not same_boxes(answer.detections, boxes_of_numbers(answer, width, height)):
+                other_boxes.append(number)
+            ours = computer(image)
+            same = pairs(ours, answer.detections)
+            both += len(same)
+            only_computer += len(ours) - len(same)
+            only_chip += len(answer.detections) - len(same)
+            moved += [chip.score - pc.score for pc, chip in same]
+            ms.append(answer.ms)
+            lines.append(run.line(number, width, height, answer.detections))
+            print(f"\rcamera: {len(lines)} of {len(files)}", end="", flush=True)
     print()
     return lines, {
         "cores": cores,

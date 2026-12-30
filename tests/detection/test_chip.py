@@ -2,6 +2,7 @@
 
 import io
 import json
+from http.client import IncompleteRead
 from types import SimpleNamespace
 
 import numpy as np
@@ -112,6 +113,53 @@ def test_other_program_is_noticed(pictures, monkeypatch):
     wider = Detection("dog", 0.817574, (56, 64, 140, 112))
     result = compared(pictures, monkeypatch, detections=[wider])[1]
     assert result["pictures_with_other_boxes"] == [7]
+
+
+def test_lost_connection_is_not_the_end(pictures, monkeypatch):
+    body = answer_of_the_camera(pictures.image, pictures.outputs)
+    replies = [TimeoutError("timed out"), IncompleteRead(b""), chip.parse(body)]
+    pauses = []
+
+    def ask(*args, **kwargs):
+        reply = replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+
+    monkeypatch.setattr(chip, "ask", ask)
+    monkeypatch.setattr(chip.time, "sleep", pauses.append)
+    lines, _ = chip.compare("http://camera", pictures.computer, {7: None}, cores=1)
+    assert [line["id"] for line in lines] == [7]
+    assert pauses == [chip.PAUSE_S] * 2
+
+
+def test_camera_that_is_gone(pictures, monkeypatch):
+    asked = []
+
+    def ask(*args, **kwargs):
+        asked.append(1)
+        raise ConnectionRefusedError("refused")
+
+    monkeypatch.setattr(chip, "ask", ask)
+    monkeypatch.setattr(chip.time, "sleep", lambda seconds: None)
+    with pytest.raises(ConnectionRefusedError):
+        chip.compare("http://camera", pictures.computer, dict.fromkeys(range(100)), cores=1)
+    assert (
+        len(asked) == 2 * chip.ATTEMPTS
+    )  # the first picture and the one ahead, not all the hundred
+
+
+def test_refusal_is_not_repeated(pictures, monkeypatch):
+    asked = []
+
+    def ask(*args, **kwargs):
+        asked.append(1)
+        raise RuntimeError("the camera refused: 400")
+
+    monkeypatch.setattr(chip, "ask", ask)
+    with pytest.raises(RuntimeError, match="refused"):
+        chip.compare("http://camera", pictures.computer, {7: None}, cores=1)
+    assert len(asked) == 1
 
 
 def test_camera_without_a_model(monkeypatch):
