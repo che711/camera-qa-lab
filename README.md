@@ -2,11 +2,11 @@
 
 An automated hardware-in-the-loop stand for an ESP32-P4 IP camera: how the camera behaves on a bad network and during network failures, and later during update and power failures. There is a mode without hardware, and CI.
 
-The stand also checks ML models: it compares a new version of the model with the one the camera is meant to use and decides whether the new one may be released. For now it does this on the computer, next on the camera itself. The models will be trained in a separate project, `camera-ml-pipeline`.
+The stand also checks ML models: it compares a new version of the model with the one the camera uses now and decides whether the new one may be released. It does this on the computer and on the camera itself. The models will be trained in a separate project, `camera-ml-pipeline`.
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1 and v0.2 are ready. Next comes v0.3: the model on the camera itself. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera already runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). It is measured [where the quality is lost](#where-the-quality-is-lost) on the way from a file to the lens. `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
+**Status:** v0.1, v0.1.1, v0.2 and v0.3 are ready. Next comes v0.4: a report on the two versions of the model and the history of all versions in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -27,14 +27,14 @@ The stand also checks ML models: it compares a new version of the model with the
 
 ### Release plan
 
-| Release | Ready when |
-|---|---|
-| **v0.1** Video over a bad network | there are runs for all network profiles and a comparison of two firmware versions, `make hil` decides by itself whether the firmware is good enough, `make demo` works in CI |
-| **v0.1.1** Reports and hardware tests | the `make hil` report shows the pauses next to the limit and is open to everyone on GitHub Pages; CI builds both firmwares; Jenkins has done a scheduled `make hil` by itself and kept its report |
-| **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 |
-| **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost |
-| **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow |
-| **v0.5** AI agent on hardware | every task has a success rate over at least 10 attempts; the result is checked by a sensor, not by what the agent says |
+| Release | Ready when | State |
+|---|---|---|
+| **v0.1** Video over a bad network | there are runs for all network profiles and a comparison of two firmware versions, `make hil` decides by itself whether the firmware is good enough, `make demo` works in CI | ready, 27 December 2026 |
+| **v0.1.1** Reports and hardware tests | the `make hil` report shows the pauses next to the limit and is open to everyone on GitHub Pages; CI builds both firmwares; Jenkins has done a scheduled `make hil` by itself and kept its report | ready, 28 December 2026 |
+| **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 | ready, 29 December 2026 |
+| **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost | ready, 30 December 2026: [the table](#where-the-quality-is-lost) |
+| **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | next |
+| **v0.5** AI agent on hardware | every task has a success rate over at least 10 attempts; the result is checked by a sensor, not by what the agent says | later |
 
 ## How it works
 
@@ -57,7 +57,7 @@ COCO photos ─▶ over the network, or the TestCard and the lens ─▶ both mo
 - **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
 - **Model.** Both models look at the same photos, in the size the TestCard shows them, and the boxes are made from their answers the same way as on the board. The rules of the release are in [scenarios/detection/gate.yaml](scenarios/detection/gate.yaml), not in the code.
 
-**Hardware for v0.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
+**Hardware, the same from v0.1 to v0.3:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
 
 **Why it is done this way:**
 
@@ -495,4 +495,5 @@ Copyright © 2026 che711.
 - The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
-- Third-party libraries and firmware components are under their own licenses.
+- Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE).
+- **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password inside.
