@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a wrong password",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 403, {'error': 'wrong password'}",
+   "status": "passed",
+   "start": 1798700596568,
+   "stop": 1798700596568
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798700596568,
+   "stop": 1798700596657
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "6de03783-b2ed-4c31-83b1-59f2cb4d10d0-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a wrong password'"
+  },
+  {
+   "name": "code",
+   "value": "403"
+  }
+ ],
+ "start": 1798700595300,
+ "stop": 1798700596658,
+ "uuid": "41690995-23eb-4aaa-bbaf-497f2193e1fb",
+ "historyId": "398002a2279e39950bb503ed299d07af",
+ "testCaseId": "a456d76d3c3bd84ed8a2cbaddba465fb",
+ "fullName": "stand.video.test_model_slots#test_refuses_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

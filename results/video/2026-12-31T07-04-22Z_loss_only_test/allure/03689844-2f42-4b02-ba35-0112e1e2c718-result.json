@@ -1,0 +1,62 @@
+{
+ "name": "A request with one wrong value is not applied in part",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798700426706,
+   "stop": 1798700426716
+  },
+  {
+   "name": "likeness to the old picture, turned by each setting: {'vflip': 0.38, 'hmirror': 0.28, 'nothing': 0.8}",
+   "status": "passed",
+   "start": 1798700427083,
+   "stop": 1798700427083
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "fad26ad4-5eaf-44e5-b420-d362721dee4a-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798700426245,
+ "stop": 1798700427083,
+ "uuid": "0a4801f6-2507-45c9-a48f-2895a75a0635",
+ "historyId": "f09f01f32288d9e0efdeef762cf8253c",
+ "testCaseId": "f09f01f32288d9e0efdeef762cf8253c",
+ "fullName": "stand.video.test_settings#test_partly_wrong_request",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

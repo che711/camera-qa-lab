@@ -1,0 +1,56 @@
+{
+ "name": "An object that is just over the certainty limit is not lost",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 200, [{'class': 'stop sign', 'score': 0.268941, 'box': [92, 24, 227, 160]}]",
+   "status": "passed",
+   "start": 1798700636280,
+   "stop": 1798700636280
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "3472a3ca-3866-4989-a76c-ea3ec8d11f75-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798700635271,
+ "stop": 1798700636281,
+ "uuid": "397e6c4c-4ebb-4fdd-9961-2acb149ddbd1",
+ "historyId": "c431ca91f0611d7e50777ac81f64c15e",
+ "testCaseId": "c431ca91f0611d7e50777ac81f64c15e",
+ "fullName": "stand.video.test_detect#test_uncertain_object",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

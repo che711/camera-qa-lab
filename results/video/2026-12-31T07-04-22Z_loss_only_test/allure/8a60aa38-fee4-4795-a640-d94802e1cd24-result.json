@@ -1,0 +1,76 @@
+{
+ "name": "Refuses a picture shorter than its size",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'the body must be w * h * 3 bytes: RGB888, without a header'}",
+   "status": "passed",
+   "start": 1798700637756,
+   "stop": 1798700637756
+  },
+  {
+   "name": "the camera did not restart",
+   "status": "passed",
+   "start": 1798700637756,
+   "stop": 1798700637819
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "58be7d86-8213-4628-85ba-5336291304f6-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a picture shorter than its size'"
+  },
+  {
+   "name": "path",
+   "value": "'/api/detect/image?w=320&h=240'"
+  },
+  {
+   "name": "size",
+   "value": "230399"
+  }
+ ],
+ "start": 1798700637206,
+ "stop": 1798700637819,
+ "uuid": "e5344248-51ca-4bc6-aa51-7d928187cdcb",
+ "historyId": "a997e2f71d63456004f044c53404d49f",
+ "testCaseId": "59a83ac59c1339246b4a94bf8d45be78",
+ "fullName": "stand.video.test_detect#test_refuses_picture",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

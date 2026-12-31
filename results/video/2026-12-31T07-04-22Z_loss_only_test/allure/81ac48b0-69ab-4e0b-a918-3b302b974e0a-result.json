@@ -1,0 +1,68 @@
+{
+ "name": "After a model that crashes the chip the camera comes back with the previous one",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "one restart, the previous model is active and runs",
+   "status": "passed",
+   "start": 1798700632439,
+   "stop": 1798700632439
+  },
+  {
+   "name": "the camera remembers which model it was",
+   "status": "passed",
+   "start": 1798700632440,
+   "stop": 1798700632440
+  },
+  {
+   "name": "the slot takes the next model",
+   "status": "passed",
+   "start": 1798700632608,
+   "stop": 1798700632608
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "1b7c83e8-bcef-4d03-8dc6-d9c3cb0faaf8-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798700617338,
+ "stop": 1798700632609,
+ "uuid": "09a69e71-4cb2-4415-ac9f-9e904b5baf02",
+ "historyId": "7425b90e5ab750900b13e027ef0a0a2f",
+ "testCaseId": "7425b90e5ab750900b13e027ef0a0a2f",
+ "fullName": "stand.video.test_model_slots#test_model_that_crashes",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

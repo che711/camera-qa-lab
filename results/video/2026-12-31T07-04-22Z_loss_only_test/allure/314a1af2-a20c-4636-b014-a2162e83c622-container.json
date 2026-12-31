@@ -1,0 +1,28 @@
+{
+ "uuid": "f2d1a156-8394-48c4-9d98-439455e2ac67",
+ "children": [
+  "96206dc3-e0fa-46a4-90f7-f7deca08a226"
+ ],
+ "befores": [
+  {
+   "name": "The slot that is not active may be overwritten",
+   "status": "passed",
+   "start": 1798700616666,
+   "stop": 1798700616702
+  }
+ ],
+ "afters": [
+  {
+   "name": "The slot that is not active may be overwritten::1",
+   "status": "passed",
+   "start": 1798700617197,
+   "stop": 1798700617236
+  },
+  {
+   "name": "The slot that is not active may be overwritten::<lambda>",
+   "start": 1798700617237
+  }
+ ],
+ "start": 1798700616666,
+ "stop": 1798700617237
+}

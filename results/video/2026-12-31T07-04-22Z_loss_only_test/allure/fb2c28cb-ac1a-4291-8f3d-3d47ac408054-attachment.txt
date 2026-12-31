@@ -1,0 +1,14 @@
+08:02:58.747 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+08:02:58.999 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:02:59.054 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:02:59.487 GET /api/status → 200 {"uptime_s": 17, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": false, "ota": true}}
+08:02:59.538 POST /api/restart → 200 {"restarting": true}
+08:02:59.538 waiting until the camera comes back
+08:03:14.648 came back after 15.0 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": false, "ota": true}}
+08:03:14.648 step: came back after 15 s
+08:03:14.649 step: the settings are the same
+08:03:14.672 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:03:14.673 step: the camera gives a picture
+08:03:14.828 GET /capture → JPEG, 57612 bytes
+08:03:14.842 the picture is 1280×960
+08:03:15.115 camera settings restored

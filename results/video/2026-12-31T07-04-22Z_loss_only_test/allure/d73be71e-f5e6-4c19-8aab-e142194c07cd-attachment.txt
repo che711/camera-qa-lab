@@ -1,0 +1,26 @@
+08:01:50.645 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+08:01:50.700 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:01:50.941 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:01:50.965 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:01:51.286 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 962}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+08:01:51.358 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:02:39.248 POST /api/ota <3764512 bytes> → 200 {"version": "1.6.0", "restarting": true}
+08:02:39.248 waiting until the camera comes back
+08:02:54.265 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:54.266 step: uploaded in 48 s, came back after 15 s
+08:02:54.348 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:54.943 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:55.496 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:56.070 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:56.623 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:57.208 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:57.764 GET /api/status → 200 {"uptime_s": 16, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:02:58.322 GET /api/status → 200 {"uptime_s": 16, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": false, "ota": true}}
+08:02:58.323 step: the settings are the same
+08:02:58.349 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+08:02:58.349 step: the ML models are the same
+08:02:58.366 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 995}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+08:02:58.366 step: the camera gives a picture
+08:02:58.486 GET /capture → JPEG, 59479 bytes
+08:02:58.499 the picture is 1280×960
+08:02:58.708 camera settings restored
