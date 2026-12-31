@@ -11,8 +11,8 @@ says how a profile is tied to the visits. Every run with profiles has a clean re
 and at the end: the first one is to compare with, the second one shows that nothing drifted.
 
 A viewer is the video of the camera, open on the same computer: it takes the same network, and it
-makes the search of the camera slower. The video is kept in the run folder: a model on the computer
-can later look for the same people in it, that is the other way to build such a system.
+makes the search of the camera slower. The video is kept in the run folder: ``computer.py`` gives it
+to the model on the computer, that is the other way to build such a system.
 
 Needs both boards and the camera page closed. A profile changes the network of this computer for the
 traffic from the camera and needs ``sudo``: run ``sudo -v`` in the same terminal first. The JPEG
@@ -65,7 +65,7 @@ from stand.detection import chip, coco, screen, sets
 from stand.detection.camera import boards
 from stand.detection.screen import Place
 from stand.events.receiver import SEARCH, Clock, Event, Receiver, journal, moment
-from stand.events.score import Outcome, Score, missed, score, summary
+from stand.events.score import Outcome, Score, Visit, missed, score, summary
 from stand.events.visits import (
     LENGTHS_S,
     PICTURES,
@@ -97,6 +97,9 @@ SETTINGS = {"quality": 40}  # as in make hil: at 90 the video alone fills the ne
 VIEWERS = {"no": (False,), "yes": (True,), "both": (False, True)}
 TAIL_S = 20  # an event that has not come so long after the last visit is lost
 ATTEMPTS, PAUSE_S = 2, 10
+# visits_….csv does not say when the picture was sent. That takes half a second, and before it there
+# is nobody on the screen for 4 s, so a longer time does no harm.
+SENDING_US = 1_000_000
 DISK_GB = 10
 AWAKE_S = 0.02
 DISCARD_PORT = 9  # nobody listens there
@@ -172,6 +175,15 @@ def wait_last(receiver: Receiver, ahead_us: float, drawn_us: int) -> None:
         time.sleep(0.1)
 
 
+def wait_video(video: Recorder, ahead_us: float, gone_us: int) -> None:
+    """On a narrow link the video is seconds behind: the last person may still be on the way."""
+    deadline = time.monotonic() + TAIL_S
+    while time.monotonic() < deadline:
+        if video.frames and video.frames[-1].camera_us + ahead_us > gone_us:
+            return
+        time.sleep(0.1)
+
+
 def watch(
     camera: str,
     testcard: str,
@@ -190,6 +202,8 @@ def watch(
         ):
             visits = show_people(testcard, showings, jpegs, weather)
             wait_last(receiver, start.ahead_us, visits[-1].drawn_us)
+            if video:
+                wait_video(video, start.ahead_us, visits[-1].gone_us)
         after, events = journal(camera, before["last"])
         if after["session"] != before["session"]:
             raise RuntimeError("the camera restarted during the recording")
@@ -219,7 +233,7 @@ SHOWN = [f"event_delay_{x}_ms" for x in ("p50", "p95", "max")]
 SHOWN += [f"event_{p}_{x}_ms" for p in ("camera", "network", "gone_delay") for x in ("p50", "p95")]
 
 
-def _row(name: str, outcomes: Sequence[Outcome]) -> str:
+def row(name: str, outcomes: Sequence[Outcome]) -> str:
     values = summary(outcomes)
     numbers = [f"{values[key] / 1000:>5.2f}" if key in values else f"{'—':>5}" for key in SHOWN]
     return (
@@ -234,16 +248,21 @@ def by_step(profile: Profile, outcomes: Sequence[Outcome]) -> dict[int, list[Out
     return {n: [o for o in outcomes if o.visit.step == n] for n in sorted(steps) if len(steps) > 1}
 
 
-def report(name: str, profile: Profile, watched: Watched) -> str:
-    result, values = watched.score, summary(watched.score.outcomes)
-    first = f"{_row(name, result.outcomes)}  {len(result.false):>5} {len(result.repeated):>5}"
-    lines = [f"{first} {watched.breaks:>6}"]
-    for step, outcomes in by_step(profile, result.outcomes).items():
-        lines.append(_row(f"  {profile.steps[step - 1].impairment.rate_kbit} kbit/s", outcomes))
+def details(profile: Profile, outcomes: Sequence[Outcome]) -> list[str]:
+    """What goes under the row of a recording."""
+    lines, values = [], summary(outcomes)
+    for step, part in by_step(profile, outcomes).items():
+        lines.append(row(f"  {profile.steps[step - 1].impairment.rate_kbit} kbit/s", part))
     if "event_after_outage_p50_ms" in values:
         p50, p95 = (values[f"event_after_outage_{x}_ms"] / 1000 for x in ("p50", "p95"))
         lines.append(f"  after the network came back: {p50:.2f} s, p95 {p95:.2f} s")
-    return "\n".join(lines)
+    return lines
+
+
+def report(name: str, profile: Profile, watched: Watched) -> str:
+    result = watched.score
+    first = f"{row(name, result.outcomes)}  {len(result.false):>5} {len(result.repeated):>5}"
+    return "\n".join([f"{first} {watched.breaks:>6}", *details(profile, result.outcomes)])
 
 
 COLUMNS = ("drawn_us", "picture", "length_s", "shown_s", "step", "back_us", "event", "score")
@@ -259,10 +278,38 @@ def write_visits(path: Path, watched: Watched) -> None:
         out.writerow(COLUMNS)
         for o in watched.score.outcomes:
             v, e = o.visit, o.event
-            row = [v.drawn_us, v.picture, v.length_s, f"{v.shown_s:.2f}", v.step, cell(v.back_us)]
+            row = [v.drawn_us, v.picture, f"{v.length_s:g}", f"{v.shown_s:.2f}", v.step]
+            row += [cell(v.back_us)]
             row += ["", ""] if e is None else [e.n, f"{e.score:.3f}"]
             row += [o.missed_by or "", cell(o.delay_ms), cell(o.camera_ms), cell(o.network_ms)]
             out.writerow([*row, cell(o.gone_ms), cell(o.after_outage_ms)])
+
+
+def read_visits(path: Path) -> list[Outcome]:
+    """What ``write_visits`` has written. The events have only their number and score."""
+
+    def number(cell: str) -> float | None:
+        return float(cell) if cell else None
+
+    outcomes = []
+    with path.open(newline="", encoding="utf-8") as f:
+        for line in csv.DictReader(f):
+            drawn, back = int(line["drawn_us"]), line["back_us"]
+            visit = Visit(
+                int(line["picture"]),
+                float(line["length_s"]),
+                drawn - SENDING_US,
+                drawn,
+                drawn + round(float(line["shown_s"]) * 1e6),
+                int(line["step"]),
+                int(back) if back else None,
+            )
+            event = None
+            if line["event"]:
+                event = Event(int(line["event"]), True, float(line["score"]), 0, 0)
+            times = [number(line[name]) for name in ("camera_ms", "network_ms", "gone_ms")]
+            outcomes.append(Outcome(visit, event, *times, at_fault=line["missed_by"] or "model"))
+    return outcomes
 
 
 def write_events(path: Path, watched: Watched) -> None:

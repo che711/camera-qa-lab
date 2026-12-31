@@ -46,6 +46,7 @@ class Outcome:
     camera_ms: float | None = None  # from the person on the screen to the event in the journal
     network_ms: float | None = None  # from the journal to the computer
     gone_ms: float | None = None  # from the empty screen to "gone" on the computer
+    at_fault: str = "model"  # or "network": why there is no event, if there is none
 
     @property
     def delay_ms(self) -> float | None:
@@ -64,7 +65,7 @@ class Outcome:
     @property
     def missed_by(self) -> str | None:
         if self.event is None:
-            return "model"
+            return self.at_fault
         return "network" if self.network_ms is None else None
 
 
