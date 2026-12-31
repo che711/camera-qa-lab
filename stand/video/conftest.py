@@ -59,6 +59,17 @@ def camera(free_camera: Camera) -> Iterator[Camera]:
         yield free_camera
 
 
+@pytest.fixture
+@allure.title("The camera runs a model that finds objects")
+def detector(camera: Camera) -> Camera:
+    now = camera.models()
+    if now["active"] is None:
+        pytest.skip("the camera has no active model: upload one first, see README.md")
+    assert now["running"], f"the active model does not run: {now['problem']}"
+    assert now["running"]["detector"], "the active model does not find objects"
+    return camera
+
+
 class Secret(str):
     """pytest does not print it when a test fails."""
 

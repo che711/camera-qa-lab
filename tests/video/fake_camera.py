@@ -20,6 +20,7 @@ import numpy as np
 from stand.detection import model
 from stand.video.test_detect import SIGN
 from stand.video.test_model_slots import FILE, crashing, wrong_answer
+from stand.video.test_search import LISTENERS, NOBODY, PERSON
 
 CHIP = model.read()[model.CURRENT].chip
 TINY = FILE.read_bytes()
@@ -62,6 +63,10 @@ class FakeCamera(ThreadingHTTPServer):
         self.frame: np.ndarray | None = None  # BGR, the one that the model saw last
         self.video = threading.Event()
         self.video.set()
+        self.session, self.news = 1, threading.Condition()
+        self.events: list[dict] = []
+        self.listeners: list[int] = []
+        self.searches, self.searched_from, self.seen = False, 0.0, NOBODY
 
     def restart(self, slot: str | None = None) -> None:
         """Goes down for a moment; with ``slot`` it starts the new firmware from there."""
@@ -75,6 +80,8 @@ class FakeCamera(ThreadingHTTPServer):
             self.active = 0
         self.shot = self.settings
         self.reset, self.booted = "restart", time.monotonic() + DOWN_S
+        self.session, self.events = self.session + 1, []
+        self.searches = self.searches and self.fault == "searches after a restart"
 
     def on_trial(self) -> bool:
         confirmed = time.monotonic() - self.booted > CONFIRM_S and self.fault != "never confirms"
@@ -204,6 +211,46 @@ class FakeCamera(ThreadingHTTPServer):
         found = [{"class": "stop sign", "score": 0.9, "box": box}]
         return facts | {"detections": found}, numbers, 200
 
+    def search(self) -> dict:
+        frames = int((time.monotonic() - self.searched_from) / 0.05) if self.searches else 0
+        if self.fault == "stops the search with the mode" and self.settings["mode"]["fps"] == 45:
+            frames = 0
+        return {
+            "on": self.searches,
+            "person": self.searches and self.seen == PERSON,
+            "frames": frames,
+            "errors": 0,
+            **self.journal(),
+        }
+
+    def turn_search(self, wanted: object) -> tuple[dict, int]:
+        on = wanted.get("on") if isinstance(wanted, dict) else None
+        if on is not True and on is not False:
+            if on == 1 and self.fault == "takes a number for true":
+                return self.search(), 200
+            return {"error": "on: true or false"}, 400
+        if on and not self.searches:
+            self.searched_from = time.monotonic()
+        self.searches = on
+        return self.search(), 200
+
+    def journal(self) -> dict:
+        last = len(self.events)
+        return {"session": self.session, "first": min(last, 1), "last": last, "on": self.searches}
+
+    def show(self, picture: str) -> None:
+        """The TestCard opens another picture."""
+        with self.news:
+            if self.searches and picture != self.seen:
+                came, number = picture == PERSON, len(self.events) + 1
+                event = {"event": "appeared" if came else "gone", "class": "person"}
+                event |= {"score": 0.92 if came else 0.0, "frame_us": number * 1000}
+                event |= {"event_us": number * 1000 + 480}
+                twice = came and self.fault == "reports a person twice"
+                self.events += [{"n": number + i} | event for i in range(1 + twice)]
+                self.news.notify_all()
+            self.seen = picture
+
     def raw_frame(self) -> bytes:
         b, g, r = self.frame.astype(np.uint16).transpose(2, 0, 1)
         return ((r >> 3) << 11 | (g >> 2) << 5 | b >> 3).astype("<u2").tobytes()
@@ -249,6 +296,14 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(camera.model_state())
         elif self.path == "/stream":
             self.stream()
+        elif self.path == "/api/detect":
+            self.answer(camera.search())
+        elif self.path.startswith("/api/detect/events"):
+            self.events(dict(parse_qsl(urlsplit(self.path).query)))
+        elif self.path.startswith("/api/images"):
+            self.answer({"images": [{"name": PERSON, "bytes": 1}]})
+        elif self.path.startswith("/api/detect/frame") and camera.searches:
+            self.answer({"error": "the camera is looking for people"}, 409)
         elif self.path.startswith("/api/detect/frame"):
             wanted = self.path.partition("id=")[2]
             kept = camera.fault == "gives any frame" or wanted == str(camera.frame_id)
@@ -282,6 +337,34 @@ class Handler(BaseHTTPRequestHandler):
                 head = f"Content-Length: {len(jpeg)}\r\nX-Seq: {n}\r\nX-Timestamp-Us: {n * 30_000}"
                 self.wfile.write(f"\r\n--frame\r\n{head}\r\n\r\n".encode() + jpeg)
                 time.sleep(0.03)
+
+    def events(self, query: dict) -> None:
+        camera, me = self.server, id(self)
+        if not query["after"].isdigit():
+            self.answer({"error": "after: the number of an event"}, 400)
+            return
+        sent, wait = int(query["after"]), query.get("wait") != "0"
+        self.send_response(200)
+        self.end_headers()
+        with suppress(OSError), camera.news:
+            if wait:
+                camera.listeners.append(me)
+                if camera.fault != "keeps every listener":
+                    del camera.listeners[:-LISTENERS]
+                camera.news.notify_all()
+            self.line(camera.journal())
+            while True:
+                kept = camera.fault != "keeps no journal" or wait
+                for event in camera.events[sent:] if kept else []:
+                    self.line(event)
+                    sent = event["n"]
+                if not wait or me not in camera.listeners:
+                    break
+                if not camera.news.wait(0.5):
+                    self.line(camera.journal())
+
+    def line(self, value: dict) -> None:
+        self.wfile.write(json.dumps(value).encode() + b"\n")
 
     def settings(self) -> dict:
         now = dict(self.server.settings)
@@ -318,6 +401,17 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/detect/image":
             value, code = camera.detect(query, body)
             self.with_numbers(value, numbers_of(body), code, "raw" in query)
+        elif self.path == "/api/detect":
+            try:
+                wanted = json.loads(body)
+            except ValueError:
+                wanted = None
+            self.answer(*camera.turn_search(wanted))
+        elif camera.searches and "/api/detect" in path and camera.fault != "gives the model to all":
+            self.answer({"error": "the camera is looking for people"}, 409)
+        elif path == "/api/screen":
+            camera.show(query["name"])
+            self.answer({})
         elif path == "/api/detect/capture":
             raw = query.pop("raw", None)
             self.with_numbers(*camera.capture(query), raw)

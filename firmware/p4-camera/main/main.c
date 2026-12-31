@@ -24,6 +24,7 @@
 #include "nvs_flash.h"
 #include "ota.h"
 #include "sdcard.h"
+#include "search.h"
 #include "settings.h"
 #include "web.h"
 
@@ -114,6 +115,7 @@ void app_main(void)
     sdcard_mount();
     model_self_test();
     model_slots_init();
+    search_init();
     board_start();
     ESP_ERROR_CHECK(web_start());
 

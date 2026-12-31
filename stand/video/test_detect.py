@@ -43,17 +43,6 @@ def stop_sign() -> np.ndarray:
     return image
 
 
-@pytest.fixture
-@allure.title("The camera runs a model that finds objects")
-def detector(camera: Camera) -> Camera:
-    now = camera.models()
-    if now["active"] is None:
-        pytest.skip("the camera has no active model: upload one first, see README.md")
-    assert now["running"], f"the active model does not run: {now['problem']}"
-    assert now["running"]["detector"], "the active model does not find objects"
-    return camera
-
-
 @allure.title("The model on the camera is the one from models.yaml, and it counts right")
 def test_active_model(detector: Camera) -> None:
     expected = model.read()[model.CURRENT].chip

@@ -12,7 +12,7 @@ import re
 import socket
 import time
 import urllib.request
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from http.client import HTTPException
@@ -189,6 +189,16 @@ class Camera:
     def upload(self, firmware: bytes, password: str) -> tuple[int, dict[str, Any]]:
         headers = {"X-OTA-Password": password, "Content-Type": "application/octet-stream"}
         return self.call("/api/ota", firmware, headers, UPLOAD_TIMEOUT_S)
+
+    def events(self, after: int, wait: bool = True) -> Iterator[dict[str, Any]]:
+        """The lines of the journal: first about the journal itself, then the events after this
+        number. With ``wait`` new events follow, and a line without ``n`` if there are none for 5 s.
+        """
+        path = f"/api/detect/events?after={after}&wait={int(wait)}"
+        with urllib.request.urlopen(self.url + path, timeout=TIMEOUT_S) as response:
+            for line in response:
+                log.info("GET %s → %s", path, line.decode().strip())
+                yield json.loads(line)
 
     def models(self) -> dict[str, Any]:
         """Both model slots and which one is active, without the load time: it always differs."""
