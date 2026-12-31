@@ -16,6 +16,7 @@ FILES = (
     "test_ota.py",
     "test_model_slots.py",
     "test_detect.py",
+    "test_search.py",
 )
 
 
@@ -44,7 +45,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
     assert set(answers.values()) == {"passed"}, text
-    assert len(answers) == 50
+    assert len(answers) == 59
     assert PASSWORD not in text
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
@@ -87,6 +88,16 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
             "test_refuses_part[a part that sticks out to the right-x=501&y=0&w=300&h=300]",
         ),
         ("video stops for the model", "test_video_goes_on"),
+        ("reports a person twice", "test_person_appears_and_goes"),
+        ("keeps no journal", "test_person_appears_and_goes"),
+        ("gives the model to all", "test_search_keeps_the_model"),
+        ("stops the search with the mode", "test_search_after_mode_change"),
+        ("keeps every listener", "test_newer_listener"),
+        ("searches after a restart", "test_search_after_restart"),
+        (
+            "takes a number for true",
+            "test_refuses_search[a number instead of true-/api/detect-body1]",
+        ),
     ],
 )
 def test_bad_camera_is_caught(tmp_path, fault, test):

@@ -315,11 +315,11 @@ Run the camera over a bad network (about 8 minutes, only the camera's traffic is
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 6 minutes):
+Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 7 minutes):
 
 ```bash
 make hil          # everything
-make hil-camera   # settings, update, restart and the ML model: no sudo, about 4 minutes
+make hil-camera   # settings, update, restart, the ML model and the events: no sudo, about 5 minutes
 ```
 
 | Test | What it checks |
@@ -500,6 +500,19 @@ curl -X POST http://p4cam.local/api/detect/capture                          # th
 curl -X POST "http://p4cam.local/api/detect/capture?x=80&y=160&w=610&h=310"
 curl -o frame.rgb565 "http://p4cam.local/api/detect/frame?id=<frame_id>"    # only the last frame is kept
 ```
+
+Let the camera look for people by itself, since firmware 1.7.0, and hear at once who came and who left:
+
+```bash
+curl -d '{"on":true}' http://p4cam.local/api/detect       # off again: {"on":false}; it is off after a restart
+curl -N "http://p4cam.local/api/detect/events?after=0"    # one line per event, the answer does not end
+```
+
+```
+{"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":732,"frame_us":26336420,"event_us":26839913}
+```
+
+A person has appeared if the model is at least 0.5 certain in one frame, and has gone after two frames in a row without that. The camera searches about 1.6 frames per second. It keeps the last 256 events, and each has a number: after a break in the network ask again with `after=` the number of the last event that came. If the first line has another `session`, the camera has restarted and counts from 1 again. While the search is on, other requests to the model are refused.
 
 The slots appeared in firmware 1.4.0 together with a new partition table, and the table is not updated over the network. If `/api/model` answers with an empty `slots` list, flash the table once by cable; the settings and the firmware stay in place:
 

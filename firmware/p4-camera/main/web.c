@@ -28,6 +28,17 @@
  *   GET  /api/detect/frame?id=N      the same frame, not compressed: width * height * 2 bytes, RGB565, the low byte
  *                                    first. Only the last frame is kept, until the next request to the model
  *
+ * The camera looks for people by itself (search.c). It is off after a restart, and while it is on all the other requests
+ * to the model are refused with 409:
+ *   POST /api/detect          {"on":true} starts, {"on":false} stops and waits for the last frame
+ *   GET  /api/detect          whether it is on, the rule, how many frames, whether there is a person now
+ *   GET  /api/detect/events?after=N   the events after number N (0: all that are kept), then every new one at once. The
+ *                                    answer has no end, every line is a JSON. The first line has "session", "first" and
+ *                                    "last"; if there is nothing to say for EVENTS_QUIET_MS, a line without "n" comes.
+ *                                    After a break ask again with the number of the last event. Another "session": the
+ *                                    camera has restarted and counts from 1 again, ask with after=0. &wait=0: only what
+ *                                    is in the journal, and the answer ends
+ *
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
  *   POST /api/test/mic    {"ms":3000,"playback":true,"volume":60}: microphone level, then the recording on the speaker
@@ -68,17 +79,20 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "lwip/sockets.h"
 #include "model.h"
 #include "model_slots.h"
 #include "net.h"
 #include "ota.h"
 #include "recorder.h"
 #include "sdcard.h"
+#include "search.h"
 #include "settings.h"
 
 #define STREAM_MAX_CLIENTS 3
 #define STALE_FRAME_US     (200 * 1000) /* an older frame is left over from the previous viewing */
 #define BOUNDARY           "p4camframe"
+#define EVENTS_QUIET_MS    5000 /* so both sides notice that the connection is dead */
 
 static const char *TAG = "web";
 
@@ -400,6 +414,7 @@ static esp_err_t status_handler(httpd_req_t *req)
     model_state_t mst;
     model_get_state(&mst);
     cJSON_AddBoolToObject(model, "running", mst.running);
+    cJSON_AddBoolToObject(model, "searching", search_on());
 
     cJSON_AddItemToObject(root, "record", record_json());
 
@@ -1162,6 +1177,11 @@ static esp_err_t model_post_handler(httpd_req_t *req)
 static atomic_bool s_model_busy;
 #define MODEL_BUSY "the model is busy: another picture is being processed or sent, or the model is being changed"
 
+static const char *model_busy(void)
+{
+    return search_on() ? "the camera is looking for people by itself, stop it first: on = false to /api/detect" : MODEL_BUSY;
+}
+
 /* The frame of the last /api/detect/capture, data is NULL if there is none. Belongs to the one who took s_model_busy. */
 static cam_raw_t s_frame;
 
@@ -1179,7 +1199,7 @@ static esp_err_t activate_job(httpd_req_t *req, cJSON *body)
     }
     if (atomic_exchange(&s_model_busy, true)) {
         atomic_store(&s_updating, false);
-        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+        return upload_refuse(req, "409 Conflict", model_busy());
     }
     forget_frame(); /* loading needs its memory */
     const char *msg = NULL;
@@ -1314,7 +1334,7 @@ static esp_err_t detect_picture(httpd_req_t *req)
 static esp_err_t detect_job(httpd_req_t *req, cJSON *body)
 {
     if (atomic_exchange(&s_model_busy, true)) {
-        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+        return upload_refuse(req, "409 Conflict", model_busy());
     }
     forget_frame(); /* a big picture needs its memory */
     esp_err_t err = detect_picture(req);
@@ -1370,7 +1390,7 @@ static esp_err_t detect_frame(httpd_req_t *req)
 static esp_err_t detect_capture_job(httpd_req_t *req, cJSON *body)
 {
     if (atomic_exchange(&s_model_busy, true)) {
-        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+        return upload_refuse(req, "409 Conflict", model_busy());
     }
     esp_err_t err = detect_frame(req);
     atomic_store(&s_model_busy, false);
@@ -1386,7 +1406,7 @@ static esp_err_t detect_capture_handler(httpd_req_t *req)
 static esp_err_t frame_job(httpd_req_t *req, cJSON *body)
 {
     if (atomic_exchange(&s_model_busy, true)) {
-        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+        return upload_refuse(req, "409 Conflict", model_busy());
     }
     char id[16];
     unsigned long wanted = strtoul(query_field(req, "id", id, sizeof(id)), NULL, 10);
@@ -1405,6 +1425,153 @@ static esp_err_t frame_job(httpd_req_t *req, cJSON *body)
 static esp_err_t frame_handler(httpd_req_t *req)
 {
     return run_slow(req, frame_job);
+}
+
+/* ---------- the camera looks for people by itself ---------- */
+
+static cJSON *search_json(void)
+{
+    search_state_t st;
+    search_get_state(&st);
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "on", st.on);
+    cJSON *rule = cJSON_AddObjectToObject(root, "rule");
+    cJSON_AddStringToObject(rule, "class", SEARCH_CLASS);
+    cJSON_AddNumberToObject(rule, "score", SEARCH_LIMIT);
+    cJSON_AddNumberToObject(rule, "gone_after", SEARCH_GONE_AFTER);
+    cJSON_AddBoolToObject(root, "person", st.person);
+    cJSON_AddNumberToObject(root, "frames", st.frames);
+    cJSON_AddNumberToObject(root, "errors", st.errors);
+    cJSON_AddNumberToObject(root, "period_ms", tenths(st.period_ms));
+    cJSON_AddNumberToObject(root, "session", st.session);
+    cJSON_AddNumberToObject(root, "first", st.first);
+    cJSON_AddNumberToObject(root, "last", st.last);
+    return root;
+}
+
+static esp_err_t search_get_handler(httpd_req_t *req)
+{
+    return send_json(req, search_json());
+}
+
+/* The search keeps s_model_busy from its start to its stop. */
+static esp_err_t search_job(httpd_req_t *req, cJSON *body)
+{
+    cJSON *on = cJSON_GetObjectItem(body, "on");
+    if (!cJSON_IsBool(on)) {
+        return bad_request(req, "on: true or false");
+    }
+    if (cJSON_IsFalse(on)) {
+        if (search_stop()) {
+            atomic_store(&s_model_busy, false);
+        }
+        return send_json(req, search_json());
+    }
+    if (search_on()) {
+        return send_json(req, search_json());
+    }
+    if (atomic_exchange(&s_model_busy, true)) {
+        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    }
+    model_state_t st;
+    model_get_state(&st);
+    esp_err_t err = st.running && st.detector ? ESP_OK : ESP_ERR_INVALID_STATE;
+    if (err == ESP_OK) {
+        forget_frame();
+        err = search_start();
+    }
+    if (err != ESP_OK) {
+        atomic_store(&s_model_busy, false);
+        return upload_refuse(req, error_status(err), err == ESP_ERR_INVALID_STATE
+                             ? "no model that finds objects is running, see /api/model" : "out of memory");
+    }
+    return send_json(req, search_json());
+}
+
+static esp_err_t search_post_handler(httpd_req_t *req)
+{
+    return run_slow(req, search_job);
+}
+
+/* One line of the answer as one piece: httpd_resp_send_chunk makes three of it, and each may get lost apart. */
+static bool send_line(httpd_req_t *req, const char *line)
+{
+    char piece[256];
+    int len = snprintf(piece, sizeof(piece), "%x\r\n%s\n\r\n", (unsigned)strlen(line) + 1, line);
+    return len < (int)sizeof(piece) && httpd_send(req, piece, len) == len;
+}
+
+static bool send_event(httpd_req_t *req, const search_event_t *e)
+{
+    char line[224];
+    snprintf(line, sizeof(line),
+             "{\"n\":%" PRIu32 ",\"event\":\"%s\",\"class\":\"" SEARCH_CLASS "\",\"score\":%.3f,\"frame_id\":%" PRIu32
+             ",\"frame_us\":%" PRId64 ",\"event_us\":%" PRId64 "}",
+             e->n, e->appeared ? "appeared" : "gone", e->score, e->frame_id, e->frame_us, e->event_us);
+    return send_line(req, line);
+}
+
+/* The first line and the one that comes when there are no events. */
+static bool send_journal(httpd_req_t *req)
+{
+    search_state_t st;
+    search_get_state(&st);
+    char line[224];
+    snprintf(line, sizeof(line),
+             "{\"session\":%" PRIu32 ",\"first\":%" PRIu32 ",\"last\":%" PRIu32 ",\"on\":%s,\"camera_us\":%" PRId64 "}",
+             st.session, st.first, st.last, st.on ? "true" : "false", esp_timer_get_time());
+    return send_line(req, line);
+}
+
+static esp_err_t events_job(httpd_req_t *req, cJSON *body)
+{
+    static const char head[] = "HTTP/1.1 200 OK\r\nContent-Type: application/x-ndjson\r\nCache-Control: no-store\r\n"
+                               "Transfer-Encoding: chunked\r\n\r\n";
+    char text[16];
+    int after = query_number(req, "after");
+    if (after < 0 && query_field(req, "after", text, sizeof(text))[0]) {
+        return bad_request(req, "after: the number of an event");
+    }
+    bool wait = query_number(req, "wait") != 0;
+    /* Otherwise an event waits until the computer confirms the one before it. */
+    int now = 1;
+    setsockopt(httpd_req_to_sockfd(req), IPPROTO_TCP, TCP_NODELAY, &now, sizeof(now));
+
+    if (wait) {
+        search_listen(); /* before the journal is read: an event in between is not lost */
+    }
+    uint32_t sent = MAX(after, 0);
+    bool ok = httpd_send(req, head, sizeof(head) - 1) == sizeof(head) - 1 && send_journal(req);
+    TickType_t spoke = xTaskGetTickCount();
+    while (ok) {
+        search_event_t e;
+        if (search_next_event(sent, &e)) {
+            ok = send_event(req, &e);
+            sent = e.n;
+        } else if (!wait || !search_listening()) {
+            break;
+        } else {
+            TickType_t quiet = xTaskGetTickCount() - spoke;
+            if (quiet < pdMS_TO_TICKS(EVENTS_QUIET_MS)) {
+                ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(EVENTS_QUIET_MS) - quiet);
+                continue;
+            }
+            ok = send_journal(req);
+        }
+        spoke = xTaskGetTickCount();
+    }
+    if (wait) {
+        search_unlisten();
+    }
+    if (ok) {
+        httpd_send(req, "0\r\n\r\n", 5);
+    }
+    return ok ? ESP_OK : ESP_FAIL;
+}
+
+static esp_err_t events_handler(httpd_req_t *req)
+{
+    return run_slow(req, events_job);
 }
 
 esp_err_t web_start(void)
@@ -1439,6 +1606,9 @@ esp_err_t web_start(void)
         {.uri = "/api/detect/image", .method = HTTP_POST, .handler = detect_image_handler},
         {.uri = "/api/detect/capture", .method = HTTP_POST, .handler = detect_capture_handler},
         {.uri = "/api/detect/frame", .method = HTTP_GET, .handler = frame_handler},
+        {.uri = "/api/detect", .method = HTTP_GET, .handler = search_get_handler},
+        {.uri = "/api/detect", .method = HTTP_POST, .handler = search_post_handler},
+        {.uri = "/api/detect/events", .method = HTTP_GET, .handler = events_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},
