@@ -17,8 +17,8 @@ drawn from it at random, so that some come twice and some do not come at all, an
 counted on them. After 10 000 draws the middle 95 % of the results are the interval. Whole pictures
 are drawn and not single objects: objects of one picture are often found or missed together.
 
-A run is a folder in ``out/gate``: the answers of both models, ``decision.json`` and ``report.txt``,
-the same text as on the screen.
+A run is a folder in ``out/gate``: the answers of both models, ``decision.json``, ``report.txt``
+with the same text as on the screen, and ``report.html`` with the worst pictures, see ``page.py``.
 """
 
 from __future__ import annotations
@@ -286,6 +286,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     source.add_argument("--saved", type=Path, help="folder from out/gate: decide by its answers")
     args = parser.parse_args(argv)
+    from stand.detection import page  # here, not at the top: it needs this module itself
+
     try:
         rules, plan = read(), changes.read()
         folder = args.saved or RUNS / new_run_id().replace(":", "-")
@@ -314,6 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     text = report(decision, tables)
     (folder / REPORT_FILE).write_text(text + "\n", encoding="utf-8")
     print(f"\n{text}\n{folder / REPORT_FILE}")
+    print(page.write(decision, folders, folder))  # last: the answer must not depend on it
     return 0 if decision["decision"] == PASS else 1
 
 

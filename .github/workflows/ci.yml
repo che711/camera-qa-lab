@@ -131,7 +131,10 @@ jobs:
         run: make model-data
 
       # Only PASS is a success: BLOCK and NOT ENOUGH DATA stop the pull request.
+      # The photos belong to their authors on Flickr: the report has links to them, not copies.
       - name: make model-pc
+        env:
+          STAND_PICTURES: links
         run: make model-pc
 
       - name: Decision on the page of the run
@@ -142,7 +145,7 @@ jobs:
             { echo '```text'; cat "$report"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
           done
 
-      # Answers and numbers, without the pictures: those belong to their authors on Flickr.
+      # report.html is there too: download the archive and open it in the browser.
       - name: Answers of the models
         if: always()
         uses: actions/upload-artifact@v7
