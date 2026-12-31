@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1, v0.2 and v0.3 are ready. v0.4 is under way: the [HTML report](#quick-start) on the two versions of the model is ready, next is the history of all versions in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
+**Status:** v0.1, v0.1.1, v0.2 and v0.3 are ready. v0.4 is under way: the [HTML report](#quick-start) on the two versions of the model and the [history of all versions in MLflow](#the-history-of-the-versions) are ready, next is the event "I see a person" over a bad network. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -64,7 +64,7 @@ COCO photos ─▶ over the network, or the TestCard and the lens ─▶ both mo
 - **A screen instead of a live scene.** The right answer is known in advance, and every run is the same.
 - **MJPEG for now, not H.264.** The camera has no H.264 stream yet. The numbers of the two formats cannot be compared: MJPEG runs over TCP, and with losses it freezes instead of breaking up.
 - **Models are trained elsewhere.** The stand does not depend on who trained the model. The checking pictures are never used for training, otherwise the score would be too high.
-- **The stand works out the release decision without a server,** so it works in CI too. MLflow will only keep the version history.
+- **The stand works out the release decision without a server,** so it works in CI too. MLflow only keeps the [history of the versions](#the-history-of-the-versions).
 
 ## Structure
 
@@ -417,6 +417,25 @@ make data
 ```
 
 Do not use the created `datasets/coco/data.yaml` for training: `val` is listed in it as the validation set, and the best version of the model would be chosen by it. Set aside a part of `train` for that.
+
+### The history of the versions
+
+The report compares two versions. What happened to all of them is kept in [MLflow](https://mlflow.org), a ready-made journal for models with a page in the browser. Its server is in the project that makes the models, [camera-ml-pipeline](https://github.com/che711/camera-ml-pipeline), and works on the same computer:
+
+```bash
+make mlflow          # in camera-ml-pipeline: the page is at http://127.0.0.1:5000
+make history         # here: send all the checks from out/ that are not there yet
+```
+
+`make model-pc`, `make model-chip` and `make model-camera` send their check by themselves if the server runs. If it does not, they say so in the last line, and the decision is the same. Another address goes to the variable `MLFLOW_TRACKING_URI`.
+
+| In MLflow | What it is |
+|---|---|
+| experiments `model-pc`, `model-chip`, `model-camera` | a run for each check: the numbers of the new model, the change and its interval, the decision with the reason, the checksums of the models and of the list of photos, the commit, the firmware, `report.html` |
+| experiment `spoiled-models` | the same for the models spoiled on purpose |
+| model `p4-camera-detector` | the versions, each is a pair of files, `.onnx` and `.espdl`, with its last checks. `champion` is the `current` model from [models.yaml](scenarios/detection/models.yaml), `candidate` is the `candidate`. `PASS` moves no alias: you release a model when you edit that file |
+
+A check is not sent twice. If you decide again with `--saved`, the new decision replaces the old one. On the left of the page choose *Model training*: MLflow opens the pages for chat bots first.
 
 ## Firmware
 
