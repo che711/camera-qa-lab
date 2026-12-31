@@ -26,6 +26,7 @@ CHIP = model.read()[model.CURRENT].chip
 TINY = FILE.read_bytes()
 PASSWORD, WIFI = "secret-password", "home-wifi"
 DOWN_S, CONFIRM_S = 0.3, 1.5
+DRAW_S = 0.06
 MODES = [(800, 640, 50), (800, 800, 50), (1280, 960, 45)]
 RANGES = {"brightness": (-128, 0, 127), "contrast": (0, 128, 255), "saturation": (0, 128, 255)}
 RANGES["hue"] = (0, 0, 359)
@@ -67,6 +68,7 @@ class FakeCamera(ThreadingHTTPServer):
         self.events: list[dict] = []
         self.listeners: list[int] = []
         self.searches, self.searched_from, self.seen = False, 0.0, NOBODY
+        self.connections, self.breaks_at = 0, None  # breaks_at: number of an event
 
     def restart(self, slot: str | None = None) -> None:
         """Goes down for a moment; with ``slot`` it starts the new firmware from there."""
@@ -220,6 +222,8 @@ class FakeCamera(ThreadingHTTPServer):
             "person": self.searches and self.seen == PERSON,
             "frames": frames,
             "errors": 0,
+            "rule": {"class": "person", "score": 0.5, "gone_after": 2},
+            "period_ms": 610.5,
             **self.journal(),
         }
 
@@ -236,16 +240,22 @@ class FakeCamera(ThreadingHTTPServer):
 
     def journal(self) -> dict:
         last = len(self.events)
-        return {"session": self.session, "first": min(last, 1), "last": last, "on": self.searches}
+        facts = {"session": self.session, "first": min(last, 1), "last": last}
+        return facts | {"on": self.searches, "camera_us": self.clock_us()}
+
+    def clock_us(self) -> int:
+        """Since the start of the camera, as on the real one."""
+        return int((time.monotonic() - self.booted) * 1e6)
 
     def show(self, picture: str) -> None:
         """The TestCard opens another picture."""
         with self.news:
-            if self.searches and picture != self.seen:
-                came, number = picture == PERSON, len(self.events) + 1
+            came = picture == PERSON
+            if self.searches and came != (self.seen == PERSON):
+                number = len(self.events) + 1
                 event = {"event": "appeared" if came else "gone", "class": "person"}
-                event |= {"score": 0.92 if came else 0.0, "frame_us": number * 1000}
-                event |= {"event_us": number * 1000 + 480}
+                event |= {"score": 0.92 if came else 0.0, "frame_us": self.clock_us() - 480}
+                event |= {"event_us": self.clock_us()}
                 twice = came and self.fault == "reports a person twice"
                 self.events += [{"n": number + i} | event for i in range(1 + twice)]
                 self.news.notify_all()
@@ -348,6 +358,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         with suppress(OSError), camera.news:
             if wait:
+                camera.connections += 1
                 camera.listeners.append(me)
                 if camera.fault != "keeps every listener":
                     del camera.listeners[:-LISTENERS]
@@ -356,6 +367,9 @@ class Handler(BaseHTTPRequestHandler):
             while True:
                 kept = camera.fault != "keeps no journal" or wait
                 for event in camera.events[sent:] if kept else []:
+                    if wait and event["n"] == camera.breaks_at:
+                        camera.breaks_at = None
+                        return  # the connection breaks off, the event does not arrive
                     self.line(event)
                     sent = event["n"]
                 if not wait or me not in camera.listeners:
@@ -412,6 +426,12 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/screen":
             camera.show(query["name"])
             self.answer({})
+        elif path == "/api/show":
+            name = query["name"]
+            time.sleep(DRAW_S / 2)  # the camera sees the picture while it is being drawn
+            camera.show(PERSON if name.startswith("person") else NOBODY)
+            time.sleep(DRAW_S / 2)
+            self.answer({"sent": True, "picture": name})
         elif path == "/api/detect/capture":
             raw = query.pop("raw", None)
             self.with_numbers(*camera.capture(query), raw)

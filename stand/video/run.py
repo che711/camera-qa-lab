@@ -280,7 +280,7 @@ def resolve(url: str) -> tuple[str, str]:
     return str(ip), f"http://{ip}:{parts.port or 80}"
 
 
-def _interface_to(ip: str) -> str:
+def interface_to(ip: str) -> str:
     """The interface through which the computer sees the camera."""
     out = subprocess.run(["ip", "route", "get", ip], capture_output=True, text=True, check=True)
     found = re.search(r"\bdev (\S+)", out.stdout)
@@ -303,7 +303,7 @@ def check_rights(dev: str) -> None:
         )
 
 
-def _check_clean(dev: str) -> None:
+def check_clean(dev: str) -> None:
     left = subprocess.run(["tc", "qdisc", "show", "dev", dev], capture_output=True, text=True)
     if "ingress" in left.stdout:
         print(
@@ -338,7 +338,7 @@ def run_all(
         signal.signal(number, lambda *_: sys.exit(1))
     ip, camera = resolve(args.camera)
     testcard = resolve(args.testcard)[1]
-    dev = args.dev or _interface_to(ip)
+    dev = args.dev or interface_to(ip)
     sudo = os.geteuid() != 0
     if sudo:
         check_rights(dev)
@@ -392,7 +392,7 @@ def run_all(
                     wrong += run.check.wrong
                     on_run(run)
         finally:
-            _check_clean(dev)
+            check_clean(dev)
     out_dir.rename(done_dir)
     print(f"\nresults: {done_dir}")
     return done_dir, wrong
