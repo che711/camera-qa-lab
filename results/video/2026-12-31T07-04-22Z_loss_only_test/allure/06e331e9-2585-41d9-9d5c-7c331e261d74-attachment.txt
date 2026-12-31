@@ -1,0 +1,21 @@
+08:04:21.760 camera for the time of the test: {"quality": 90} → {"quality": 40}
+08:04:21.863 the TestCard shows the Measure screen
+08:04:22.007 p4-camera-1.6.0, 800×800 MJPEG, recordings: 5
+08:04:22.097 clean: no impairment, recording 30 s
+08:04:55.342 clean: 34.4 fps, longest pause 0.00 s, frozen 0 % of the time, lost tags 0 %
+08:04:55.345 loss_only_run1: 50 ms, loss 2%, recording 30 s
+08:05:25.930 loss_only_run1: 4.2 fps, longest pause 0.95 s, frozen 74 % of the time, lost tags 67 %
+08:05:25.931 loss_only_run2: 50 ms, loss 2%, recording 30 s
+08:05:56.549 loss_only_run2: 4.3 fps, longest pause 1.34 s, frozen 71 % of the time, lost tags 67 %
+08:05:56.550 loss_only_run3: 50 ms, loss 2%, recording 30 s
+08:06:27.182 loss_only_run3: 4.5 fps, longest pause 2.02 s, frozen 69 % of the time, lost tags 67 %
+08:06:27.182 clean_after: no impairment, recording 30 s
+08:06:59.935 clean_after: 34.1 fps, longest pause 0.29 s, frozen 1 % of the time, lost tags 0 %
+08:07:00.107 camera settings restored: {"quality": 90}
+08:07:02.012 the clip is ready: no loss on the left, 2 % loss, repeat 3 on the right
+08:07:02.022 step: before, no loss: 0.00 s
+08:07:02.022 step: repeat 1, 2 % loss: 0.95 s
+08:07:02.022 step: repeat 2, 2 % loss, middle: 1.34 s
+08:07:02.022 step: repeat 3, 2 % loss: 2.02 s, over the limit
+08:07:02.023 step: after, no loss: 0.29 s
+08:07:02.023 step: the middle one of 3: 1.34 s, limit 1.50 s

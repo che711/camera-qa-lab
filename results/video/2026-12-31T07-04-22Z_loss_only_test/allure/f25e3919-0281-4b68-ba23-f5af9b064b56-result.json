@@ -1,0 +1,56 @@
+{
+ "name": "The video and the API go on while the model runs",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "78 frames in 3.8 s, pause 0.07 s",
+   "status": "passed",
+   "start": 1798700661218,
+   "stop": 1798700661218
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "2f99b36f-aacd-41a3-82dd-a445eaddca33-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798700656387,
+ "stop": 1798700661219,
+ "uuid": "8a175c5b-f3f5-4e04-91ea-aaecc5164d3a",
+ "historyId": "bb247ca528e58e1490f7b2719d2bb780",
+ "testCaseId": "bb247ca528e58e1490f7b2719d2bb780",
+ "fullName": "stand.video.test_detect#test_video_goes_on",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

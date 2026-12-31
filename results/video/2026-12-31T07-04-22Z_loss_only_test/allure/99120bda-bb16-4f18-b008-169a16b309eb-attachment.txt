@@ -1,0 +1,11 @@
+08:04:12.041 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+08:04:12.056 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 962}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+08:04:12.650 POST /api/detect/capture → 200 {"frame_id": 936, "camera_us": 32283320, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.6, "infer": 476.6, "post": 4.2}, "detections": []}
+08:04:13.356 POST /api/detect/capture → 200 {"frame_id": 957, "camera_us": 32895501, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.4, "infer": 470.8, "post": 4.2}, "detections": []}
+08:04:13.356 step: the second frame is later than the first one
+08:04:13.356 step: the model got the whole frame, nothing else was asked for
+08:04:13.357 step: the first frame is gone
+08:04:13.367 GET /api/detect/frame?id=936 → 404 {"error": "no such frame: only the last one is kept"}
+08:04:13.368 step: the second one is there, whole
+08:04:13.708 GET /api/detect/frame?id=957 → 1280000 bytes
+08:04:13.738 camera settings restored

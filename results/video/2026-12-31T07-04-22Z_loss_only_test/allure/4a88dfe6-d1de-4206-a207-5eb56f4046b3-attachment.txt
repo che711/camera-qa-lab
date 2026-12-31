@@ -1,0 +1,7 @@
+08:00:27.149 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+08:00:27.196 GET /api/status → 200 {"uptime_s": 8117, "reset": "power_on", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:00:28.323 POST /api/ota <65536 bytes> → 403 {"error": "wrong password"}
+08:00:28.324 step: answer: 403, {'error': 'wrong password'}
+08:00:28.324 step: the firmware is the same, the camera did not restart
+08:00:28.366 GET /api/status → 200 {"uptime_s": 8118, "reset": "power_on", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:00:28.396 camera settings restored

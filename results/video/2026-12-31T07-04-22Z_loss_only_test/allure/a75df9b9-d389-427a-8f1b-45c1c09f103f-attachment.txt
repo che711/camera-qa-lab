@@ -1,0 +1,13 @@
+08:00:32.424 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+08:00:32.469 GET /api/status → 200 {"uptime_s": 8122, "reset": "power_on", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:00:32.516 GET /api/status → 200 {"uptime_s": 8122, "reset": "power_on", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:00:32.558 GET /api/status → 200 {"uptime_s": 8122, "reset": "power_on", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:01:20.298 POST /api/ota <3764512 bytes> → 200 {"version": "1.6.0", "restarting": true}
+08:01:20.298 waiting until the camera comes back
+08:01:35.319 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_0", "trial": true, "ota": true}}
+08:01:35.319 step: uploaded in 48 s, came back after 15 s
+08:01:35.382 POST /api/restart → 200 {"restarting": true}
+08:01:35.383 waiting until the camera comes back
+08:01:50.545 came back after 15.0 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.6.0", "idf": "v6.1.1", "built": "30.12.2026 12:06", "slot": "ota_1", "trial": false, "ota": true}}
+08:01:50.545 step: after the restart: ota_1, before the update: ota_1
+08:01:50.587 camera settings restored
