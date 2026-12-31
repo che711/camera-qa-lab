@@ -255,7 +255,7 @@ From files the camera gave the same answers to all the 600 photos. Through the l
 - **The delay** counts from the moment when the person is on the screen: the usual one (median) / 95 of 100 are faster. In the last row the computer has a delay only for the 11 people it found.
 - **Why the camera is slower on a good network.** It looks at a frame every 0.6 s and thinks about it for half a second. The computer gets 34 frames per second and needs 23 ms for each.
 - **Why the computer misses people.** The camera keeps an event until it gets through, but it does not keep the video: what it filmed without a connection is never sent. Of the people shown for 1 s during an outage the computer found none.
-- **After an outage of 5 s** the event comes in 0.9 s, 3.6 s at worst. Now `make hil` checks it with a limit of 5 s.
+- **After an outage of 5 s** the event comes in 0.9 s, 3.6 s at worst. Now `make hil` checks it with a limit of 5 s; the first such run took 2.7 s at worst.
 - **The video gets in the way of the events.** If somebody watches it on a channel of 125 kbit/s, the event waits behind the video and comes in 4.1 s instead of 0.9.
 
 **How far to trust this.** 30 of 30 means that at least about 90 % of the events arrive on this network. The photos are easy on purpose, one clearly visible person in each: then a missed event is the fault of the network, not of the model. In real life the model will also miss people and report the same one again. The computer is imitated on the recorded video: the frames come when they really came, the speed of the model is measured. The numbers are in [results/events/](results/events/).
@@ -413,7 +413,7 @@ make report RUN=results/video/<run>      # the same for an older run that has an
 
 Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. Every test there opens to its log: the requests to the camera, its answers and the steps of the test. The same log is in the HTML report. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
 
-The runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. It has every `make hil`, the four measurements of the model and the chosen checks of a new model, each with its report. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
+The runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. It has every `make hil`, the events over a bad network, the four measurements of the model and the chosen checks of a new model. Every `make hil` and every check has its own report. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 
 ```bash
 make site                                # out/site/index.html

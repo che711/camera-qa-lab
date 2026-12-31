@@ -1,0 +1,28 @@
+{
+ "uuid": "c80a1227-ac7c-4ec3-8787-42c9a51b47f8",
+ "children": [
+  "21de8980-22a1-4bf8-b393-94c34e12e1af"
+ ],
+ "befores": [
+  {
+   "name": "The TestCard can show a person",
+   "status": "passed",
+   "start": 1798751136825,
+   "stop": 1798751138462
+  }
+ ],
+ "afters": [
+  {
+   "name": "The TestCard can show a person::1",
+   "status": "passed",
+   "start": 1798751145153,
+   "stop": 1798751145452
+  },
+  {
+   "name": "The TestCard can show a person::<lambda>",
+   "start": 1798751145452
+  }
+ ],
+ "start": 1798751136825,
+ "stop": 1798751145452
+}

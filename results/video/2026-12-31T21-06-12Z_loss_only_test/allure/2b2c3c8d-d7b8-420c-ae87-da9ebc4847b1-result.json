@@ -1,0 +1,68 @@
+{
+ "name": "Refuses a mode without height",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, mode needs width and height",
+   "status": "passed",
+   "start": 1798750909113,
+   "stop": 1798750909113
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798750909113,
+   "stop": 1798750909127
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "783c9015-8bea-4e99-9542-88519d75b0e8-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a mode without height'"
+  }
+ ],
+ "start": 1798750908766,
+ "stop": 1798750909128,
+ "uuid": "7d8aec53-2264-4859-81e8-6f28ca27a1d9",
+ "historyId": "6e314f7504b9fe0178a569de60512126",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

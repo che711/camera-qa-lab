@@ -1,0 +1,80 @@
+{
+ "name": "While the camera looks for people, nobody else gets the model",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "/api/detect/capture: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}",
+   "status": "passed",
+   "start": 1798751145496,
+   "stop": 1798751145496
+  },
+  {
+   "name": "/api/detect/frame?id=1: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}",
+   "status": "passed",
+   "start": 1798751145507,
+   "stop": 1798751145507
+  },
+  {
+   "name": "turning it on again does not start it from the beginning",
+   "status": "passed",
+   "start": 1798751145507,
+   "stop": 1798751146219
+  },
+  {
+   "name": "after that the model is free at once",
+   "status": "passed",
+   "start": 1798751146754,
+   "stop": 1798751147370
+  },
+  {
+   "name": "it can be turned off twice",
+   "status": "passed",
+   "start": 1798751147370,
+   "stop": 1798751147385
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "5c606389-b12e-460b-8d29-150682a3828d-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798751145476,
+ "stop": 1798751147385,
+ "uuid": "6415bc9a-7a28-44fa-969f-16f674818011",
+ "historyId": "ad453e701fe904b2d675806546438e72",
+ "testCaseId": "ad453e701fe904b2d675806546438e72",
+ "fullName": "stand.video.test_search#test_search_keeps_the_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

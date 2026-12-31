@@ -1,0 +1,9 @@
+22:01:42.082 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.112 POST /api/settings {"quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.124 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.490 GET /capture → JPEG, 171025 bytes
+22:01:42.522 POST /api/settings {"quality": 20} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 20, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.534 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 20, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.859 GET /capture → JPEG, 27319 bytes
+22:01:42.859 step: quality 90: 171 KB, quality 20: 27 KB
+22:01:42.944 camera settings restored

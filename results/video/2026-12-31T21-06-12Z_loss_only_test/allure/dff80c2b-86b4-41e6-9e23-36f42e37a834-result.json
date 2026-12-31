@@ -1,0 +1,62 @@
+{
+ "name": "A model that gives a wrong answer does not become active",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 409, {'error': 'the model gives a wrong answer to the test inside its file'}",
+   "status": "passed",
+   "start": 1798751098293,
+   "stop": 1798751098293
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798751098294,
+   "stop": 1798751098356
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "b26f5e7e-b656-4fc7-82ee-5a27d09f21e3-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798751097996,
+ "stop": 1798751098508,
+ "uuid": "95393274-2433-45b3-9b71-b9093271e988",
+ "historyId": "f3335d016a78fd7a2a573377bce1b40e",
+ "testCaseId": "f3335d016a78fd7a2a573377bce1b40e",
+ "fullName": "stand.video.test_model_slots#test_wrong_model_is_not_activated",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

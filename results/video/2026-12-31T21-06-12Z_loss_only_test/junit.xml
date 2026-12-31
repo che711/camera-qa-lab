@@ -1,0 +1,733 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="61" time="611.057" timestamp="2026-12-31T22:01:35.821574+01:00"><testcase classname="stand.video.test_settings" name="test_modes" time="5.530"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:36.537 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:36.548 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:36.548 step: 800×1280
+22:01:36.793 POST /api/settings {"mode": {"width": 800, "height": 1280, "fps": 50}} → 200 {"mode": {"width": 800, "height": 1280, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:36.805 GET /api/settings → 200 {"mode": {"width": 800, "height": 1280, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:38.442 GET /capture → JPEG, 615067 bytes
+22:01:38.480 the picture is 800×1280
+22:01:38.480 step: 800×640
+22:01:38.650 POST /api/settings {"mode": {"width": 800, "height": 640, "fps": 50}} → 200 {"mode": {"width": 800, "height": 640, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:38.668 GET /api/settings → 200 {"mode": {"width": 800, "height": 640, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:39.130 GET /capture → JPEG, 141210 bytes
+22:01:39.133 the picture is 800×640
+22:01:39.133 step: 800×800
+22:01:39.267 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:39.277 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:39.760 GET /capture → JPEG, 170898 bytes
+22:01:39.775 the picture is 800×800
+22:01:39.775 step: 1920×1080
+22:01:39.896 POST /api/settings {"mode": {"width": 1920, "height": 1080, "fps": 30}} → 200 {"mode": {"width": 1920, "height": 1080, "fps": 30}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:39.910 GET /api/settings → 200 {"mode": {"width": 1920, "height": 1080, "fps": 30}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:40.662 GET /capture → JPEG, 654633 bytes
+22:01:40.675 the picture is 1920×1080
+22:01:40.676 step: 1280×960
+22:01:40.889 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:40.904 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:41.283 GET /capture → JPEG, 250387 bytes
+22:01:41.288 the picture is 1280×960
+22:01:41.503 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_quality" time="1.435"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:42.082 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.112 POST /api/settings {"quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.124 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.490 GET /capture → JPEG, 171025 bytes
+22:01:42.522 POST /api/settings {"quality": 20} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 20, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.534 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 20, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:42.859 GET /capture → JPEG, 27319 bytes
+22:01:42.859 step: quality 90: 171 KB, quality 20: 27 KB
+22:01:42.944 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_flips[vflip]" time="0.873"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:42.957 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.016 GET /capture → JPEG, 172150 bytes
+22:01:43.032 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.169 POST /api/settings {"vflip": false} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": false, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.182 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": false, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.686 GET /capture → JPEG, 167892 bytes
+22:01:43.705 step: likeness to the old picture, turned by each setting: {'vflip': 0.8, 'hmirror': 0.03, 'nothing': 0.37}
+22:01:43.819 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_flips[hmirror]" time="1.470"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:43.833 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:44.417 GET /capture → JPEG, 175088 bytes
+22:01:44.434 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:44.574 POST /api/settings {"hmirror": false} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": false, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:44.586 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": false, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:45.061 GET /capture → JPEG, 171667 bytes
+22:01:45.067 step: likeness to the old picture, turned by each setting: {'vflip': 0.05, 'hmirror': 0.81, 'nothing': 0.39}
+22:01:45.291 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_saturation" time="1.330"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:45.304 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:45.499 POST /api/settings {"fixed_color": false, "saturation": 255} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": false, "brightness": 0, "contrast": 128, "saturation": 255, "hue": 0}
+22:01:45.509 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": false, "brightness": 0, "contrast": 128, "saturation": 255, "hue": 0}
+22:01:45.944 GET /capture → JPEG, 155930 bytes
+22:01:46.014 POST /api/settings {"saturation": 0} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": false, "brightness": 0, "contrast": 128, "saturation": 0, "hue": 0}
+22:01:46.026 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": false, "brightness": 0, "contrast": 128, "saturation": 0, "hue": 0}
+22:01:46.372 GET /capture → JPEG, 129277 bytes
+22:01:46.412 step: colorfulness at 255: 165.1, at 0: 2.3
+22:01:46.623 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[quality 0]" time="0.421"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:46.638 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:46.654 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:46.665 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:46.975 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.011 POST /api/settings {"quality": 0} → 400 {"error": "value out of range or unknown mode"}
+22:01:47.011 step: refused: 400, value out of range or unknown mode
+22:01:47.012 step: the settings are the same
+22:01:47.025 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.045 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[quality 101]" time="0.434"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:47.057 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.100 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.109 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.427 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.449 POST /api/settings {"quality": 101} → 400 {"error": "value out of range or unknown mode"}
+22:01:47.449 step: refused: 400, value out of range or unknown mode
+22:01:47.449 step: the settings are the same
+22:01:47.460 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.480 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[quality 296, in one byte it turns into 40]" time="0.409"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:47.493 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.510 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.521 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.835 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.855 POST /api/settings {"quality": 296} → 400 {"error": "value out of range or unknown mode"}
+22:01:47.856 step: refused: 400, value out of range or unknown mode
+22:01:47.856 step: the settings are the same
+22:01:47.865 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.890 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[a mode that does not exist]" time="0.405"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:47.902 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.915 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:47.925 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.237 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.267 POST /api/settings {"mode": {"width": 801, "height": 800}} → 400 {"error": "value out of range or unknown mode"}
+22:01:48.267 step: refused: 400, value out of range or unknown mode
+22:01:48.267 step: the settings are the same
+22:01:48.280 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.297 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[width 66336, in two bytes it turns into 800]" time="0.449"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:48.318 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.347 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.357 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.672 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.696 POST /api/settings {"mode": {"width": 66336, "height": 800}} → 400 {"error": "value out of range or unknown mode"}
+22:01:48.696 step: refused: 400, value out of range or unknown mode
+22:01:48.696 step: the settings are the same
+22:01:48.710 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.753 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[a mode without height]" time="0.407"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:48.765 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.782 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:48.794 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.104 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.113 POST /api/settings {"mode": {"width": 800}} → 400 {"error": "mode needs width and height"}
+22:01:49.113 step: refused: 400, mode needs width and height
+22:01:49.113 step: the settings are the same
+22:01:49.127 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.160 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[contrast 256]" time="0.407"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:49.174 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.190 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.201 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.511 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.538 POST /api/settings {"contrast": 256} → 400 {"error": "value out of range or unknown mode"}
+22:01:49.538 step: refused: 400, value out of range or unknown mode
+22:01:49.538 step: the settings are the same
+22:01:49.548 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.569 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[contrast 65636, in two bytes it turns into 100]" time="0.408"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:49.581 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.600 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.611 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.923 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.946 POST /api/settings {"contrast": 65636} → 400 {"error": "value out of range or unknown mode"}
+22:01:49.946 step: refused: 400, value out of range or unknown mode
+22:01:49.946 step: the settings are the same
+22:01:49.958 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:49.978 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_wrong_values[not JSON]" time="0.406"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:49.994 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.006 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.018 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.328 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.336 POST /api/settings {oops → 400 {"error": "invalid JSON"}
+22:01:50.337 step: refused: 400, invalid JSON
+22:01:50.337 step: the settings are the same
+22:01:50.347 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.385 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_settings" name="test_partly_wrong_request" time="0.883"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:50.396 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.416 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.428 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.741 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:50.818 GET /capture → JPEG, 168810 bytes
+22:01:50.859 POST /api/settings {"vflip": false, "contrast": 256} → 400 {"error": "value out of range or unknown mode"}
+22:01:50.859 step: the settings are the same
+22:01:50.869 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:51.229 GET /capture → JPEG, 168372 bytes
+22:01:51.233 step: likeness to the old picture, turned by each setting: {'vflip': 0.37, 'hmirror': 0.41, 'nothing': 0.87}
+22:01:51.269 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_refuses[a wrong password-403]" time="1.226"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:51.281 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:51.326 GET /api/status → 200 {"uptime_s": 1503, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.414 POST /api/ota &lt;65536 bytes&gt; → 403 {"error": "wrong password"}
+22:01:52.414 step: answer: 403, {'error': 'wrong password'}
+22:01:52.414 step: the firmware is the same, the camera did not restart
+22:01:52.457 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.496 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_refuses[a file that is not a firmware-400]" time="0.171"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:52.506 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:52.549 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.610 POST /api/ota &lt;65536 bytes&gt; → 400 {"error": "not an ESP-IDF firmware, build/p4-camera.bin is needed"}
+22:01:52.610 step: answer: 400, {'error': 'not an ESP-IDF firmware, build/p4-camera.bin is needed'}
+22:01:52.611 step: the firmware is the same, the camera did not restart
+22:01:52.653 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.668 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_refuses[firmware of another project-400]" time="0.202"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:52.681 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:52.724 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.788 POST /api/ota &lt;65536 bytes&gt; → 400 {"error": "firmware of another project"}
+22:01:52.788 step: answer: 400, {'error': 'firmware of another project'}
+22:01:52.788 step: the firmware is the same, the camera did not restart
+22:01:52.835 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.872 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_refuses[a damaged firmware-500]" time="1.392"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:52.883 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:52.926 GET /api/status → 200 {"uptime_s": 1505, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:54.201 POST /api/ota &lt;65536 bytes&gt; → 500 {"error": "the file is damaged"}
+22:01:54.201 step: answer: 500, {'error': 'the file is damaged'}
+22:01:54.201 step: the firmware is the same, the camera did not restart
+22:01:54.245 GET /api/status → 200 {"uptime_s": 1506, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:54.265 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_broken_upload" time="2.073"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:54.276 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:54.319 GET /api/status → 200 {"uptime_s": 1506, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:54.322 POST /api/ota &lt;3769232 bytes&gt; → hung up after 65536
+22:01:55.196 POST /api/ota &lt;65536 bytes&gt; → 409 {"error": "an update is already running"}
+22:01:56.257 POST /api/ota &lt;65536 bytes&gt; → 400 {"error": "not an ESP-IDF firmware, build/p4-camera.bin is needed"}
+22:01:56.258 step: the firmware is the same, the camera did not restart
+22:01:56.301 GET /api/status → 200 {"uptime_s": 1508, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:56.338 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_rollback" time="77.822"><system-out>--------------------------------- Captured Log ---------------------------------
+22:01:56.355 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:56.399 GET /api/status → 200 {"uptime_s": 1508, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:56.447 GET /api/status → 200 {"uptime_s": 1508, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:56.492 GET /api/status → 200 {"uptime_s": 1508, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:02:44.071 POST /api/ota &lt;3769232 bytes&gt; → 200 {"version": "1.7.0", "restarting": true}
+22:02:44.071 waiting until the camera comes back
+22:02:59.065 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:02:59.065 step: uploaded in 48 s, came back after 15 s
+22:02:59.076 POST /api/restart → 200 {"restarting": true}
+22:02:59.076 waiting until the camera comes back
+22:03:14.130 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:03:14.130 step: after the restart: ota_1, before the update: ota_1
+22:03:14.165 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_ota" name="test_update" time="67.597"><system-out>--------------------------------- Captured Log ---------------------------------
+22:03:14.182 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:03:14.239 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:03:14.385 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:03:14.411 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:03:14.736 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:03:14.778 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:04:02.509 POST /api/ota &lt;3769232 bytes&gt; → 200 {"version": "1.7.0", "restarting": true}
+22:04:02.510 waiting until the camera comes back
+22:04:17.506 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:17.506 step: uploaded in 48 s, came back after 15 s
+22:04:17.549 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:18.105 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:18.650 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:19.194 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:19.739 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:20.287 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:20.835 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": true, "ota": true}}
+22:04:21.390 GET /api/status → 200 {"uptime_s": 16, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:21.390 step: the settings are the same
+22:04:21.403 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:04:21.403 step: the ML models are the same
+22:04:21.423 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 991}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:21.423 step: the camera gives a picture
+22:04:21.542 GET /capture → JPEG, 58147 bytes
+22:04:21.559 the picture is 1280×960
+22:04:21.761 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_restart" name="test_restart" time="15.888"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:21.782 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:21.965 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:04:21.987 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:04:22.337 GET /api/status → 200 {"uptime_s": 17, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:22.351 POST /api/restart → 200 {"restarting": true}
+22:04:22.351 waiting until the camera comes back
+22:04:37.379 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:37.379 step: came back after 15 s
+22:04:37.379 step: the settings are the same
+22:04:37.393 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 55, "vflip": false, "hmirror": false, "fixed_color": false, "brightness": 10, "contrast": 100, "saturation": 90, "hue": 20}
+22:04:37.394 step: the camera gives a picture
+22:04:37.518 GET /capture → JPEG, 57209 bytes
+22:04:37.521 the picture is 1280×960
+22:04:37.655 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_restart" name="test_model_library" time="0.117"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:37.679 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:37.680 step: the answer is the same as the one inside the model
+22:04:37.737 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:37.772 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_refuses_model[a wrong password-403]" time="1.309"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:37.791 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:37.804 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:37.821 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:37.869 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:38.972 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 403 {"error": "wrong password"}
+22:04:38.972 step: answer: 403, {'error': 'wrong password'}
+22:04:38.972 step: the active model is the same, the camera did not restart
+22:04:38.988 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.031 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.052 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.085 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_refuses_model[a file that is not a model-400]" time="0.256"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:39.105 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:39.120 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.143 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.199 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.226 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a8a4ed4667bf668a3ff7b2c4234f21b4a3756ffe9de5faedf19a3eb0be395950 &lt;7648 bytes&gt; → 400 {"error": "not an ESP-DL model, an .espdl file is needed"}
+22:04:39.226 step: answer: 400, {'error': 'not an ESP-DL model, an .espdl file is needed'}
+22:04:39.226 step: the active model is the same, the camera did not restart
+22:04:39.238 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.284 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.301 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.345 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_refuses_model[a damaged model-400]" time="0.339"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:39.364 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:39.378 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.392 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:39.433 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.568 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 400 {"error": "the checksum does not match, the file is damaged"}
+22:04:39.568 step: answer: 400, {'error': 'the checksum does not match, the file is damaged'}
+22:04:39.568 step: the active model is the same, the camera did not restart
+22:04:39.578 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.620 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.620 step: there is no half of a model in the slot, and it cannot become active
+22:04:39.641 POST /api/model/activate?slot=1 → 409 {"error": "this slot is empty"}
+22:04:39.665 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.688 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_refuses_model[a slot that does not exist-400]" time="0.235"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:39.705 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:39.715 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.730 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.774 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.795 POST /api/model?slot=2&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 400 {"error": "slot must be 0 or 1"}
+22:04:39.796 step: answer: 400, {'error': 'slot must be 0 or 1'}
+22:04:39.796 step: the active model is the same, the camera did not restart
+22:04:39.808 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.862 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:39.882 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.922 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_refuses_model[a write to the active slot-409]" time="0.224"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:39.940 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:39.951 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:39.972 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:40.013 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:40.032 POST /api/model?slot=0&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 409 {"error": "this slot is active, write to the other one"}
+22:04:40.032 step: answer: 409, {'error': 'this slot is active, write to the other one'}
+22:04:40.032 step: the active model is the same, the camera did not restart
+22:04:40.041 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:40.095 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:40.112 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:40.153 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_broken_model_upload" time="1.428"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:40.165 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:40.177 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:40.192 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:40.238 GET /api/status → 200 {"uptime_s": 15, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:40.241 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → hung up after 7548
+22:04:40.335 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 409 {"error": "an update is already running"}
+22:04:41.356 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 400 {"error": "not an ESP-DL model, an .espdl file is needed"}
+22:04:41.356 step: the active model is the same, the camera did not restart
+22:04:41.368 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, null]}
+22:04:41.412 GET /api/status → 200 {"uptime_s": 16, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:41.542 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.542 step: the next upload: 200
+22:04:41.559 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.581 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_model_switch" time="16.374"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:41.602 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:41.619 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.634 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.770 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 989}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.771 step: the upload alone does not switch the model
+22:04:41.814 POST /api/model/activate?slot=1 → 200 {"active": 1, "running": {"detector": false, "self_test": true, "answer": null, "load_ms": 18}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:41.828 POST /api/restart → 200 {"restarting": true}
+22:04:41.828 waiting until the camera comes back
+22:04:56.835 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:56.856 GET /api/model → 200 {"active": 1, "running": {"detector": false, "self_test": true, "answer": null, "load_ms": 18}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:56.857 step: after the restart the new model is active, both files are whole
+22:04:57.911 POST /api/model/activate?slot=0 → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:57.911 step: back to the previous model
+22:04:57.930 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:57.961 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_wrong_model_is_not_activated" time="0.615"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:57.979 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:57.995 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.026 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.073 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:58.226 POST /api/model?slot=1&amp;name=selftest&amp;sha256=189e8d4e5328ad853b69d6f677f4093c99e9c8fb91b8365956db7babcb7cc47a &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "189e8d4e5328ad853b69d6f677f4093c99e9c8fb91b8365956db7babcb7cc47a", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.293 POST /api/model/activate?slot=1 → 409 {"error": "the model gives a wrong answer to the test inside its file"}
+22:04:58.293 step: answer: 409, {'error': 'the model gives a wrong answer to the test inside its file'}
+22:04:58.293 step: the active model is the same, the camera did not restart
+22:04:58.305 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "189e8d4e5328ad853b69d6f677f4093c99e9c8fb91b8365956db7babcb7cc47a", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.356 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:04:58.507 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.548 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.574 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_model_slots" name="test_model_that_crashes" time="15.352"><system-out>--------------------------------- Captured Log ---------------------------------
+22:04:58.608 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:04:58.618 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.632 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:04:58.776 POST /api/model?slot=1&amp;name=selftest&amp;sha256=b9746f438117e6f7f2f0e0f8a2d0c038e6fe554c892a0506b15c865318b056d0 &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 952}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "b9746f438117e6f7f2f0e0f8a2d0c038e6fe554c892a0506b15c865318b056d0", "answer": null, "ok": true, "crashed": false}]}
+22:05:08.788 POST /api/model/activate?slot=1 → no answer: TimeoutError('timed out')
+22:05:08.788 waiting until the camera comes back
+22:05:13.723 came back after 14.8 s: {"uptime_s": 12, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:13.734 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "b9746f438117e6f7f2f0e0f8a2d0c038e6fe554c892a0506b15c865318b056d0", "answer": null, "ok": true, "crashed": true}]}
+22:05:13.734 step: one restart, the previous model is active and runs
+22:05:13.734 step: the camera remembers which model it was
+22:05:13.875 POST /api/model?slot=1&amp;name=selftest&amp;sha256=a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1 &lt;7648 bytes&gt; → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:13.875 step: the slot takes the next model
+22:05:13.891 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:13.931 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_active_model" time="0.095"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:13.943 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:13.954 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:13.977 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:13.977 step: the file is the same
+22:05:13.977 step: the answer to the test picture is the reference, number for number
+22:05:13.978 step: the camera compares it by itself at every start
+22:05:14.027 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_finds_an_object" time="1.738"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:14.046 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:14.061 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:14.908 POST /api/detect/image?w=320&amp;h=240 &lt;230400 bytes&gt; → 200 {"model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 5.4, "infer": 466.4, "post": 6}, "detections": [{"class": "stop sign", "score": 0.924142, "box": [92, 24, 229, 160]}]}
+22:05:15.726 POST /api/detect/image?w=320&amp;h=240 &lt;230400 bytes&gt; → 200 {"model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 5.2, "infer": 468.4, "post": 5.1}, "detections": [{"class": "stop sign", "score": 0.924142, "box": [92, 24, 229, 160]}]}
+22:05:15.726 step: one stop sign in its place
+22:05:15.727 step: the second answer is the same
+22:05:15.727 step: the time of every step is there
+22:05:15.768 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_uncertain_object" time="0.758"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:15.791 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:15.804 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:16.479 POST /api/detect/image?w=320&amp;h=240 &lt;230400 bytes&gt; → 200 {"model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 5.4, "infer": 470.1, "post": 5.7}, "detections": [{"class": "stop sign", "score": 0.268941, "box": [92, 24, 227, 160]}]}
+22:05:16.479 step: answer: 200, [{'class': 'stop sign', 'score': 0.268941, 'box': [92, 24, 227, 160]}]
+22:05:16.531 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture without its size-/api/detect/image-230400]" time="0.408"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:16.549 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:16.560 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:16.603 GET /api/status → 200 {"uptime_s": 15, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:16.850 POST /api/detect/image &lt;230400 bytes&gt; → 400 {"error": "w and h: the size of the picture, from 32 to 1920"}
+22:05:16.850 step: answer: 400, {'error': 'w and h: the size of the picture, from 32 to 1920'}
+22:05:16.850 step: the camera did not restart
+22:05:16.893 GET /api/status → 200 {"uptime_s": 15, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:16.941 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture shorter than its size-/api/detect/image?w=320&amp;h=240-230399]" time="0.407"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:16.951 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:16.965 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:17.008 GET /api/status → 200 {"uptime_s": 15, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.265 POST /api/detect/image?w=320&amp;h=240 &lt;230399 bytes&gt; → 400 {"error": "the body must be w * h * 3 bytes: RGB888, without a header"}
+22:05:17.265 step: answer: 400, {'error': 'the body must be w * h * 3 bytes: RGB888, without a header'}
+22:05:17.265 step: the camera did not restart
+22:05:17.312 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.347 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture longer than its size-/api/detect/image?w=320&amp;h=240-230401]" time="0.457"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:17.375 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:17.395 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:17.449 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.720 POST /api/detect/image?w=320&amp;h=240 &lt;230401 bytes&gt; → 400 {"error": "the body must be w * h * 3 bytes: RGB888, without a header"}
+22:05:17.720 step: answer: 400, {'error': 'the body must be w * h * 3 bytes: RGB888, without a header'}
+22:05:17.720 step: the camera did not restart
+22:05:17.762 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.811 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture 16 pixels wide-/api/detect/image?w=16&amp;h=240-11520]" time="0.173"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:17.824 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:17.834 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:17.877 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.896 POST /api/detect/image?w=16&amp;h=240 &lt;11520 bytes&gt; → 400 {"error": "w and h: the size of the picture, from 32 to 1920"}
+22:05:17.896 step: answer: 400, {'error': 'w and h: the size of the picture, from 32 to 1920'}
+22:05:17.896 step: the camera did not restart
+22:05:17.943 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:17.984 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture 1921 pixels wide-/api/detect/image?w=1921&amp;h=32-184416]" time="0.380"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:18.000 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:18.022 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:18.066 GET /api/status → 200 {"uptime_s": 16, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:18.292 POST /api/detect/image?w=1921&amp;h=32 &lt;184416 bytes&gt; → 400 {"error": "w and h: the size of the picture, from 32 to 1920"}
+22:05:18.292 step: answer: 400, {'error': 'w and h: the size of the picture, from 32 to 1920'}
+22:05:18.292 step: the camera did not restart
+22:05:18.338 GET /api/status → 200 {"uptime_s": 17, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:18.365 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_picture[a picture of 1920\xd71088-/api/detect/image?w=1920&amp;h=1088-6266880]" time="6.496"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:18.381 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:18.395 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:18.440 GET /api/status → 200 {"uptime_s": 17, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:24.795 POST /api/detect/image?w=1920&amp;h=1088 &lt;6266880 bytes&gt; → 400 {"error": "the picture is bigger than 1920x1080"}
+22:05:24.795 step: answer: 400, {'error': 'the picture is bigger than 1920x1080'}
+22:05:24.795 step: the camera did not restart
+22:05:24.837 GET /api/status → 200 {"uptime_s": 23, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:24.864 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_frame_of_the_model" time="3.029"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:24.883 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:24.895 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:26.103 POST /api/detect/capture?x=150&amp;y=250&amp;w=500&amp;h=300&amp;raw=1 → 610205 bytes
+22:05:26.881 GET /api/detect/frame?id=647 → 1280000 bytes
+22:05:26.881 step: there is a picture in the frame
+22:05:27.861 POST /api/detect/image?w=500&amp;h=300&amp;raw=1 &lt;450000 bytes&gt; → 610119 bytes
+22:05:27.861 step: the raw numbers of the model are the same, one for one
+22:05:27.861 step: the boxes are the same, but counted from the corner of the whole frame
+22:05:27.897 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_last_frame" time="1.975"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:27.912 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:27.924 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:28.526 POST /api/detect/capture → 200 {"frame_id": 751, "camera_us": 26890286, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.7, "infer": 466.6, "post": 4.1}, "detections": []}
+22:05:29.140 POST /api/detect/capture → 200 {"frame_id": 772, "camera_us": 27502468, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.2, "infer": 467.3, "post": 4.2}, "detections": []}
+22:05:29.140 step: the second frame is later than the first one
+22:05:29.141 step: the model got the whole frame, nothing else was asked for
+22:05:29.141 step: the first frame is gone
+22:05:29.153 GET /api/detect/frame?id=751 → 404 {"error": "no such frame: only the last one is kept"}
+22:05:29.153 step: the second one is there, whole
+22:05:29.856 GET /api/detect/frame?id=772 → 1280000 bytes
+22:05:29.876 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_part[a part without its height-x=0&amp;y=0&amp;w=300]" time="0.526"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:29.891 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:29.901 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:29.934 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:29.945 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.366 POST /api/detect/capture?x=0&amp;y=0&amp;w=300 → 400 {"error": "x, y, w and h: a part of the frame, 800x800, with sides from 32"}
+22:05:30.366 step: answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}
+22:05:30.403 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_part[a part that sticks out to the right-x=501&amp;y=0&amp;w=300&amp;h=300]" time="0.522"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:30.418 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.427 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:30.461 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.470 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.889 POST /api/detect/capture?x=501&amp;y=0&amp;w=300&amp;h=300 → 400 {"error": "x, y, w and h: a part of the frame, 800x800, with sides from 32"}
+22:05:30.889 step: answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}
+22:05:30.926 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_part[a part that sticks out at the bottom-x=0&amp;y=501&amp;w=300&amp;h=300]" time="0.524"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:30.935 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.944 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:30.983 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:30.994 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:31.415 POST /api/detect/capture?x=0&amp;y=501&amp;w=300&amp;h=300 → 400 {"error": "x, y, w and h: a part of the frame, 800x800, with sides from 32"}
+22:05:31.415 step: answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}
+22:05:31.450 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_part[a part that begins outside-x=-1&amp;y=0&amp;w=300&amp;h=300]" time="0.524"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:31.460 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:31.469 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:31.508 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:31.517 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:31.940 POST /api/detect/capture?x=-1&amp;y=0&amp;w=300&amp;h=300 → 400 {"error": "x, y, w and h: a part of the frame, 800x800, with sides from 32"}
+22:05:31.941 step: answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}
+22:05:31.975 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_refuses_part[a part 16 pixels wide-x=0&amp;y=0&amp;w=16&amp;h=300]" time="0.528"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:31.985 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:31.996 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:32.033 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:32.043 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:32.464 POST /api/detect/capture?x=0&amp;y=0&amp;w=16&amp;h=300 → 400 {"error": "x, y, w and h: a part of the frame, 800x800, with sides from 32"}
+22:05:32.464 step: answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}
+22:05:32.504 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_detect" name="test_video_goes_on" time="4.316"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:32.518 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:32.530 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:34.691 POST /api/detect/capture → 200 {"frame_id": 944, "camera_us": 32516580, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 23.4, "infer": 951.5, "post": 4.2}, "detections": []}
+22:05:34.769 GET /api/status → 200 {"uptime_s": 33, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:35.711 POST /api/detect/capture → 200 {"frame_id": 985, "camera_us": 33740938, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 25.2, "infer": 759.4, "post": 6.5}, "detections": []}
+22:05:35.775 GET /api/status → 200 {"uptime_s": 34, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:36.696 POST /api/detect/capture → 200 {"frame_id": 1020, "camera_us": 34761233, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 22.9, "infer": 710.3, "post": 9.2}, "detections": []}
+22:05:36.791 GET /api/status → 200 {"uptime_s": 35, "reset": "crash", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:05:36.791 step: 50 frames in 3.3 s, pause 0.38 s
+22:05:36.823 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_person_appears_and_goes" time="8.627"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:38.474 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:38.484 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:38.497 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.511 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.534 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.753 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.977 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.201 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.421 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.644 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.862 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.862 step: the first line is about the journal
+22:05:39.875 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":0,"last":0,"on":true,"camera_us":38759638}
+22:05:40.914 GET /api/detect/events?after=0&amp;wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:40.914 step: appeared: {'n': 1, 'event': 'appeared', 'class': 'person', 'score': 0.881, 'frame_id': 1173, 'frame_us': 39250519, 'event_us': 39755346}
+22:05:40.914 step: nothing new while the person is there
+22:05:40.928 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:40.938 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.162 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.380 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.600 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.825 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.042 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.264 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.487 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.710 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.925 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 7, "errors": 0, "period_ms": 607.7, "session": 1724414324, "first": 1, "last": 1}
+22:05:44.498 GET /api/detect/events?after=0&amp;wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:44.499 step: gone: {'n': 2, 'event': 'gone', 'class': 'person', 'score': 0.0, 'frame_id': 1297, 'frame_us': 42865304, 'event_us': 43369307}
+22:05:44.499 step: the times are in order
+22:05:44.500 step: whoever comes later finds the same events in the journal
+22:05:44.511 GET /api/detect/events?after=0&amp;wait=0 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":43394418}
+22:05:44.512 GET /api/detect/events?after=0&amp;wait=0 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:44.512 GET /api/detect/events?after=0&amp;wait=0 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:44.520 GET /api/detect/events?after=1&amp;wait=0 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":43404798}
+22:05:44.520 GET /api/detect/events?after=1&amp;wait=0 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:45.115 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 11, "errors": 0, "period_ms": 603.5, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.152 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_search_keeps_the_model" time="1.973"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:45.465 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:45.475 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:45.485 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.495 POST /api/detect/capture → 409 {"error": "the camera is looking for people by itself, stop it first: on = false to /api/detect"}
+22:05:45.495 step: /api/detect/capture: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}
+22:05:45.507 GET /api/detect/frame?id=1 → 409 {"error": "the camera is looking for people by itself, stop it first: on = false to /api/detect"}
+22:05:45.507 step: /api/detect/frame?id=1: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}
+22:05:45.507 step: turning it on again does not start it from the beginning
+22:05:45.518 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.528 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.746 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.972 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.194 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.219 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.753 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.753 step: after that the model is free at once
+22:05:47.369 POST /api/detect/capture → 200 {"frame_id": 1395, "camera_us": 45722150, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.3, "infer": 466.2, "post": 4.2}, "detections": []}
+22:05:47.370 step: it can be turned off twice
+22:05:47.385 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:47.425 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_search_after_mode_change" time="3.318"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:47.445 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:47.463 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:47.474 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:47.610 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:47.621 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:47.935 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:47.947 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:48.166 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:48.389 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:48.603 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:48.825 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.045 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.263 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 648.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.484 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 648.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.705 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 648.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.935 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 3, "errors": 0, "period_ms": 648.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:49.935 step: 3 frames, 0 errors
+22:05:50.543 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 4, "errors": 0, "period_ms": 648.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:50.747 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_newer_listener" time="5.646"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:50.767 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:50.782 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:50.792 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:50.800 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":49685185}
+22:05:50.807 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":49691567}
+22:05:50.813 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":49698176}
+22:05:50.820 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":49705509}
+22:05:50.820 step: the answer to the oldest one has ended
+22:05:50.820 GET /api/detect/events?after=0&amp;wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:50.820 GET /api/detect/events?after=0&amp;wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:50.821 step: the others hear that the camera is alive
+22:05:50.821 GET /api/detect/events?after=0&amp;wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:50.821 GET /api/detect/events?after=0&amp;wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:55.864 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":54691947}
+22:05:55.864 GET /api/detect/events?after=0&amp;wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:55.865 GET /api/detect/events?after=0&amp;wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:55.865 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":54697892}
+22:05:55.865 GET /api/detect/events?after=0&amp;wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:55.865 GET /api/detect/events?after=0&amp;wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:55.865 GET /api/detect/events?after=0&amp;wait=1 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":54705889}
+22:05:56.379 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 9, "errors": 0, "period_ms": 583, "session": 1724414324, "first": 1, "last": 2}
+22:05:56.397 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_search_after_restart" time="15.146"><system-out>--------------------------------- Captured Log ---------------------------------
+22:05:56.416 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:56.427 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:56.442 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:56.451 POST /api/restart → 200 {"restarting": true}
+22:05:56.451 waiting until the camera comes back
+22:06:11.477 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_0", "trial": false, "ota": true}}
+22:06:11.492 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.492 step: now: {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.549 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_refuses_search[a request without on-/api/detect-body0]" time="0.091"><system-out>--------------------------------- Captured Log ---------------------------------
+22:06:11.560 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:06:11.574 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:06:11.588 POST /api/detect {} → 400 {"error": "on: true or false"}
+22:06:11.588 step: answer: 400, {'error': 'on: true or false'}
+22:06:11.588 step: the search is off, as it was
+22:06:11.602 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.642 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_refuses_search[a number instead of true-/api/detect-body1]" time="0.109"><system-out>--------------------------------- Captured Log ---------------------------------
+22:06:11.659 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:06:11.675 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:06:11.687 POST /api/detect {"on": 1} → 400 {"error": "on: true or false"}
+22:06:11.688 step: answer: 400, {'error': 'on: true or false'}
+22:06:11.688 step: the search is off, as it was
+22:06:11.701 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.752 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_refuses_search[not JSON-/api/detect-{oops]" time="0.114"><system-out>--------------------------------- Captured Log ---------------------------------
+22:06:11.773 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:06:11.787 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:06:11.799 POST /api/detect {oops → 400 {"error": "on: true or false"}
+22:06:11.800 step: answer: 400, {'error': 'on: true or false'}
+22:06:11.800 step: the search is off, as it was
+22:06:11.826 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.867 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_search" name="test_refuses_search[a word instead of the number of an event-/api/detect/events?after=last-None]" time="0.140"><system-out>--------------------------------- Captured Log ---------------------------------
+22:06:11.887 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:06:11.905 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:06:11.935 GET /api/detect/events?after=last → 400 {"error": "after: the number of an event"}
+22:06:11.935 step: answer: 400, {'error': 'after: the number of an event'}
+22:06:11.936 step: the search is off, as it was
+22:06:11.963 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:12.009 camera settings restored
+</system-out></testcase><testcase classname="stand.video.test_loss_only" name="test_longest_pause_with_packet_loss" time="163.778"><system-out>--------------------------------- Captured Log ---------------------------------
+22:06:12.047 camera for the time of the test: {"quality": 90} → {"quality": 40}
+22:06:12.141 the TestCard shows the Measure screen
+22:06:12.236 p4-camera-1.7.0, 800×800 MJPEG, recordings: 5
+22:06:12.365 clean: no impairment, recording 30 s
+22:06:47.086 clean: 33.7 fps, longest pause 0.37 s, frozen 1 % of the time, lost tags 1 %
+22:06:47.089 loss_only_run1: 50 ms, loss 2%, recording 30 s
+22:07:18.049 loss_only_run1: 4.2 fps, longest pause 1.09 s, frozen 72 % of the time, lost tags 69 %
+22:07:18.050 loss_only_run2: 50 ms, loss 2%, recording 30 s
+22:07:49.121 loss_only_run2: 4.8 fps, longest pause 0.91 s, frozen 68 % of the time, lost tags 63 %
+22:07:49.122 loss_only_run3: 50 ms, loss 2%, recording 30 s
+22:08:20.122 loss_only_run3: 5.3 fps, longest pause 0.84 s, frozen 52 % of the time, lost tags 62 %
+22:08:20.123 clean_after: no impairment, recording 30 s
+22:08:53.345 clean_after: 34.4 fps, longest pause 0.00 s, frozen 0 % of the time, lost tags 0 %
+22:08:53.537 camera settings restored: {"quality": 90}
+22:08:55.778 the clip is ready: no loss on the left, 2 % loss, repeat 1 on the right
+22:08:55.789 step: before, no loss: 0.37 s
+22:08:55.789 step: repeat 1, 2 % loss: 1.09 s
+22:08:55.789 step: repeat 2, 2 % loss, middle: 0.91 s
+22:08:55.789 step: repeat 3, 2 % loss: 0.84 s
+22:08:55.789 step: after, no loss: 0.00 s
+22:08:55.789 step: the middle one of 3: 0.91 s, limit 1.50 s
+</system-out></testcase><testcase classname="stand.video.test_events_network" name="test_events_get_through_an_outage" time="171.086"><system-out>--------------------------------- Captured Log ---------------------------------
+22:08:55.806 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:08:55.815 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:08:56.383 camera for the time of the test: {"quality": 90} → {"quality": 40}
+22:08:56.549 the TestCard shows the Measure screen
+22:11:46.557 camera settings restored: {"quality": 90}
+22:11:46.856 step: clean: 6 people
+22:11:46.856 step: 1. a person for 3 s: the event came after 0.66 s
+22:11:46.856 step: 2. a person for 3 s: the event came after 0.99 s
+22:11:46.856 step: 3. a person for 10 s: the event came after 0.88 s
+22:11:46.856 step: 4. a person for 1 s: the event came after 0.79 s
+22:11:46.856 step: 5. a person for 10 s: the event came after 0.94 s
+22:11:46.857 step: 6. a person for 1 s: the event came after 0.66 s
+22:11:46.857 step: tunnel: 6 people
+22:11:46.857 step: 1. a person for 3 s: the event came after 4.25 s, 2.20 s after the network was back
+22:11:46.857 step: 2. a person for 3 s: the event came after 3.35 s, 0.34 s after the network was back
+22:11:46.857 step: 3. a person for 10 s: the event came after 5.96 s, 2.66 s after the network was back
+22:11:46.857 step: 4. a person for 1 s: the event came after 1.81 s, 0.51 s after the network was back
+22:11:46.857 step: 5. a person for 10 s: the event came after 4.83 s, 0.55 s after the network was back
+22:11:46.857 step: 6. a person for 1 s: the event came after 2.31 s, 1.13 s after the network was back
+22:11:46.857 step: events that arrived: 12 of 12; after an outage they came in 2.66 s at most, allowed 5 s
+22:11:46.876 camera settings restored
+</system-out></testcase></testsuite></testsuites>

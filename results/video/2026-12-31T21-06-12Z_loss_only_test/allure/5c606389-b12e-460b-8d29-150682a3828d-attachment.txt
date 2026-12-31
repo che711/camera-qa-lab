@@ -1,0 +1,20 @@
+22:05:45.465 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:45.475 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:45.485 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.495 POST /api/detect/capture → 409 {"error": "the camera is looking for people by itself, stop it first: on = false to /api/detect"}
+22:05:45.495 step: /api/detect/capture: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}
+22:05:45.507 GET /api/detect/frame?id=1 → 409 {"error": "the camera is looking for people by itself, stop it first: on = false to /api/detect"}
+22:05:45.507 step: /api/detect/frame?id=1: 409, {'error': 'the camera is looking for people by itself, stop it first: on = false to /api/detect'}
+22:05:45.507 step: turning it on again does not start it from the beginning
+22:05:45.518 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.528 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.746 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.972 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.194 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.219 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.753 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:46.753 step: after that the model is free at once
+22:05:47.369 POST /api/detect/capture → 200 {"frame_id": 1395, "camera_us": 45722150, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.3, "infer": 466.2, "post": 4.2}, "detections": []}
+22:05:47.370 step: it can be turned off twice
+22:05:47.385 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 1, "last": 2}
+22:05:47.425 camera settings restored

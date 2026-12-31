@@ -1,0 +1,19 @@
+{
+ "uuid": "964bba8f-26af-439e-8a34-b825674378f5",
+ "befores": [
+  {
+   "name": "what",
+   "status": "passed",
+   "start": 1798750912507,
+   "stop": 1798750912507
+  }
+ ],
+ "afters": [
+  {
+   "name": "what::<lambda>",
+   "start": 1798750912654
+  }
+ ],
+ "start": 1798750912507,
+ "stop": 1798750912654
+}

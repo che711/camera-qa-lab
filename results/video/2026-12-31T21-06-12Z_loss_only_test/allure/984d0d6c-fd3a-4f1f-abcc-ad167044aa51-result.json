@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a write to the active slot",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 409, {'error': 'this slot is active, write to the other one'}",
+   "status": "passed",
+   "start": 1798751080033,
+   "stop": 1798751080033
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798751080033,
+   "stop": 1798751080096
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "341d2fda-0431-47e3-b8a8-c04d3adade12-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a write to the active slot'"
+  },
+  {
+   "name": "code",
+   "value": "409"
+  }
+ ],
+ "start": 1798751079953,
+ "stop": 1798751080096,
+ "uuid": "b61b23b8-2b07-4ec4-97df-580967605fa2",
+ "historyId": "69208f978497d4539da97ed642af7ddb",
+ "testCaseId": "a456d76d3c3bd84ed8a2cbaddba465fb",
+ "fullName": "stand.video.test_model_slots#test_refuses_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

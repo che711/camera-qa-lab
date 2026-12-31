@@ -1,0 +1,21 @@
+22:08:55.806 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:08:55.815 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:08:56.383 camera for the time of the test: {"quality": 90} → {"quality": 40}
+22:08:56.549 the TestCard shows the Measure screen
+22:11:46.557 camera settings restored: {"quality": 90}
+22:11:46.856 step: clean: 6 people
+22:11:46.856 step: 1. a person for 3 s: the event came after 0.66 s
+22:11:46.856 step: 2. a person for 3 s: the event came after 0.99 s
+22:11:46.856 step: 3. a person for 10 s: the event came after 0.88 s
+22:11:46.856 step: 4. a person for 1 s: the event came after 0.79 s
+22:11:46.856 step: 5. a person for 10 s: the event came after 0.94 s
+22:11:46.857 step: 6. a person for 1 s: the event came after 0.66 s
+22:11:46.857 step: tunnel: 6 people
+22:11:46.857 step: 1. a person for 3 s: the event came after 4.25 s, 2.20 s after the network was back
+22:11:46.857 step: 2. a person for 3 s: the event came after 3.35 s, 0.34 s after the network was back
+22:11:46.857 step: 3. a person for 10 s: the event came after 5.96 s, 2.66 s after the network was back
+22:11:46.857 step: 4. a person for 1 s: the event came after 1.81 s, 0.51 s after the network was back
+22:11:46.857 step: 5. a person for 10 s: the event came after 4.83 s, 0.55 s after the network was back
+22:11:46.857 step: 6. a person for 1 s: the event came after 2.31 s, 1.13 s after the network was back
+22:11:46.857 step: events that arrived: 12 of 12; after an outage they came in 2.66 s at most, allowed 5 s
+22:11:46.876 camera settings restored

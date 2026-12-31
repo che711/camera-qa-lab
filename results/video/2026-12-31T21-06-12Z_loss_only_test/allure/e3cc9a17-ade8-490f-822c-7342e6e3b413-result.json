@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a slot that does not exist",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'slot must be 0 or 1'}",
+   "status": "passed",
+   "start": 1798751079796,
+   "stop": 1798751079796
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798751079796,
+   "stop": 1798751079862
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "6e097631-05df-4dbc-bf8a-80bb43ffa645-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a slot that does not exist'"
+  },
+  {
+   "name": "code",
+   "value": "400"
+  }
+ ],
+ "start": 1798751079716,
+ "stop": 1798751079862,
+ "uuid": "c8f1d6fb-88a6-4378-a46c-b2d3a422188c",
+ "historyId": "35066ab601d92f9dcf3474f6fcbb404c",
+ "testCaseId": "a456d76d3c3bd84ed8a2cbaddba465fb",
+ "fullName": "stand.video.test_model_slots#test_refuses_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

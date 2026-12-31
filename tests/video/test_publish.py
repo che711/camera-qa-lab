@@ -28,7 +28,7 @@ FAILED = "2026-12-27T15-05-32Z_loss_only_test"
 def page_of(runs, changes=None):
     old, new = (read_series(RESULTS, f"loss_only_{name}") for name in ("old", "new"))
     changes = read_changes() if changes is None else changes
-    return index_html(runs, old, new, changes, "<p>finding</p>", "<p>checks</p>")
+    return index_html(runs, old, new, changes, "<p>events</p>", "<p>finding</p>", "<p>checks</p>")
 
 
 def test_every_recorded_run_is_on_the_page():
@@ -101,6 +101,7 @@ def test_page_loads_nothing_from_other_sites(tmp_path, monkeypatch):
     assert len(reports) == len(model.find_checks())
     assert all((tmp_path / report).is_file() for report in reports)
     assert page.index("four ways") < page.index("Firmware tests") < page.index("Model checks")
+    assert page.index("a slow timer") < page.index("Events: a person") < page.index("four ways")
 
 
 @pytest.mark.parametrize("analytics", [False, True])

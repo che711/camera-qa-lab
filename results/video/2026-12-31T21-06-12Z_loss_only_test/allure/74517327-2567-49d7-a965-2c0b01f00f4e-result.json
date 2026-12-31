@@ -1,0 +1,72 @@
+{
+ "name": "Refuses a file that is not a model",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'not an ESP-DL model, an .espdl file is needed'}",
+   "status": "passed",
+   "start": 1798751079227,
+   "stop": 1798751079227
+  },
+  {
+   "name": "the active model is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798751079227,
+   "stop": 1798751079285
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "944a60fd-d0dd-49d8-9ad5-02beea1c2a2d-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a file that is not a model'"
+  },
+  {
+   "name": "code",
+   "value": "400"
+  }
+ ],
+ "start": 1798751079124,
+ "stop": 1798751079285,
+ "uuid": "b9b0da08-347f-424b-88c4-054ef13c89eb",
+ "historyId": "9e222848f79ef656d70533983c662e1f",
+ "testCaseId": "a456d76d3c3bd84ed8a2cbaddba465fb",
+ "fullName": "stand.video.test_model_slots#test_refuses_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

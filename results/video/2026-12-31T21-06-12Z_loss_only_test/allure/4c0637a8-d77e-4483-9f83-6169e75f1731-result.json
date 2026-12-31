@@ -1,0 +1,68 @@
+{
+ "name": "Refuses a mode that does not exist",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, value out of range or unknown mode",
+   "status": "passed",
+   "start": 1798750908268,
+   "stop": 1798750908268
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798750908268,
+   "stop": 1798750908280
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "1974cc26-787b-45f6-b6c7-e9958cb63e5a-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a mode that does not exist'"
+  }
+ ],
+ "start": 1798750907903,
+ "stop": 1798750908281,
+ "uuid": "781c9c03-4431-4630-9cb6-a6a4fae2982e",
+ "historyId": "d46a5117fb726cc807bd9a0dd8a909de",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}
