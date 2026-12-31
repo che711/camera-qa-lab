@@ -1,7 +1,8 @@
-"""The site with all recorded ``make hil`` runs: ``make site``. GitHub Actions puts it on Pages.
+"""The site with all recorded runs of the stand: ``make site``. GitHub Actions puts it on Pages.
 
-The page says what the stand is, what it has found and lists the runs, every run has its own Allure
-report. Only what is in git gets there. A run can have ``note.txt`` in its folder: a line that
+The page says what the stand is, what it has found and lists the ``make hil`` runs, every run has
+its own Allure report. The model has its part there too, ``stand/detection/publish.py`` makes it.
+Only what is in git gets there. A run can have ``note.txt`` in its folder: a line that
 explains an unusual result. What changed in the firmware is in ``firmware_changes.yaml``.
 """
 
@@ -25,6 +26,7 @@ from xml.etree import ElementTree
 import yaml
 
 from stand.common.results import METRICS_FILE, read_metrics
+from stand.detection import publish as model
 from stand.video.analyze.limits import (
     MAX_PAUSE_MS,
     PAUSE_REPEATS,
@@ -36,6 +38,7 @@ from stand.video.run import CLEAN, CLEAN_AFTER, RESULTS
 
 REPOSITORY = "https://github.com/che711/camera-qa-lab"
 DATA = f"{REPOSITORY}/tree/develop/results/video"  # the site is built from develop
+MODEL_DATA = f"{REPOSITORY}/tree/develop/results/detection"
 NOTE_FILE = "note.txt"
 CHANGES = Path(__file__).with_name("firmware_changes.yaml")
 PICTURE = ROOT / "images" / "stand.png"
@@ -171,6 +174,7 @@ body { margin: 0 auto; max-width: 720px; padding: 32px 16px 48px; background: va
   color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 h1 { font-size: 24px; margin: 0 0 8px; }
 h2 { font-size: 19px; margin: 36px 0 8px; }
+h3 { font-size: 15px; margin: 24px 0 4px; }
 figure { margin: 20px 0 0; }
 figure img { display: block; width: 100%; height: auto; border-radius: 6px; }
 figcaption { margin-top: 6px; font-size: 13px; color: var(--muted); }
@@ -184,7 +188,7 @@ th, td { padding: 10px 16px 10px 0; border-bottom: 1px solid var(--line); vertic
 td.note { white-space: normal; padding-top: 0; color: var(--muted); }
 .runs tbody th { padding-top: 24px; white-space: normal; color: var(--text); }
 tr.noted td { border-bottom: 0; }
-.muted { color: var(--muted); }
+.muted, .range { color: var(--muted); }
 .links { font-size: 13px; }
 .links a { margin-right: 12px; }
 .badge::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px;
@@ -195,6 +199,8 @@ tr.noted td { border-bottom: 0; }
   th, td { padding-right: 10px; }
   .runs td:first-child, .runs tr > :nth-child(4) { white-space: normal; }
   .links a { display: block; margin: 0; white-space: nowrap; }
+  .four th, .four td { white-space: normal; }
+  .range { display: block; white-space: normal; }
   .tests { display: block; } }
 """
 
@@ -253,28 +259,38 @@ def _series_row(name: str, series: Series) -> str:
     )
 
 
-def index_html(runs: list[Run], old: Series, new: Series, changes: dict[str, str]) -> str:
+def index_html(
+    runs: list[Run],
+    old: Series,
+    new: Series,
+    changes: dict[str, str],
+    model_finding: str,
+    model_checks: str,
+) -> str:
+    """The last two are ready parts of the page, from ``stand/detection/publish.py``."""
     days = " and ".join(sorted(old.days | new.days))
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>camera-qa-lab: firmware tests on a real camera</title>
+<title>camera-qa-lab: firmware and model tests on a real camera</title>
 <style>{STYLE}</style>
 </head>
 <body>
-<h1>camera-qa-lab: firmware tests on a real camera</h1>
+<h1>camera-qa-lab: firmware and model tests on a real camera</h1>
 <p>This stand tests the firmware of an ESP32-P4 network camera, so that a version that spoils the
 video is caught before anyone uses it. The camera films a screen, the TestCard, where every picture
 has its number. The computer makes the network bad on purpose and sees from the numbers in the
-received video where it froze and for how long.</p>
+received video where it froze and for how long. A new version of the model that the camera runs is
+checked here too, on photos with known answers.</p>
 <figure><a href="{PICTURE.name}"><img src="{PICTURE.name}" width="1800" height="1000"
 alt="The camera and the TestCard screen face each other on a rail inside an enclosure"></a>
 <figcaption>A 3D model, not a photo. The closed enclosure around the stand has not been printed
 yet.</figcaption></figure>
 
 <h2>What the stand found</h2>
+<h3>The network: a slow timer made the pauses long</h3>
 <p>When the network lost 2 % of packets, the video froze for seconds: the camera waited too long
 before sending a lost packet again. The TCP timer in the firmware was made five times faster, and
 the longest pause became shorter:</p>
@@ -290,8 +306,9 @@ firmware that brings the long pauses back does not pass.</p>
 <code>make hil</code> runs and are not in the list below. Their data is in the folders
 <code>*_loss_only_old</code> and <code>*_loss_only_new</code> in
 <a href="{DATA}">results/video</a>.</p>
+{model_finding}
 
-<h2>Test runs</h2>
+<h2>Firmware tests</h2>
 <p>Every row is one <code>make hil</code> run, a test of the firmware on the camera. With the same
 packet loss the stand watches the video three times and finds the longest pause of each. The
 firmware passes if the middle one of the three, in bold, is within the limit.</p>
@@ -302,6 +319,8 @@ settings, update and restart. Next to every version is its main change.</p>
 <thead><tr><th>Run, UTC</th><th>Answer</th><th>Pauses, s</th><th>No loss, s</th></tr></thead>
 {_versions(runs, changes)}
 </table></div>
+
+{model_checks}
 <p><a href="{REPOSITORY}">camera-qa-lab on GitHub</a></p>
 </body>
 </html>
@@ -319,15 +338,21 @@ def main(argv: list[str] | None = None) -> int:
     if not runs:
         parser.error(f"no make hil runs in {args.results}")
     old, new = (read_series(args.results, f"loss_only_{name}") for name in ("old", "new"))
+    checks = model.find_checks()
     changes = read_changes()
     for firmware in sorted({run.firmware for run in runs} - changes.keys()):
         print(f"no line about firmware {firmware} in {CHANGES.relative_to(ROOT)}")
     args.out.mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(min(4, os.cpu_count() or 1)) as pool:
         list(pool.map(lambda run: write_report(run, args.allure, args.out), runs))
+    for check in checks:
+        model.write_report(check, args.out)
     shutil.copyfile(PICTURE, args.out / PICTURE.name)
-    (args.out / "index.html").write_text(index_html(runs, old, new, changes), encoding="utf-8")
-    print(f"runs: {len(runs)}, site: {args.out / 'index.html'}")
+    parts = model.finding(model.last_four(), MODEL_DATA), model.table(checks, MODEL_DATA)
+    page = index_html(runs, old, new, changes, *parts)
+    (args.out / "index.html").write_text(page, encoding="utf-8")
+    count = f"runs: {len(runs)}, checks of the model: {len(checks)}"
+    print(f"{count}, site: {args.out / 'index.html'}")
     return 0
 
 

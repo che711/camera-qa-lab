@@ -67,9 +67,14 @@ def test_every_photo_has_a_license_and_a_source():
         rows = list(csv.DictReader(f))
     numbers = [int(row["id"]) for row in rows]
     assert numbers == sorted({s.id for name in sets.SETS for s in sets.read(name)})
-    assert {row["license"] for row in rows} <= set("12345678")
+    assert {int(row["license"]) for row in rows} <= sets.LICENSES.keys()
     assert all(row["flickr"].isdigit() for row in rows)
     assert len({row["flickr"] for row in rows}) == len(rows)
+    assert sets.sources()[461009] == sets.Source(
+        license="CC BY-NC-ND 2.0",
+        terms="https://creativecommons.org/licenses/by-nc-nd/2.0/",
+        page="https://www.flickr.com/photo.gne?id=8876547845",
+    )
 
 
 @pytest.fixture
@@ -92,7 +97,7 @@ def test_fetch_downloads_missing_and_changed_files(small):
     path.write_bytes(b"changed")
     sets.fetch("empty-v9", images)
     assert path.read_bytes() == b"right"
-    assert calls == ["http://images.cocodataset.org/val2017/000000000007.jpg"] * 2
+    assert calls == [coco.SOURCE.format(7)] * 2
 
 
 def test_fetch_rejects_wrong_picture(small, monkeypatch):

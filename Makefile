@@ -78,7 +78,7 @@ report: $(ALLURE)  ## HTML report of the last make hil; of another run: make rep
 	@ALLURE_NO_ANALYTICS=true $(ALLURE) generate --single-file --clean -o out/report $(ALLURE_DATA)
 	@echo "open in the browser: file://$(CURDIR)/out/report/index.html"
 
-site: install $(ALLURE)  ## the site with all make hil runs from results/, the same as on GitHub Pages
+site: install $(ALLURE)  ## the site with all runs from results/, the same as on GitHub Pages
 	@$(BIN)/python -m stand.video.publish --allure $(ALLURE) --out out/site
 
 $(ALLURE):

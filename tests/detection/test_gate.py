@@ -218,6 +218,8 @@ def stand(tmp_path, monkeypatch):
     for name, boxes in (("offline-v9", [["person", 0, 0, 200, 200]]), ("empty-v9", [])):
         lines = [json.dumps({"id": n, **line, "boxes": boxes}) + "\n" for n in range(100)]
         sets.list_file(name).write_text("".join(lines))
+    rows = "".join(f"{n},4,{n}\n" for n in range(100))
+    sets.photos_file().write_text(f"id,license,flickr\n{rows}")
 
     def answer(path, name, out, change=None):
         usual, *mirrored = map(int, path.read_text().split())

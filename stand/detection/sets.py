@@ -20,10 +20,8 @@ different versions cannot be compared.
 
 The photos belong to their authors, so ``scenarios/detection/photos.csv`` holds the license and the
 source of every picture of all the sets. It is apart from the lists: a new field in a list would be
-a new version. ``flickr`` is the number of the photo there, its page with the author is
-``https://www.flickr.com/photo.gne?id=<flickr>``. ``license`` is a number from COCO: 1 BY-NC-SA,
-2 BY-NC, 3 BY-NC-ND, 4 BY, 5 BY-SA, 6 BY-ND, all of them Creative Commons 2.0, 7 no known copyright
-restrictions, 8 a work of the United States Government.
+a new version. ``license`` is a number from COCO, see ``LICENSES``, ``flickr`` is the number of the
+photo on Flickr.
 """
 
 from __future__ import annotations
@@ -56,6 +54,15 @@ SMOKE_PER_CLASS = 13  # four classes, 52 pictures: the last two are dropped
 EMPTY_PICTURES = 1000
 HIL_PICTURES = 600
 
+CREATIVE_COMMONS = "https://creativecommons.org/licenses/{}/2.0/"
+FLICKR = "https://www.flickr.com/photo.gne?id={}"  # leads to the page with the author
+# The number of a license in COCO → its name and its text.
+LICENSES = {
+    n: (f"CC {name.upper()} 2.0", CREATIVE_COMMONS.format(name))
+    for n, name in enumerate(("by-nc-sa", "by-nc", "by-nc-nd", "by", "by-sa", "by-nd"), 1)
+}
+LICENSES[7] = ("no known copyright restrictions", "https://www.flickr.com/commons/usage/")
+
 
 @dataclass(frozen=True)
 class Sample:
@@ -66,6 +73,15 @@ class Sample:
     width: int
     height: int
     boxes: list[list[str | float]]  # class, left, top, width, height
+
+
+@dataclass(frozen=True)
+class Source:
+    """Whose photo it is and what may be done with it."""
+
+    license: str
+    terms: str  # the text of the license
+    page: str  # the photo on Flickr. The author may have removed it since then
 
 
 def list_file(name: str) -> Path:
@@ -81,6 +97,15 @@ def read(name: str) -> list[Sample]:
         raise RuntimeError(f"no set {name}: there is no {list_file(name)}")
     text = list_file(name).read_text(encoding="utf-8")
     return [Sample(**json.loads(line)) for line in text.splitlines()]
+
+
+def sources() -> dict[int, Source]:
+    """Picture number → its license and source, for the pictures of all the sets."""
+    with photos_file().open(encoding="utf-8", newline="") as f:
+        return {
+            int(row["id"]): Source(*LICENSES[int(row["license"])], FLICKR.format(row["flickr"]))
+            for row in csv.DictReader(f)
+        }
 
 
 def folder(name: str, images: Path = IMAGES) -> Path:

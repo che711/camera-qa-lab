@@ -80,11 +80,15 @@ def change(before: Sequence[Measurement], after: Sequence[Measurement], metric: 
     return Change(apart, *gate.interval(old, new, CONFIDENCE))
 
 
-def load(folders: Sequence[Path]) -> dict[str, list[Measurement]]:
-    """Letter → its runs in the given order. Every folder also gets its ``metrics.jsonl``."""
+def load(folders: Sequence[Path], save: bool = True) -> dict[str, list[Measurement]]:
+    """Letter → its runs in the given order.
+
+    With ``save`` every folder also gets its ``metrics.jsonl``. The runs in ``results/`` have it
+    already, with the commit of their day, and must stay as they are.
+    """
     found: dict[str, list[Measurement]] = {letter: [] for letter in LETTERS.values()}
     for folder in folders:
-        facts, pictures, _ = metrics.save(folder)
+        facts, pictures = metrics.save(folder)[:2] if save else metrics.load(folder)
         if facts["scenario"] not in LETTERS:
             raise RuntimeError(f"{folder}: {facts['scenario']} is not one of {', '.join(LETTERS)}")
         found[LETTERS[facts["scenario"]]].append(Measurement(facts, pictures))
