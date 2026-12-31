@@ -50,7 +50,7 @@ def test_download_goes_to_cache(tmp_path, monkeypatch):
     monkeypatch.setattr(coco, "request", lambda url: calls.append(url) or b"right")
     for _ in range(2):
         assert coco.original("cat-7", hashlib.sha256(b"right").hexdigest(), tmp_path) == b"right"
-    assert calls == ["http://images.cocodataset.org/val2017/000000000007.jpg"]
+    assert calls == ["https://s3.amazonaws.com/images.cocodataset.org/val2017/000000000007.jpg"]
 
 
 @pytest.fixture

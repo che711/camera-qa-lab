@@ -27,7 +27,9 @@ import numpy as np
 
 LIST = Path(__file__).with_name("coco.csv")
 CACHE = Path("ml/data/coco")
-SOURCE = "http://images.cocodataset.org/val2017/{:012d}.jpg"
+# The same files as on http://images.cocodataset.org. That name has no valid certificate, and a page
+# that is opened over https shows no pictures from http.
+SOURCE = "https://s3.amazonaws.com/images.cocodataset.org/val2017/{:012d}.jpg"
 OUR_NAME = re.compile(r"(cat|dog|car|person)(-(cat|dog|car|person))*-\d+")
 
 # Width and height of the part of the TestCard screen that the camera sees: on the stand the screen

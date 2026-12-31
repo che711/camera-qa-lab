@@ -12,8 +12,9 @@ pictures are equally bad, the first is the one where the current model was more 
 candidate has lost.
 
 The file holds the photos, so it opens without the network. They belong to their authors on Flickr:
-do not publish such a file. With STAND_PICTURES=links it has only links to the COCO site, GitHub
-Actions makes it this way.
+do not publish such a file. With STAND_PICTURES=links it has only links to the COCO site: GitHub
+Actions makes it this way, and so does ``make site``. Under every photo there is its license and a
+link to its page on Flickr.
 """
 
 from __future__ import annotations
@@ -337,9 +338,9 @@ class Photo:
     source: str
 
 
-def photo(dataset: str, sample: sets.Sample, size: tuple[int, int]) -> Photo:
+def photo(dataset: str, sample: sets.Sample, size: tuple[int, int], links: bool = False) -> Photo:
     link = coco.SOURCE.format(sample.id)
-    if os.environ.get(PICTURES) == LINKS:
+    if links or os.environ.get(PICTURES) == LINKS:
         return Photo(*size, link)
     try:
         data = coco.original(f"{dataset}-{sample.id}", sample.sha256, sets.folder(dataset))
@@ -392,7 +393,7 @@ def compared(p: Pair) -> str:
     return f"{abs(p.worse)} {word} {'more' if p.worse > 0 else 'fewer'} than the current model"
 
 
-def card(place: int, p: Pair, shown: Photo) -> str:
+def card(place: int, p: Pair, shown: Photo, source: sets.Source) -> str:
     name = f"p{p.id}"
     sides = "".join(
         f"<div>{drawn(a, shown, name)}"
@@ -403,7 +404,9 @@ def card(place: int, p: Pair, shown: Photo) -> str:
 <svg width="0" height="0" style="position:absolute"><defs><image id="{name}" width="{shown.width}"
 height="{shown.height}" preserveAspectRatio="none" href="{escape(shown.source)}"/></defs></svg>
 <h3>{place}. {compared(p)}</h3>
-<div class="muted">{escape(p.dataset)}, COCO {p.id}</div>
+<div class="muted">{escape(p.dataset)}, COCO {p.id} ·
+<a href="{escape(source.terms)}">{escape(source.license)}</a> ·
+<a href="{escape(source.page)}">source on Flickr</a></div>
 <div class="two">{sides}</div>
 </section>"""
 
@@ -420,6 +423,8 @@ def gallery(found: Sequence[Pair], cards: Sequence[str], scenario: str) -> str:
         )
     return f"""<h2>The worst pictures</h2>
 <p>{text}</p>
+<p class="muted">The photos belong to their authors on Flickr, the licenses are as COCO has them. If
+a link opens no photo, the author has removed or hidden it.</p>
 <div class="legend"><span><i></i>O1, O2 … the right answer</span>
 <span><i class="model"></i>M1, M2 … the model, the most certain box first</span></div>
 {"".join(cards)}"""
@@ -472,8 +477,13 @@ the edge, there is not enough data.</p>
 """
 
 
-def write(decision: dict[str, Any], folders: dict[str, Path], out: Path) -> Path:
-    """``folders``: role → where the answers of this model are, as for ``gate.judge``."""
+def write(
+    decision: dict[str, Any], folders: dict[str, Path], out: Path, links: bool = False
+) -> Path:
+    """``folders``: role → where the answers of this model are, as for ``gate.judge``.
+
+    With ``links`` the page has no copies of the photos, whatever STAND_PICTURES says.
+    """
     scenario = decision["scenario"]
     classes: dict[str, set[str]] = {}
     for c in decision["checks"]:
@@ -490,10 +500,11 @@ def write(decision: dict[str, Any], folders: dict[str, Path], out: Path) -> Path
             sizes |= {(dataset, a["id"]): (a["width"], a["height"]) for a in answers}
         if not metrics.is_empty(current):
             where_lost += losses(current, candidate, changes.read())
-    cards = []
+    cards, sources = [], sets.sources()
     for place, p in enumerate(worst(found), 1):
         key = p.dataset, p.id
-        cards.append(card(place, p, photo(p.dataset, samples[key], sizes[key])))
+        shown = photo(p.dataset, samples[key], sizes[key], links)
+        cards.append(card(place, p, shown, sources[p.id]))
     path = out / PAGE_FILE
     path.write_text(html(decision, facts, found, cards, where_lost), encoding="utf-8")
     return path

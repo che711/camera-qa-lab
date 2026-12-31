@@ -160,9 +160,20 @@ def test_page_of_a_saved_run(saved, capsys):
     # The worst one is a picture with the most people.
     people = max(sum(c == "person" for c, *_ in s.boxes) for s in sets.read(sets.HIL))
     assert f"1. {people} mistakes more than the current model" in html
-    # Without the photos: only links to the site of COCO.
-    assert html.count("http://images.cocodataset.org/val2017/") == page.WORST
-    assert "data:image" not in html and "<script" not in html
+    # Without the photos: only links to the site of COCO. A page on https shows nothing from http.
+    assert html.count("https://s3.amazonaws.com/images.cocodataset.org/val2017/") == page.WORST
+    assert "data:image" not in html and "<script" not in html and "http://" not in html
+
+
+def test_every_photo_has_its_license_and_source(saved):
+    page.main([str(saved)])
+    html = (saved / "report.html").read_text()
+    numbers = [int(n) for n in re.findall(r"COCO (\d+) ·", html)]
+    assert len(numbers) == page.WORST
+    for n in numbers:
+        source = sets.sources()[n]
+        assert f'<a href="{source.terms}">{source.license}</a>' in html
+        assert f'<a href="{source.page}">source on Flickr</a>' in html
 
 
 def test_page_of_a_run_that_keeps_the_current_model_elsewhere(saved, tmp_path):
@@ -187,6 +198,14 @@ def test_photo_is_inside_the_page(monkeypatch):
     kind, _, data = shown.source.partition(",")
     assert kind == "data:image/jpeg;base64"
     assert base64.b64decode(data) == coco.for_screen(jpeg)
+
+
+def test_site_gets_links_whatever_the_environment_says(monkeypatch):
+    monkeypatch.delenv(page.PICTURES)
+    monkeypatch.setattr(coco, "original", lambda *_: pytest.fail("the photo is not needed"))
+    sample = sets.read(sets.HIL)[0]
+    shown = page.photo(sets.HIL, sample, (320, 240), links=True)
+    assert shown.source == coco.SOURCE.format(sample.id)
 
 
 def test_without_a_photo_the_page_has_a_link(monkeypatch, capsys):

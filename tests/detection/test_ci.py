@@ -35,6 +35,13 @@ def test_report_from_ci_has_no_copies_of_the_photos():
     assert step["env"] == {page.PICTURES: page.LINKS}
 
 
+def test_site_is_made_anew_after_a_new_check():
+    """Everything that the part of the site about the model is made of."""
+    text = yaml.safe_load((WORKFLOWS / "pages.yml").read_text(encoding="utf-8"))
+    paths = text[True]["push"]["paths"]  # PyYAML reads the word "on" as true
+    assert {"results/detection/**", "scenarios/detection/**", "stand/**"} <= set(paths)
+
+
 @pytest.mark.parametrize("command", ["run: make model-pc", "stand.detection.spoil"])
 def test_failure_is_not_hidden(command):
     """The exit code is the decision: nothing after the command may replace it."""

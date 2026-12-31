@@ -52,6 +52,14 @@ def test_four_numbers_and_what_every_change_costs(four, capsys):
     assert (four[0] / "metrics.jsonl").exists()
 
 
+def test_recorded_runs_can_be_read_without_writing(four):
+    """The site counts the runs from results/, and those are in git."""
+    before = [sorted(p.name for p in f.iterdir()) for f in four]
+    losses.load(four, save=False)
+    assert [sorted(p.name for p in f.iterdir()) for f in four] == before
+    assert "metrics.jsonl" not in before[0]
+
+
 def test_change_has_an_interval_around_it(four):
     found = losses.load(four)
     lost = losses.change(found["A"], found["D"], "recall_pct")

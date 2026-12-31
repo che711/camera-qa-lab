@@ -1,12 +1,14 @@
 name: Reports
 
-# The site with all make hil runs from results/. Turn it on once in the repository:
+# The site with the make hil runs and the model checks from results/. Turn it on once in the repository:
 # Settings → Pages → Source: GitHub Actions.
 on:
   push:
     branches: [develop]
     paths:
       - "results/video/*_loss_only_test/**"
+      - "results/detection/**"
+      - "scenarios/detection/**"
       - "stand/**"
       - images/stand.png
       - Makefile

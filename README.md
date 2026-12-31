@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1, v0.2 and v0.3 are ready. v0.4 is under way: the [HTML report](#quick-start) on the two versions of the model and the [history of all versions in MLflow](#the-history-of-the-versions) are ready, next is the event "I see a person" over a bad network. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/) are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
+**Status:** v0.1, v0.1.1, v0.2 and v0.3 are ready. v0.4 is under way: the [HTML report](#quick-start) on the two versions of the model and the [history of all versions in MLflow](#the-history-of-the-versions) are ready, next is the event "I see a person" over a bad network. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -87,8 +87,8 @@ stand/detection/ component 7: running a model on the computer and on the camera,
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
   network/profiles.yaml  bad network profiles
-  detection/             lists of pictures with the right answers, the two models, the release rules, bad conditions
-results/         results of all camera runs
+  detection/             lists of pictures with the right answers and licenses, the two models, the release rules, bad conditions
+results/         results of all camera runs and the chosen checks of the model
 tests/           tests of the stand itself
 .github/         CI
 datasets/        COCO pictures: appears after make data or make model-data, not in git
@@ -198,7 +198,7 @@ The same 600 photos go four ways, and the ways differ in one thing at a time. 30
 
 - **The losses do not add up.** A part of what the squeezed model would lose is already lost in the lens.
 - **Small objects suffer most.** From a file the computer finds 8.6 % of them, through the lens 4.1 %. Of the large ones it finds 86.6 % and 78.9 %.
-- **The stand repeats itself.** Two runs in a row gave a recall of 53.8 % and 54.3 % on the computer, 53.2 % and 52.5 % on the camera. More than 2 points apart would mean that the stand has to be repaired first. The table is counted over both runs.
+- **The stand repeats itself.** Two runs in a row gave a recall of 53.8 % and 54.3 % on the computer, 53.2 % and 52.5 % on the camera. More than 2 points apart would mean that the stand has to be repaired first. The table is counted over both runs, all the answers are in [results/detection/](results/detection/2026-12-30T11-17-04Z_four_ways/).
 - **It is a photo of a screen,** not of a real street, and the lens looks at it from close by.
 
 #### The release decision on the camera
@@ -256,7 +256,7 @@ Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs ad
 
 An extra or missing field is an error: CI checks all the files in `results/`.
 
-Checks of a model go to `out/gate/`, those on the camera to `out/hil/`, not to `results/`: the same model on the same photos gives the same numbers, through the lens almost the same, so they can be repeated at any time. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision, `report.html` shows the worst photos too. It has copies of the photos inside, and those belong to their authors on Flickr: do not publish it.
+Checks of a model go to `out/gate/`, those on the camera to `out/hil/`, and `make clean` deletes them. The chosen ones are kept in [results/detection/](results/detection/): the four measurements, a model that has passed and one that was stopped. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision, `report.html` shows the worst photos too. It has copies of the photos inside, and those belong to their authors on Flickr: do not publish it and do not put it into `results/`. The site makes its own report of the saved answers, with links instead of copies.
 
 ## Quick start
 
@@ -371,10 +371,19 @@ make report RUN=results/video/<run>      # the same for an older run that has an
 
 Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. Every test there opens to its log: the requests to the camera, its answers and the steps of the test. The same log is in the HTML report. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
 
-The reports of all the runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
+The runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. It has every `make hil`, the four measurements of the model and the chosen checks of a new model, each with its report. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 
 ```bash
 make site                                # out/site/index.html
+```
+
+To put a check of a model there, copy its folder without the ready report and without the answers of the computer. A line about it goes to `note.txt`:
+
+```bash
+RUN=<run>_camera                         # a folder from out/hil
+mkdir -p results/detection/$RUN
+cp -r out/hil/$RUN/{decision.json,report.txt,current,candidate} results/detection/$RUN/
+rm -r results/detection/$RUN/*/*_camera_pc
 ```
 
 Upload to the TestCard 120 COCO photos with people, cars, cats and dogs. The board keeps them itself and shows them without the computer:
@@ -513,7 +522,7 @@ In VS Code open `camera-qa-lab.code-workspace`: PlatformIO will find the project
 Copyright © 2026 che711.
 
 - Code: [AGPL-3.0](LICENSE). You may use, change and sell it. If you pass the program on to others or let them use your modified version over a network, publish its code under the same license. The stand checks the YOLO11n model, and Ultralytics requires AGPL-3.0 from projects with its models.
-- The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr.
+- The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr: the license and the source of each one are in [photos.csv](scenarios/detection/photos.csv), and the site shows them under every photo.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
 - Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE).

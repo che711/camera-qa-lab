@@ -7,6 +7,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
+from stand.detection import publish as model
 from stand.video import publish
 from stand.video.publish import (
     NOTE_FILE,
@@ -26,7 +27,8 @@ FAILED = "2026-12-27T15-05-32Z_loss_only_test"
 
 def page_of(runs, changes=None):
     old, new = (read_series(RESULTS, f"loss_only_{name}") for name in ("old", "new"))
-    return index_html(runs, old, new, read_changes() if changes is None else changes)
+    changes = read_changes() if changes is None else changes
+    return index_html(runs, old, new, changes, "<p>finding</p>", "<p>checks</p>")
 
 
 def test_every_recorded_run_is_on_the_page():
@@ -93,6 +95,12 @@ def test_page_loads_nothing_from_other_sites(tmp_path, monkeypatch):
     assert re.findall(r'src="(.+?)"', page) == ["stand.png"]
     assert (tmp_path / "stand.png").stat().st_size > 0
     assert not re.search(r"<script|<link|<iframe|@import|url\(", page)
+    assert "http://" not in page
+    # The model is there too, and its reports are where the page looks for them.
+    reports = re.findall(r'href="([^"]+)">report</a>', page)
+    assert len(reports) == len(model.find_checks())
+    assert all((tmp_path / report).is_file() for report in reports)
+    assert page.index("four ways") < page.index("Firmware tests") < page.index("Model checks")
 
 
 @pytest.mark.parametrize("analytics", [False, True])
