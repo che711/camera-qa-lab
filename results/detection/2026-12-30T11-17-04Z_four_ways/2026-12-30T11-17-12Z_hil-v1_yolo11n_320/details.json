@@ -1,0 +1,34 @@
+{
+  "classes": {
+    "person": {
+      "objects": 1002,
+      "boxes": 802,
+      "found": 673,
+      "recall_pct": 67.17,
+      "precision_pct": 83.92
+    },
+    "car": {
+      "objects": 196,
+      "boxes": 93,
+      "found": 64,
+      "recall_pct": 32.65,
+      "precision_pct": 68.82
+    },
+    "dog": {
+      "objects": 49,
+      "boxes": 33,
+      "found": 29,
+      "recall_pct": 59.18,
+      "precision_pct": 87.88
+    },
+    "cat": {
+      "objects": 53,
+      "boxes": 41,
+      "found": 34,
+      "recall_pct": 64.15,
+      "precision_pct": 82.93
+    }
+  },
+  "map_50": 0.5479,
+  "map_50_95": 0.4249
+}

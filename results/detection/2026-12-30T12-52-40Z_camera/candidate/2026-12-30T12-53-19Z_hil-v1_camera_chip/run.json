@@ -1,0 +1,55 @@
+{
+  "run_id": "2026-12-30T12:53:19Z",
+  "commit": "c57319f",
+  "scenario": "camera_chip",
+  "model": {
+    "file": "coco_detect_yolo11n_320_s8_v1.espdl",
+    "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6"
+  },
+  "camera": {
+    "mode": {
+      "width": 800,
+      "height": 800,
+      "fps": 50
+    },
+    "fixed_color": true,
+    "vflip": true,
+    "hmirror": true
+  },
+  "testcard": {
+    "firmware": "1.13.0",
+    "brightness": 100
+  },
+  "firmware": {
+    "version": "1.6.0",
+    "built": "30.12.2026 12:06"
+  },
+  "screen": {
+    "frame_px_in_screen_px": 2.174,
+    "moved_px": 0.3,
+    "limit_px": 2.0
+  },
+  "right_picture": {
+    "difference_max": 13.7,
+    "limit": 20.0,
+    "shown_again": []
+  },
+  "dataset": {
+    "name": "hil-v1",
+    "sha256": "5b2fdfcfa0d22e59674310a443422ac130eaed98d7ff99f03715d2fd4b34efc7",
+    "pictures": 600
+  },
+  "picture": {
+    "fits_into": [
+      320,
+      368
+    ],
+    "jpeg_quality": 85
+  },
+  "settings": {
+    "score": 0.25,
+    "overlap": 0.7,
+    "boxes": 10
+  },
+  "seconds": 1093.7
+}

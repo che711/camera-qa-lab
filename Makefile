@@ -19,7 +19,7 @@ ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
 ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc model-chip model-camera firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc model-chip model-camera history firmware clean
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -107,6 +107,9 @@ model-chip: install  ## the same decision on the camera, the pictures from files
 
 model-camera: install  ## the same through the screen and the lens: needs the TestCard, about 40 minutes
 	@$(BIN)/python -m stand.detection.hil camera --firmware $(FIRMWARE)
+
+history: install  ## send to MLflow the checks from out/ that are not there; the server: make mlflow in camera-ml-pipeline
+	@$(BIN)/python -m stand.detection.history
 
 firmware:  ## build the testcard firmware (needs PlatformIO)
 	pio run -d firmware/testcard -e s3

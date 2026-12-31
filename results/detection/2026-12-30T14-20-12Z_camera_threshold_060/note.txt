@@ -1,0 +1,1 @@
+The model was spoiled on purpose: its certainty limit is 0.6 instead of 0.25, and the stand must stop it. The answers of the current model are from the run of 12:52.

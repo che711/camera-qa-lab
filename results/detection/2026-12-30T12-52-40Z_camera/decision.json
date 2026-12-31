@@ -1,0 +1,50 @@
+{
+  "decision": "PASS",
+  "commit": "c57319f",
+  "scenario": "camera_chip",
+  "models": {
+    "current": {
+      "file": "coco_detect_yolo11n_320_s8_v1.espdl",
+      "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6"
+    },
+    "candidate": {
+      "file": "coco_detect_yolo11n_320_s8_v1.espdl",
+      "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6"
+    }
+  },
+  "checks": [
+    {
+      "rule": "hil",
+      "dataset": "hil-v1",
+      "metric": "recall_pct",
+      "classes": [
+        "person",
+        "car"
+      ],
+      "current": 53.34,
+      "candidate": 52.84,
+      "change": -0.5,
+      "low": -1.89,
+      "high": 0.9,
+      "limit": -5,
+      "decision": "PASS"
+    },
+    {
+      "rule": "hil_precision",
+      "dataset": "hil-v1",
+      "metric": "precision_pct",
+      "classes": [
+        "person",
+        "car"
+      ],
+      "current": 84.97,
+      "candidate": 83.51,
+      "change": -1.46,
+      "low": -3.84,
+      "high": 0.91,
+      "limit": -5,
+      "decision": "PASS"
+    }
+  ],
+  "metamorphic": []
+}

@@ -1,0 +1,33 @@
+{
+  "run_id": "2026-12-30T11:17:12Z",
+  "commit": "94a97be",
+  "scenario": "file_pc",
+  "model": {
+    "file": "yolo11n_320.onnx",
+    "sha256": "32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5"
+  },
+  "dataset": {
+    "name": "hil-v1",
+    "sha256": "5b2fdfcfa0d22e59674310a443422ac130eaed98d7ff99f03715d2fd4b34efc7",
+    "pictures": 600
+  },
+  "picture": {
+    "fits_into": [
+      320,
+      368
+    ],
+    "jpeg_quality": 85
+  },
+  "settings": {
+    "score": 0.25,
+    "overlap": 0.7,
+    "boxes": 10
+  },
+  "software": {
+    "onnxruntime": "1.32.0",
+    "opencv": "5.1.0",
+    "numpy": "2.5.5"
+  },
+  "cpu": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+  "seconds": 4.9
+}

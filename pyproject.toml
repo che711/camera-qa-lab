@@ -21,6 +21,7 @@ dependencies = [
 dev = [
     "allure-pytest>=2.16",
     "flatbuffers>=24",
+    "mlflow-skinny>=3.19",
     "onnx>=1.17",
     "pycocotools>=2.0.8",
     "pytest>=8",

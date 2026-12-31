@@ -1,0 +1,14 @@
+current    coco_detect_yolo11n_320_s8_v1-383b675
+candidate  threshold_060-3b82c11
+
+hil: recall_pct on hil-v1, person + car
+  current 53.34, candidate 38.40
+  change -14.94, interval from -17.32 to -12.65, limit -5.00
+  BLOCK
+
+hil_precision: precision_pct on hil-v1, person + car
+  current 84.97, candidate 98.71
+  change +13.74, interval from +10.96 to +16.50, limit -5.00
+  PASS
+
+Decision: BLOCK

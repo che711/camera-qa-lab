@@ -511,9 +511,7 @@ def main(argv: list[str] | None = None) -> int:
         model.CANDIDATE: inside if inside.is_dir() else args.run,
     }
     try:
-        decision = json.loads((args.run / gate.DECISION_FILE).read_text(encoding="utf-8"))
-        decision.setdefault("scenario", run.SCENARIO)  # not written before 30 December 2026
-        print(write(decision, folders, args.run))
+        print(write(gate.load(args.run), folders, args.run))
     except (OSError, RuntimeError, ValueError) as e:
         print(f"failed: {e}", file=sys.stderr)
         return 1
