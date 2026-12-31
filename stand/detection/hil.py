@@ -33,7 +33,7 @@ from typing import Any
 
 from stand.common.results import METRICS_FILE, new_run_id
 from stand.detection import camera as lens
-from stand.detection import chip, gate, model
+from stand.detection import chip, gate, model, page
 from stand.detection.gate import Rule
 from stand.video.camera import Camera, model_path, update_password
 
@@ -230,6 +230,7 @@ def main(argv: list[str] | None = None) -> int:
     text = gate.report(decision, tables)
     (folder / gate.REPORT_FILE).write_text(text + "\n", encoding="utf-8")
     print(f"\n{text}\n{folder / gate.REPORT_FILE}")
+    print(page.write(decision, folders, folder))  # last: the answer must not depend on it
     return 0 if decision["decision"] == gate.PASS else 1
 
 

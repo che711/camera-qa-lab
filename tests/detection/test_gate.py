@@ -281,6 +281,8 @@ def test_steady_answer_is_needed_too(stand, capsys):
     assert (mirror["certain_boxes"], mirror["lost"], mirror["lost_pct"]) == (170, 10, 5.88)
     out = capsys.readouterr().out
     assert (folder / "report.txt").read_text() in out
+    html = (folder / "report.html").read_text()
+    assert "Small changes, mirror: 5.88 % of the certain boxes come or go" in html
     assert "candidate in bad conditions" in out and "current in bad conditions" in out
 
 

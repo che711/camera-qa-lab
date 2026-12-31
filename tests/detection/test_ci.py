@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from stand.detection import spoil
+from stand.detection import page, spoil
 
 ROOT = Path(__file__).resolve().parents[2]
 WORKFLOWS = ROOT / ".github" / "workflows"
@@ -27,6 +27,12 @@ def test_every_spoiled_model_is_checked():
 
 def test_release_decision_is_made_in_ci():
     assert "make model-pc" in commands(jobs("ci.yml")["model"])
+
+
+def test_report_from_ci_has_no_copies_of_the_photos():
+    """The folder with it is uploaded, and the photos belong to their authors."""
+    [step] = [s for s in jobs("ci.yml")["model"]["steps"] if s.get("run") == "make model-pc"]
+    assert step["env"] == {page.PICTURES: page.LINKS}
 
 
 @pytest.mark.parametrize("command", ["run: make model-pc", "stand.detection.spoil"])
