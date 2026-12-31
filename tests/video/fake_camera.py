@@ -344,7 +344,8 @@ class Handler(BaseHTTPRequestHandler):
         with suppress(OSError):  # the viewer has left
             for n in range(1, 1000):
                 self.server.video.wait()
-                head = f"Content-Length: {len(jpeg)}\r\nX-Seq: {n}\r\nX-Timestamp-Us: {n * 30_000}"
+                taken = self.server.clock_us()
+                head = f"Content-Length: {len(jpeg)}\r\nX-Seq: {n}\r\nX-Timestamp-Us: {taken}"
                 self.wfile.write(f"\r\n--frame\r\n{head}\r\n\r\n".encode() + jpeg)
                 time.sleep(0.03)
 
