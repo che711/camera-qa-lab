@@ -6,7 +6,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1, v0.2, v0.3 and v0.4 are ready. Next comes v0.4.1: does the event "I see a person" get through a bad network. Every check of a model has an [HTML report](#quick-start), the [history of all versions](#the-history-of-the-versions) is in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera).
+**Status:** v0.1, v0.1.1, v0.2, v0.3, v0.4 and v0.4.1 are ready. Next comes v0.5: an AI agent on hardware. Every check of a model has an [HTML report](#quick-start), the [history of all versions](#the-history-of-the-versions) is in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera). The camera also looks for people by itself and reports them: [these events got through every network profile of the stand](#events-over-a-bad-network), even those that are too bad for the video.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
@@ -16,7 +16,7 @@ The stand also checks ML models: it compares a new version of the model with the
 
 | No. | Component | What it checks | Release |
 |---|---|---|---|
-| 1 | Video over a bad network | lag, freezes and skipped frames for each network profile | v0.1 |
+| 1 | Video and events over a bad network | lag, freezes and skipped frames for each network profile; whether the event "I see a person" arrives and how late | v0.1, v0.4.1 |
 | 7 | Checking ML models | how many objects the model finds, how many it misses and how often it is wrong: on the computer, on the ESP32-P4 and through the lens | v0.2, v0.3 |
 | 6 | Report and release decision | whether the new version of the model got worse and whether it may be released; the version history is in MLflow | v0.4 |
 | 3 | AI agent on hardware | the agent really carries out tasks on the devices and does nothing dangerous | v0.5 |
@@ -34,7 +34,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | **v0.2** Model on the computer | CI rejects models that were spoiled on purpose and accepts a good one 10 times out of 10 | ready, 29 December 2026 |
 | **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost | ready, 30 December 2026: [the table](#where-the-quality-is-lost) |
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
-| **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | next |
+| **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** AI agent on hardware | every task has a success rate over at least 10 attempts; the result is checked by a sensor, not by what the agent says | later |
 
 ## How it works
@@ -51,6 +51,9 @@ COCO photos ─▶ the current model and the new one ─▶ found, missed and fa
 
 The same on the camera, make model-chip and make model-camera:
 COCO photos ─▶ over the network, or the TestCard and the lens ─▶ both models in turn on the P4 camera ─▶ the same three answers
+
+Events, stand.events.run:
+a person on the TestCard ──filmed by──▶ P4 camera with the model ──"I see a person"──▶ router ──▶ computer: netem ─▶ did it arrive, how late
 ```
 
 - **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-v5/README.md) against outside light has been designed but not printed yet.
@@ -58,7 +61,7 @@ COCO photos ─▶ over the network, or the TestCard and the lens ─▶ both mo
 - **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
 - **Model.** Both models look at the same photos, in the size the TestCard shows them, and the boxes are made from their answers the same way as on the board. The rules of the release are in [scenarios/detection/gate.yaml](scenarios/detection/gate.yaml), not in the code.
 
-**Hardware, the same from v0.1 to v0.4:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
+**Hardware, the same from v0.1 to v0.4.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
 
 **Why it is done this way:**
 
@@ -84,12 +87,14 @@ hardware/        cases and mounts for printing:
 stand/common/    shared code: results format, netem profiles
 stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
 stand/detection/ component 7: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
+stand/events/    the camera reports people by itself: receiving its events over a bad network, and the same with the model on the computer
                  later agent/, ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
   network/profiles.yaml  bad network profiles
   detection/             lists of pictures with the right answers and licenses, the two models, the release rules, bad conditions
-results/         results of all camera runs and the chosen checks of the model
+  events/                pictures for the runs of events: with one person and without people
+results/         results of all camera runs, the run of events and the chosen checks of the model
 tests/           tests of the stand itself
 .github/         CI
 datasets/        COCO pictures: appears after make data or make model-data, not in git
@@ -230,6 +235,31 @@ From files the camera gave the same answers to all the 600 photos. Through the l
 - **Both rules are needed.** With a limit of 0.1 the model finds more objects, so its recall is even better than that of the good one, but it draws many false boxes. Only the precision gives it away.
 - **How small a loss of recall it notices.** Up to about 3.7 points pass, from about 6.4 it is BLOCK, in between the answer is NOT ENOUGH DATA, and that is not a release either. This is a calculation: random boxes were taken away from a real run.
 
+### Events over a bad network
+
+**The camera reported all the 300 people it was shown, on every network.** A bad network only makes the event late. If the video goes to the computer instead and the model works there, the answer is faster on a good network, but people get lost when the connection breaks. 31 December 2026, firmware 1.7.0:
+
+| Network | Missed: camera | Missed: computer | Delay of the camera, s | Delay of the computer, s |
+|---|---|---|---|---|
+| no impairment | 0 of 30 | 0 of 30 | 0.76 / 0.98 | **0.01 / 0.06** |
+| good Wi-Fi: loss 0.1 %, delay 20 ms | 0 of 30 | 0 of 30 | 0.70 / 0.98 | **0.05 / 0.09** |
+| loss 2 %, delay 50 ms | 0 of 30 | 0 of 30 | 0.77 / 1.09 | 0.60 / 1.21 |
+| LTE in the countryside: 2 Mbit/s, loss 1 %, delay 80 ± 40 ms | 0 of 30 | 0 of 30 | 0.79 / 1.08 | 0.74 / 1.40 |
+| delay 50 ± 30 ms, packets out of order | 0 of 30 | 0 of 30 | 0.72 / 0.99 | 0.97 / 1.18 |
+| overloaded Wi-Fi: loss 2 %, delay 50 ± 30 ms | 0 of 30 | 0 of 30 | **0.81 / 1.08** | 1.21 / 2.36 |
+| weak 3G: 500 kbit/s, loss 1 %, delay 200 ± 80 ms | 0 of 30 | 1 of 30 | **0.95 / 1.39** | 2.30 / 3.54 |
+| the channel narrows from 4 Mbit/s to 125 kbit/s | 0 of 30 | 1 of 29 | **0.73 / 1.01** | 0.91 / 7.64 |
+| no connection for 5 s around every person | 0 of 30 | **19 of 30** | **3.56 / 5.53** | 6.26 / 7.65 |
+
+- **Camera:** the model works on the camera, only the event goes over the network, nobody watches the video. **Computer:** the video goes over the network, the model works on the computer. The rule is the same: a person has appeared if one frame is at least 0.5 certain.
+- **The delay** counts from the moment when the person is on the screen: the usual one (median) / 95 of 100 are faster. In the last row the computer has a delay only for the 11 people it found.
+- **Why the camera is slower on a good network.** It looks at a frame every 0.6 s and thinks about it for half a second. The computer gets 34 frames per second and needs 23 ms for each.
+- **Why the computer misses people.** The camera keeps an event until it gets through, but it does not keep the video: what it filmed without a connection is never sent. Of the people shown for 1 s during an outage the computer found none.
+- **After an outage of 5 s** the event comes in 0.9 s, 3.6 s at worst. Now `make hil` checks it with a limit of 5 s.
+- **The video gets in the way of the events.** If somebody watches it on a channel of 125 kbit/s, the event waits behind the video and comes in 4.1 s instead of 0.9.
+
+**How far to trust this.** 30 of 30 means that at least about 90 % of the events arrive on this network. The photos are easy on purpose, one clearly visible person in each: then a missed event is the fault of the network, not of the model. In real life the model will also miss people and report the same one again. The computer is imitated on the recorded video: the frames come when they really came, the speed of the model is measured. The numbers are in [results/events/](results/events/).
+
 ### What the stand does not check
 
 The stand checks the camera and how it copes with a bad connection. Everything runs in one local network, and a bad internet connection is simulated by `netem`, so you will not see here:
@@ -315,7 +345,7 @@ Run the camera over a bad network (about 8 minutes, only the camera's traffic is
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 7 minutes):
+Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 10 minutes):
 
 ```bash
 make hil          # everything
@@ -329,11 +359,22 @@ make hil-camera   # settings, update, restart, the ML model and the events: no s
 | restart | the camera comes back by itself with the same settings and video |
 | ML model slots | a switch to another model survives a restart, and the way back works; a wrong password, a wrong or damaged file, a broken upload and a write over the active model do no harm; a model that gives wrong answers is not switched on, and after a model that crashes the camera the previous one goes on working |
 | ML model | the camera runs the model from [models.yaml](scenarios/detection/models.yaml), and its answer to the test picture matches the reference number for number; it finds a drawn stop sign; a picture of a wrong size is refused; the model gets exactly the frame that the camera then gives to the computer; the video and the API go on while the model runs |
+| events | the camera looks for people by itself and reports who came and who left, each once; the events are kept in its journal; after a restart the search is off |
 | bad network | the longest pause at 2 % packet loss |
+| events during an outage | the connection is cut off for 5 s around every person: every event arrives, not later than 5 s after the network is back |
 
 The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
+
+See how the events of the camera get through every network profile, without and with a viewer of the video, about 1 h 45 min and up to 4 GB of video in `out/events/`. Then give the same video to the model on the computer, 6 minutes, the boards are not needed:
+
+```bash
+sudo -v && .venv/bin/python -m stand.events.run all --viewer both
+.venv/bin/python -m stand.events.computer
+```
+
+Without arguments `stand.events.run` takes only the clean network, 5 minutes and no `sudo`.
 
 Compare the model on the camera with the same model on the computer, 50 photos, about a minute. It needs the photos from `make model-data` and the [model on the camera](#firmware):
 

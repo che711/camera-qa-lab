@@ -46,7 +46,9 @@ def _ticks(top_s: float) -> list[float]:
     return marks
 
 
-def pauses_svg(pauses_ms: Sequence[tuple[str, float]], limit_ms: float) -> str:
+def pauses_svg(
+    pauses_ms: Sequence[tuple[str, float]], limit_ms: float, axis: str = "longest pause, s"
+) -> str:
     """Bars with the longest pause of every recording and a dashed line of the limit."""
     limit_s = limit_ms / 1000
     marks = _ticks(max(limit_s * 1.3, *(ms / 1000 for _, ms in pauses_ms)))
@@ -71,7 +73,7 @@ def pauses_svg(pauses_ms: Sequence[tuple[str, float]], limit_ms: float) -> str:
         )
     parts.append(
         f'<text x="{x(marks[-1] / 2)}" y="{bottom + 38}" text-anchor="middle" fill="#666666">'
-        "longest pause, s</text>"
+        f"{escape(axis)}</text>"
     )
     for i, (name, ms) in enumerate(pauses_ms):
         middle = TOP + ROW * i + ROW / 2

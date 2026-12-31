@@ -1,5 +1,6 @@
 """The Allure report of ``make hil``, made from recorded runs: no camera is needed."""
 
+import csv
 import json
 import re
 import shutil
@@ -15,15 +16,16 @@ from stand.video.clip import CLIP_FILE
 from stand.video.report import ROOT, copy_allure, pauses_svg
 from stand.video.run import RESULTS
 
+EVENTS = RESULTS.parent / "events" / "2026-12-31T18-13-50Z_all_profiles"
 PASSED = RESULTS / "2026-12-27T15-18-38Z_loss_only_test"
 FAILED = RESULTS / "2026-12-27T15-05-32Z_loss_only_test"  # recorded at JPEG quality 90
 
 
-def hil_report(recorded: Path, out: Path) -> tuple[dict, str]:
+def hil_report(recorded: Path, out: Path, test: str = "test_loss_only.py") -> tuple[dict, str]:
     """The result of the hardware test as it gets into the run folder, and its chart."""
     command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
     command += ["--recorded", str(recorded), "--alluredir", str(out / "raw")]
-    command += ["stand/video/test_loss_only.py"]
+    command += [f"stand/video/{test}"]
     subprocess.run(command, cwd=ROOT, capture_output=True, timeout=60)
     copy_allure(out / "raw", out / "allure")
     [result] = (out / "allure").glob("*-result.json")
@@ -92,3 +94,48 @@ def test_chart_fits_any_pause(longest):
     ElementTree.fromstring(svg)
     width = float(re.search(r'width="(\d+)"', svg)[1])
     assert all(float(x) < width for x in re.findall(r' x="([\d.]+)"', svg))
+
+
+def events_with(tmp_path: Path, line: int, **cells: str) -> Path:
+    """The recorded run of events with another visit in the tunnel, lines count from 1."""
+    run = tmp_path / "changed"
+    shutil.copytree(EVENTS, run)
+    path = run / "visits_tunnel.csv"
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    rows[line - 1] |= cells
+    with path.open("w", newline="", encoding="utf-8") as f:
+        out = csv.DictWriter(f, rows[0])
+        out.writeheader()
+        out.writerows(rows)
+    return run
+
+
+def test_events_that_got_through_an_outage(tmp_path):
+    result, chart = hil_report(EVENTS, tmp_path, "test_events_network.py")
+    assert result["status"] == "passed"
+    clean, tunnel, last = result["steps"]
+    assert (clean["name"], tunnel["name"]) == ("clean: 30 people", "tunnel: 30 people")
+    assert tunnel["steps"][0]["name"] == (
+        "1. a person for 10 s: the event came after 5.20 s, 2.96 s after the network was back"
+    )
+    assert last["name"] == (
+        "events that arrived: 60 of 60; after an outage they came in 3.47 s at most, allowed 5 s"
+    )
+    assert "limit 5.00" in chart and "from the return of the network" in chart
+
+
+@pytest.mark.parametrize(
+    ("cells", "why"),
+    [
+        ({"missed_by": "network", "network_ms": ""}, "the event did not arrive"),
+        ({"missed_by": "model", "event": "", "camera_ms": "", "network_ms": ""}, "did not see"),
+        ({"network_ms": "9000"}, "the event came only 7.37 s after the network was back"),
+    ],
+)
+def test_a_lost_or_late_event_fails(tmp_path, cells, why):
+    run = events_with(tmp_path, 1, **cells)
+    result, _ = hil_report(run, tmp_path, "test_events_network.py")
+    assert result["status"] == "failed"
+    lines = result["statusDetails"]["message"].splitlines()
+    assert any("tunnel, person 1: " in line and why in line for line in lines), lines

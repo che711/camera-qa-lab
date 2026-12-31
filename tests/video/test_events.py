@@ -16,6 +16,7 @@ from stand.detection import sets
 from stand.events import run, visits
 from stand.events.receiver import Clock, Event, Moment, Receiver, journal, moment, now_us
 from stand.events.score import Visit, score, summary
+from stand.video import test_events_network as hil
 from stand.video.boards import only_run
 from stand.video.test_search import NOBODY, PERSON
 
@@ -304,6 +305,20 @@ def test_run_over_bad_networks_with_a_viewer(fast, tmp_path, capsys):
     assert cv2.imdecode(np.frombuffer(data[last:], np.uint8), 1) is not None
     assert not (folder / "video_tunnel.mjpeg").exists()
     assert "after the network came back" in capsys.readouterr().out
+
+
+def test_the_short_run_of_make_hil(fast, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    with fake_camera() as camera:
+        folder = hil.record(camera.url, camera.url)
+        assert not camera.searches
+    assert folder.parent == run.RUNS
+    assert folder.name.endswith("Z_events_test")
+    assert len(rows(folder / "visits_clean.csv")) == 4
+    # The network is spoiled only in the tunnel: once for every person.
+    assert sum(i.loss_pct == 100 for _, i in fast.log) == len(rows(folder / "visits_tunnel.csv"))
+    outcomes = run.read_visits(folder / "visits_tunnel.csv")
+    assert all(o.missed_by is None and o.visit.back_us for o in outcomes)
 
 
 def restarting(monkeypatch, camera, times: int) -> None:
