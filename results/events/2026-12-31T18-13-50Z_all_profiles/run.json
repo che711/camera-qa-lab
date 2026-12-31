@@ -1,0 +1,205 @@
+{
+  "run_id": "2026-12-31T18:13:50Z",
+  "commit": "f482744",
+  "model": {
+    "file": "coco_detect_yolo11n_320_s8_v1.espdl",
+    "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6"
+  },
+  "firmware": {
+    "version": "1.7.0",
+    "built": "31.12.2026 17:10"
+  },
+  "quality": 40,
+  "pictures": "pictures-v1",
+  "visits": {
+    "each": 10,
+    "lengths_s": [
+      1,
+      3,
+      10
+    ],
+    "seed": 1
+  },
+  "recordings": {
+    "clean": {
+      "frames": 471,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 6.4,
+      "screen_moved_px": 0.12
+    },
+    "clean_viewer": {
+      "frames": 312,
+      "errors": 0,
+      "period_ms": 889.4,
+      "clock_error_ms": 3.6,
+      "screen_moved_px": 0.3,
+      "video_frames": 9406,
+      "video_breaks": 0
+    },
+    "good_wifi": {
+      "frames": 471,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 3.5,
+      "screen_moved_px": 0.29
+    },
+    "good_wifi_viewer": {
+      "frames": 323,
+      "errors": 0,
+      "period_ms": 857,
+      "clock_error_ms": 3.5,
+      "screen_moved_px": 0.44,
+      "video_frames": 9046,
+      "video_breaks": 0
+    },
+    "busy_wifi": {
+      "frames": 469,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 5.6,
+      "screen_moved_px": 0.47
+    },
+    "busy_wifi_viewer": {
+      "frames": 385,
+      "errors": 0,
+      "period_ms": 716.2,
+      "clock_error_ms": 5.9,
+      "screen_moved_px": 0.29,
+      "video_frames": 718,
+      "video_breaks": 0
+    },
+    "loss_only": {
+      "frames": 471,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 6.0,
+      "screen_moved_px": 0.32
+    },
+    "loss_only_viewer": {
+      "frames": 395,
+      "errors": 0,
+      "period_ms": 699.7,
+      "clock_error_ms": 5.2,
+      "screen_moved_px": 0.26,
+      "video_frames": 1497,
+      "video_breaks": 0
+    },
+    "jitter_only": {
+      "frames": 472,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 4.4,
+      "screen_moved_px": 0.4
+    },
+    "jitter_only_viewer": {
+      "frames": 376,
+      "errors": 0,
+      "period_ms": 731.5,
+      "clock_error_ms": 6.2,
+      "screen_moved_px": 0.2,
+      "video_frames": 897,
+      "video_breaks": 0
+    },
+    "lte_rural": {
+      "frames": 470,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 5.4,
+      "screen_moved_px": 0.23
+    },
+    "lte_rural_viewer": {
+      "frames": 378,
+      "errors": 0,
+      "period_ms": 751,
+      "clock_error_ms": 3.9,
+      "screen_moved_px": 0.2,
+      "video_frames": 1134,
+      "video_breaks": 0
+    },
+    "weak_3g": {
+      "frames": 471,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 4.5,
+      "screen_moved_px": 0.21
+    },
+    "weak_3g_viewer": {
+      "frames": 412,
+      "errors": 0,
+      "period_ms": 669.4,
+      "clock_error_ms": 4.0,
+      "screen_moved_px": 0.17,
+      "video_frames": 385,
+      "video_breaks": 0
+    },
+    "tunnel": {
+      "frames": 920,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 6.2,
+      "screen_moved_px": 0.17
+    },
+    "tunnel_viewer": {
+      "frames": 752,
+      "errors": 0,
+      "period_ms": 720.6,
+      "clock_error_ms": 6.2,
+      "screen_moved_px": 0.09,
+      "video_frames": 9090,
+      "video_breaks": 0
+    },
+    "staircase": {
+      "frames": 514,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 5.4,
+      "screen_moved_px": 0.14
+    },
+    "staircase_viewer": {
+      "frames": 411,
+      "errors": 0,
+      "period_ms": 629.3,
+      "clock_error_ms": 5.6,
+      "screen_moved_px": 0.21,
+      "video_frames": 1428,
+      "video_breaks": 0
+    },
+    "clean_after": {
+      "frames": 472,
+      "errors": 0,
+      "period_ms": 583,
+      "clock_error_ms": 3.6,
+      "screen_moved_px": 0.2
+    },
+    "clean_after_viewer": {
+      "frames": 311,
+      "errors": 0,
+      "period_ms": 870.6,
+      "clock_error_ms": 4.3,
+      "screen_moved_px": 0.22,
+      "video_frames": 9314,
+      "video_breaks": 0
+    }
+  },
+  "again": [],
+  "camera": {
+    "mode": {
+      "width": 800,
+      "height": 800,
+      "fps": 50
+    },
+    "fixed_color": true,
+    "vflip": true,
+    "hmirror": true
+  },
+  "testcard": {
+    "firmware": "1.13.0",
+    "brightness": 100
+  },
+  "rule": {
+    "class": "person",
+    "score": 0.5,
+    "gone_after": 2
+  }
+}

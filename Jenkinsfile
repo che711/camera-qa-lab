@@ -9,7 +9,8 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 30, unit: 'MINUTES') // usually 5, the first time longer: it downloads Python packages
+        // usually 10, the first time longer: it downloads Python packages and 100 MB of photos
+        timeout(time: 30, unit: 'MINUTES')
         buildDiscarder(logRotator(numToKeepStr: '30'))
     }
 
@@ -35,8 +36,9 @@ pipeline {
             junit testResults: 'out/junit-hil.xml', allowEmptyResults: true, stdioRetention: 'all'
             sh '''
                 if [ -d out/allure-hil ]; then make report; fi
-                find results/video -maxdepth 1 -name '*_loss_only_test' -newer out/started \\
-                    -exec tar -czf out/run.tar.gz {} +
+                mkdir -p out/events
+                find results/video out/events -maxdepth 1 -newer out/started \\
+                    \\( -name '*_loss_only_test' -o -name '*_events_test' \\) -exec tar -czf out/run.tar.gz {} +
             '''
             archiveArtifacts artifacts: 'out/report/index.html, out/run.tar.gz', allowEmptyArchive: true
         }
