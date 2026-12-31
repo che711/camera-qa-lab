@@ -1,0 +1,8 @@
+22:01:42.957 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.016 GET /capture → JPEG, 172150 bytes
+22:01:43.032 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.169 POST /api/settings {"vflip": false} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": false, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.182 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": false, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:43.686 GET /capture → JPEG, 167892 bytes
+22:01:43.705 step: likeness to the old picture, turned by each setting: {'vflip': 0.8, 'hmirror': 0.03, 'nothing': 0.37}
+22:01:43.819 camera settings restored

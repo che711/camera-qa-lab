@@ -1,0 +1,38 @@
+22:05:38.474 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:05:38.484 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 959}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:05:38.497 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.511 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.534 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.753 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:38.977 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.201 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.421 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.644 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 1, "errors": 0, "period_ms": 0, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.862 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 2, "errors": 0, "period_ms": 612.2, "session": 1724414324, "first": 0, "last": 0}
+22:05:39.862 step: the first line is about the journal
+22:05:39.875 GET /api/detect/events?after=0&wait=1 → {"session":1724414324,"first":0,"last":0,"on":true,"camera_us":38759638}
+22:05:40.914 GET /api/detect/events?after=0&wait=1 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:40.914 step: appeared: {'n': 1, 'event': 'appeared', 'class': 'person', 'score': 0.881, 'frame_id': 1173, 'frame_us': 39250519, 'event_us': 39755346}
+22:05:40.914 step: nothing new while the person is there
+22:05:40.928 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:40.938 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.162 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.380 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 4, "errors": 0, "period_ms": 609.3, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.600 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:41.825 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.042 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 5, "errors": 0, "period_ms": 606.6, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.264 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.487 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.710 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 6, "errors": 0, "period_ms": 607.2, "session": 1724414324, "first": 1, "last": 1}
+22:05:42.925 GET /api/detect → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": true, "frames": 7, "errors": 0, "period_ms": 607.7, "session": 1724414324, "first": 1, "last": 1}
+22:05:44.498 GET /api/detect/events?after=0&wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:44.499 step: gone: {'n': 2, 'event': 'gone', 'class': 'person', 'score': 0.0, 'frame_id': 1297, 'frame_us': 42865304, 'event_us': 43369307}
+22:05:44.499 step: the times are in order
+22:05:44.500 step: whoever comes later finds the same events in the journal
+22:05:44.511 GET /api/detect/events?after=0&wait=0 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":43394418}
+22:05:44.512 GET /api/detect/events?after=0&wait=0 → {"n":1,"event":"appeared","class":"person","score":0.881,"frame_id":1173,"frame_us":39250519,"event_us":39755346}
+22:05:44.512 GET /api/detect/events?after=0&wait=0 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:44.520 GET /api/detect/events?after=1&wait=0 → {"session":1724414324,"first":1,"last":2,"on":true,"camera_us":43404798}
+22:05:44.520 GET /api/detect/events?after=1&wait=0 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1297,"frame_us":42865304,"event_us":43369307}
+22:05:45.115 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 11, "errors": 0, "period_ms": 603.5, "session": 1724414324, "first": 1, "last": 2}
+22:05:45.152 camera settings restored

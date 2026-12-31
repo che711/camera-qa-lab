@@ -1,0 +1,28 @@
+{
+ "uuid": "6544d39b-49b2-4197-a390-845d8c5e81b6",
+ "children": [
+  "7492a58d-c48f-423b-a82a-62f986bd3cf7"
+ ],
+ "befores": [
+  {
+   "name": "The camera looks for people",
+   "status": "passed",
+   "start": 1798751150783,
+   "stop": 1798751150793
+  }
+ ],
+ "afters": [
+  {
+   "name": "The camera looks for people::1",
+   "status": "passed",
+   "start": 1798751155867,
+   "stop": 1798751156379
+  },
+  {
+   "name": "The camera looks for people::<lambda>",
+   "start": 1798751156380
+  }
+ ],
+ "start": 1798751150783,
+ "stop": 1798751156380
+}

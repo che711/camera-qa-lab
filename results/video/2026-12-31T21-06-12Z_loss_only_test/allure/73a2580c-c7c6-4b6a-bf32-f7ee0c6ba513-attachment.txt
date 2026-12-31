@@ -1,0 +1,7 @@
+22:06:11.560 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:06:11.574 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 961}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+22:06:11.588 POST /api/detect {} → 400 {"error": "on: true or false"}
+22:06:11.588 step: answer: 400, {'error': 'on: true or false'}
+22:06:11.588 step: the search is off, as it was
+22:06:11.602 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2534495201, "first": 0, "last": 0}
+22:06:11.642 camera settings restored

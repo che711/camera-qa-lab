@@ -1,0 +1,7 @@
+22:01:52.681 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+22:01:52.724 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.788 POST /api/ota <65536 bytes> → 400 {"error": "firmware of another project"}
+22:01:52.788 step: answer: 400, {'error': 'firmware of another project'}
+22:01:52.788 step: the firmware is the same, the camera did not restart
+22:01:52.835 GET /api/status → 200 {"uptime_s": 1504, "reset": "power_on", "fw": {"version": "1.7.0", "idf": "v6.1.1", "built": "31.12.2026 17:10", "slot": "ota_1", "trial": false, "ota": true}}
+22:01:52.872 camera settings restored

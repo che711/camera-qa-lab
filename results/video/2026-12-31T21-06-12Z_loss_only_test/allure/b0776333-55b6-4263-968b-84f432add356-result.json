@@ -1,0 +1,150 @@
+{
+ "name": "Every person is reported, even if the network is cut off for 5 s",
+ "status": "passed",
+ "description": "The camera looks for people by itself and reports them over the network. The TestCard shows people one after another, first on a clean network, then with the connection cut off for 5 s around each of them.\n\nThe firmware is good enough if every event has arrived, and those written during an outage came not later than 5 s after it.",
+ "steps": [
+  {
+   "name": "clean: 6 people",
+   "status": "passed",
+   "steps": [
+    {
+     "name": "1. a person for 3 s: the event came after 0.66 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "2. a person for 3 s: the event came after 0.99 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "3. a person for 10 s: the event came after 0.88 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "4. a person for 1 s: the event came after 0.79 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "5. a person for 10 s: the event came after 0.94 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "6. a person for 1 s: the event came after 0.66 s",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    }
+   ],
+   "start": 1798751506857,
+   "stop": 1798751506857
+  },
+  {
+   "name": "tunnel: 6 people",
+   "status": "passed",
+   "steps": [
+    {
+     "name": "1. a person for 3 s: the event came after 4.25 s, 2.20 s after the network was back",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "2. a person for 3 s: the event came after 3.35 s, 0.34 s after the network was back",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "3. a person for 10 s: the event came after 5.96 s, 2.66 s after the network was back",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "4. a person for 1 s: the event came after 1.81 s, 0.51 s after the network was back",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "5. a person for 10 s: the event came after 4.83 s, 0.55 s after the network was back",
+     "status": "passed",
+     "start": 1798751506857,
+     "stop": 1798751506857
+    },
+    {
+     "name": "6. a person for 1 s: the event came after 2.31 s, 1.13 s after the network was back",
+     "status": "passed",
+     "start": 1798751506858,
+     "stop": 1798751506858
+    }
+   ],
+   "start": 1798751506857,
+   "stop": 1798751506858
+  },
+  {
+   "name": "events that arrived: 12 of 12; after an outage they came in 2.66 s at most, allowed 5 s",
+   "status": "passed",
+   "start": 1798751506858,
+   "stop": 1798751506858
+  }
+ ],
+ "attachments": [
+  {
+   "name": "Events after an outage",
+   "source": "f0722799-69eb-4157-9a08-30156a1e1210-attachment.svg",
+   "type": "image/svg+xml"
+  },
+  {
+   "name": "log",
+   "source": "10b24a78-848e-4a81-b656-24aab8844458-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798751506856,
+ "stop": 1798751506858,
+ "uuid": "26095c1a-92f5-487a-8b7e-a023d9a2100c",
+ "historyId": "5dc9894ccb144a80225621e12ba9d04b",
+ "testCaseId": "5dc9894ccb144a80225621e12ba9d04b",
+ "fullName": "stand.video.test_events_network#test_events_get_through_an_outage",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_events_network"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_events_network"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_events_network.py"
+ ]
+}

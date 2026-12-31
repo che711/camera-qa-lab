@@ -1,0 +1,66 @@
+{
+ "name": "Refuses a part without its height",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}",
+   "status": "passed",
+   "start": 1798751130366,
+   "stop": 1798751130366
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "677ed9e2-371b-48fe-b3e6-a1a8d9ce1973-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a part without its height'"
+  },
+  {
+   "name": "query",
+   "value": "'x=0&y=0&w=300'"
+  }
+ ],
+ "start": 1798751129902,
+ "stop": 1798751130366,
+ "uuid": "957527d6-4af5-4896-a686-eaf11e544de1",
+ "historyId": "ccc1e555c5d5c5bce7bc74e05f947c68",
+ "testCaseId": "df788f79bcf0e47f6ee32fea9d90c9c7",
+ "fullName": "stand.video.test_detect#test_refuses_part",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

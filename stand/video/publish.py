@@ -1,7 +1,8 @@
 """The site with all recorded runs of the stand: ``make site``. GitHub Actions puts it on Pages.
 
 The page says what the stand is, what it has found and lists the ``make hil`` runs, every run has
-its own Allure report. The model has its part there too, ``stand/detection/publish.py`` makes it.
+its own Allure report. The model and the events have their parts there too, made by
+``stand/detection/publish.py`` and ``stand/events/publish.py``.
 Only what is in git gets there. A run can have ``note.txt`` in its folder: a line that
 explains an unusual result. What changed in the firmware is in ``firmware_changes.yaml``.
 """
@@ -27,6 +28,7 @@ import yaml
 
 from stand.common.results import METRICS_FILE, read_metrics
 from stand.detection import publish as model
+from stand.events import publish as events
 from stand.video.analyze.limits import (
     MAX_PAUSE_MS,
     PAUSE_REPEATS,
@@ -39,6 +41,7 @@ from stand.video.run import CLEAN, CLEAN_AFTER, RESULTS
 REPOSITORY = "https://github.com/che711/camera-qa-lab"
 DATA = f"{REPOSITORY}/tree/develop/results/video"  # the site is built from develop
 MODEL_DATA = f"{REPOSITORY}/tree/develop/results/detection"
+EVENTS_DATA = f"{REPOSITORY}/tree/develop/results/events"
 NOTE_FILE = "note.txt"
 CHANGES = Path(__file__).with_name("firmware_changes.yaml")
 PICTURE = ROOT / "images" / "stand.png"
@@ -264,10 +267,11 @@ def index_html(
     old: Series,
     new: Series,
     changes: dict[str, str],
+    events_finding: str,
     model_finding: str,
     model_checks: str,
 ) -> str:
-    """The last two are ready parts of the page, from ``stand/detection/publish.py``."""
+    """The last three are ready parts of the page, see the start of this file."""
     days = " and ".join(sorted(old.days | new.days))
     return f"""<!DOCTYPE html>
 <html lang="en">
@@ -306,6 +310,7 @@ firmware that brings the long pauses back does not pass.</p>
 <code>make hil</code> runs and are not in the list below. Their data is in the folders
 <code>*_loss_only_old</code> and <code>*_loss_only_new</code> in
 <a href="{DATA}">results/video</a>.</p>
+{events_finding}
 {model_finding}
 
 <h2>Firmware tests</h2>
@@ -314,7 +319,8 @@ packet loss the stand watches the video three times and finds the longest pause 
 firmware passes if the middle one of the three, in bold, is within the limit.</p>
 <p class="muted">“No loss” is the same video with no packet loss, before and after: long pauses
 there mean that the Wi-Fi is to blame, not the firmware. Runs with more than one test also check
-settings, update and restart. Next to every version is its main change.</p>
+settings, update and restart, and since 1.7.0 the events of the camera. Next to every version is its
+main change.</p>
 <div class="scroll"><table class="runs">
 <thead><tr><th>Run, UTC</th><th>Answer</th><th>Pauses, s</th><th>No loss, s</th></tr></thead>
 {_versions(runs, changes)}
@@ -348,8 +354,15 @@ def main(argv: list[str] | None = None) -> int:
     for check in checks:
         model.write_report(check, args.out)
     shutil.copyfile(PICTURE, args.out / PICTURE.name)
-    parts = model.finding(model.last_four(), MODEL_DATA), model.table(checks, MODEL_DATA)
-    page = index_html(runs, old, new, changes, *parts)
+    page = index_html(
+        runs,
+        old,
+        new,
+        changes,
+        events.finding(events.last_run(), EVENTS_DATA),
+        model.finding(model.last_four(), MODEL_DATA),
+        model.table(checks, MODEL_DATA),
+    )
     (args.out / "index.html").write_text(page, encoding="utf-8")
     count = f"runs: {len(runs)}, checks of the model: {len(checks)}"
     print(f"{count}, site: {args.out / 'index.html'}")

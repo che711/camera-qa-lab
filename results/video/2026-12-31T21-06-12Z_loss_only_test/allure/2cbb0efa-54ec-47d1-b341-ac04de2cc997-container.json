@@ -1,0 +1,22 @@
+{
+ "uuid": "34a31672-4ae4-41f5-938e-110dd0eb8752",
+ "children": [
+  "26095c1a-92f5-487a-8b7e-a023d9a2100c"
+ ],
+ "befores": [
+  {
+   "name": "People on the screen, events on the computer",
+   "status": "passed",
+   "start": 1798751335792,
+   "stop": 1798751506856
+  }
+ ],
+ "afters": [
+  {
+   "name": "People on the screen, events on the computer::<lambda>",
+   "start": 1798751506858
+  }
+ ],
+ "start": 1798751335792,
+ "stop": 1798751506858
+}
