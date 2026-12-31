@@ -1,0 +1,2 @@
+{"component": "detection", "version": "threshold_060-3b82c11", "commit": "c57319f", "scenario": "camera_chip", "metric": "recall_pct", "value": 38.4, "run_id": "2026-12-30T14:20:51Z"}
+{"component": "detection", "version": "threshold_060-3b82c11", "commit": "c57319f", "scenario": "camera_chip", "metric": "precision_pct", "value": 98.71, "run_id": "2026-12-30T14:20:51Z"}

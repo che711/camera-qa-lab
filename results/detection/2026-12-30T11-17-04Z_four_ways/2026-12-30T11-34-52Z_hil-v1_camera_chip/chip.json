@@ -1,0 +1,61 @@
+{
+  "cores": 1,
+  "ms": {
+    "pre": 9.0,
+    "infer": 471.5,
+    "post": 5.3
+  },
+  "infer_ms_max": 524.6,
+  "pictures_with_other_input": [],
+  "pictures_with_other_boxes": [],
+  "outputs": {
+    "box0": {
+      "step": 0.25,
+      "mean": 0.2696,
+      "biggest": 12.398,
+      "within_a_step_pct": 65.59,
+      "correlation": 0.98412
+    },
+    "score0": {
+      "step": 0.25,
+      "mean": 0.4031,
+      "biggest": 12.137,
+      "within_a_step_pct": 44.42,
+      "correlation": 0.95034
+    },
+    "box1": {
+      "step": 0.125,
+      "mean": 0.2608,
+      "biggest": 12.276,
+      "within_a_step_pct": 45.52,
+      "correlation": 0.98374
+    },
+    "score1": {
+      "step": 0.5,
+      "mean": 0.4838,
+      "biggest": 30.33,
+      "within_a_step_pct": 65.42,
+      "correlation": 0.93414
+    },
+    "box2": {
+      "step": 0.125,
+      "mean": 0.2675,
+      "biggest": 10.66,
+      "within_a_step_pct": 48.06,
+      "correlation": 0.98276
+    },
+    "score2": {
+      "step": 0.5,
+      "mean": 0.5575,
+      "biggest": 27.54,
+      "within_a_step_pct": 62.8,
+      "correlation": 0.89978
+    }
+  },
+  "boxes": {
+    "both": 1346,
+    "only_chip": 127,
+    "only_computer": 221,
+    "score_change": -0.0327
+  }
+}

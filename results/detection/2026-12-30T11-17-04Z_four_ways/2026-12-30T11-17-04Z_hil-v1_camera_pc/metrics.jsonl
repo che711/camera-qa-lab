@@ -1,0 +1,2 @@
+{"component": "detection", "version": "yolo11n_320-32373f6", "commit": "94a97be", "scenario": "camera_pc", "metric": "recall_pct", "value": 53.76, "run_id": "2026-12-30T11:17:04Z"}
+{"component": "detection", "version": "yolo11n_320-32373f6", "commit": "94a97be", "scenario": "camera_pc", "metric": "precision_pct", "value": 85.3, "run_id": "2026-12-30T11:17:04Z"}

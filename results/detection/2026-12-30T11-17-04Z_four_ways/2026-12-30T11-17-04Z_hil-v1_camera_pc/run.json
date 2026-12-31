@@ -1,0 +1,55 @@
+{
+  "run_id": "2026-12-30T11:17:04Z",
+  "commit": "94a97be",
+  "scenario": "camera_pc",
+  "model": {
+    "file": "yolo11n_320.onnx",
+    "sha256": "32373f60890c1be333e78eed4e707296dbc44b13c7291fae8f595a7cff68d1b5"
+  },
+  "camera": {
+    "mode": {
+      "width": 800,
+      "height": 800,
+      "fps": 50
+    },
+    "fixed_color": true,
+    "vflip": true,
+    "hmirror": true
+  },
+  "testcard": {
+    "firmware": "1.13.0",
+    "brightness": 100
+  },
+  "firmware": {
+    "version": "1.6.0",
+    "built": "30.12.2026 12:06"
+  },
+  "screen": {
+    "frame_px_in_screen_px": 2.174,
+    "moved_px": 0.14,
+    "limit_px": 2.0
+  },
+  "right_picture": {
+    "difference_max": 13.2,
+    "limit": 20.0,
+    "shown_again": []
+  },
+  "dataset": {
+    "name": "hil-v1",
+    "sha256": "5b2fdfcfa0d22e59674310a443422ac130eaed98d7ff99f03715d2fd4b34efc7",
+    "pictures": 600
+  },
+  "picture": {
+    "fits_into": [
+      320,
+      368
+    ],
+    "jpeg_quality": 85
+  },
+  "settings": {
+    "score": 0.25,
+    "overlap": 0.7,
+    "boxes": 10
+  },
+  "seconds": 1066.7
+}

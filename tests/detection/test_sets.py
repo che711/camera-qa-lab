@@ -1,3 +1,4 @@
+import csv
 import hashlib
 import json
 import zipfile
@@ -60,6 +61,17 @@ def test_sets_do_not_mix():
     assert not by_number.keys() & {s.id for s in empty}
 
 
+def test_every_photo_has_a_license_and_a_source():
+    """If this fails after a new set was added: sets --build writes photos.csv anew."""
+    with sets.photos_file().open(encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    numbers = [int(row["id"]) for row in rows]
+    assert numbers == sorted({s.id for name in sets.SETS for s in sets.read(name)})
+    assert {row["license"] for row in rows} <= set("12345678")
+    assert all(row["flickr"].isdigit() for row in rows)
+    assert len({row["flickr"] for row in rows}) == len(rows)
+
+
 @pytest.fixture
 def small(tmp_path, monkeypatch):
     """A set of one picture with the content ``right``, its folder and the list of downloads."""
@@ -95,15 +107,24 @@ def test_unknown_set():
 
 
 def test_build_never_overwrites_a_list(small, monkeypatch):
+    old = (small[0].parent / "empty-v9.jsonl").read_text()  # picture 7
     for name in sets.SETS:
-        sets.list_file(name).write_text("old")
+        sets.list_file(name).write_text(old)
+    sets.photos_file().write_text("old")
     with pytest.raises(RuntimeError, match="hil-v1: already there"):
         sets.build()
 
     # One list is missing: only that one is written.
     sets.list_file(sets.HIL).unlink()
     coco_file = {
-        "images": [{"id": n, "width": 4, "height": 3} for n in (9, 7, 8)],
+        "images": [
+            {"id": n, "width": 4, "height": 3}
+            | {
+                "license": n - 6,
+                "flickr_url": f"http://farm4.staticflickr.com/35/{n}00_9d{n}_z.jpg",
+            }
+            for n in (9, 7, 8)
+        ],
         "categories": [{"id": n, "name": c} for n, c in enumerate(["person", "cat", "dog", "car"])],
         "annotations": [
             {"image_id": n, "category_id": 0, "iscrowd": 0, "bbox": [0, 0, 2, 2]} for n in (7, 8, 9)
@@ -116,7 +137,14 @@ def test_build_never_overwrites_a_list(small, monkeypatch):
     sets.build()
     assert [s.id for s in sets.read(sets.HIL)] == [7, 8, 9]
     rest = [name for name in sets.SETS if name != sets.HIL]
-    assert all(sets.list_file(name).read_text() == "old" for name in rest)
+    assert all(sets.list_file(name).read_text() == old for name in rest)
+    photos = "id,license,flickr\n7,1,700\n8,2,800\n9,3,900\n"
+    assert sets.photos_file().read_text() == photos
+
+    # Only the licenses are missing: the lists stay as they are.
+    sets.photos_file().unlink()
+    sets.build()
+    assert sets.photos_file().read_text() == photos
 
 
 def test_only_our_classes_get_into_the_list(tmp_path):

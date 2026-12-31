@@ -1,0 +1,2 @@
+{"component": "detection", "version": "coco_detect_yolo11n_320_s8_v1-383b675", "commit": "94a97be", "scenario": "file_chip", "metric": "recall_pct", "value": 59.02, "run_id": "2026-12-30T11:53:24Z"}
+{"component": "detection", "version": "coco_detect_yolo11n_320_s8_v1-383b675", "commit": "94a97be", "scenario": "file_chip", "metric": "precision_pct", "value": 81.55, "run_id": "2026-12-30T11:53:24Z"}

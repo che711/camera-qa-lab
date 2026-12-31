@@ -17,11 +17,19 @@ original file: class, left, top, width, height::
 
 A finished list never changes. Any correction is a new version, ``offline-v2``: results on
 different versions cannot be compared.
+
+The photos belong to their authors, so ``scenarios/detection/photos.csv`` holds the license and the
+source of every picture of all the sets. It is apart from the lists: a new field in a list would be
+a new version. ``flickr`` is the number of the photo there, its page with the author is
+``https://www.flickr.com/photo.gne?id=<flickr>``. ``license`` is a number from COCO: 1 BY-NC-SA,
+2 BY-NC, 3 BY-NC-ND, 4 BY, 5 BY-SA, 6 BY-ND, all of them Creative Commons 2.0, 7 no known copyright
+restrictions, 8 a work of the United States Government.
 """
 
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import random
@@ -62,6 +70,10 @@ class Sample:
 
 def list_file(name: str) -> Path:
     return LISTS / f"{name}.jsonl"
+
+
+def photos_file() -> Path:
+    return LISTS / "photos.csv"
 
 
 def read(name: str) -> list[Sample]:
@@ -121,10 +133,27 @@ def for_hardware(
     return mixed[:HIL_PICTURES]
 
 
+def write_photos(annotations: dict[str, Any]) -> None:
+    """The license and the source of every picture of all the sets."""
+    images = {image["id"]: image for image in annotations["images"]}
+    with photos_file().open("w", encoding="utf-8", newline="") as f:
+        table = csv.writer(f, lineterminator="\n")
+        table.writerow(("id", "license", "flickr"))
+        for number in sorted({s.id for name in SETS for s in read(name)}):
+            image = images[number]
+            # http://farm4.staticflickr.com/3576/3383381911_9d6d5b63a1_z.jpg: only the file, without
+            # the author. The page of the photo is found by the first number in its name.
+            flickr = image["flickr_url"].rsplit("/", 1)[1].split("_")[0]
+            table.writerow((number, image["license"], flickr))
+
+
 def build() -> None:
-    """Writes the missing lists from the COCO boxes. An existing list is never overwritten."""
+    """Writes the missing lists from the COCO boxes. An existing list is never overwritten.
+
+    ``photos.csv`` is written anew every time, so that the pictures of a new list get there too.
+    """
     missing = [name for name in SETS if not list_file(name).exists()]
-    if not missing:
+    if not missing and photos_file().exists():
         raise RuntimeError(f"{', '.join(SETS)}: already there. A change needs a new version")
     with zipfile.ZipFile(dataset.archive()) as z:
         annotations = json.loads(z.read("annotations/instances_val2017.json"))
@@ -144,6 +173,7 @@ def build() -> None:
             samples = list(pool.map(lambda p, n=name: sample(p, names, folder(n)), pictures))
         lines = [json.dumps(asdict(s), separators=(", ", ": ")) + "\n" for s in samples]
         list_file(name).write_text("".join(lines), encoding="utf-8")
+    write_photos(annotations)
 
 
 def summary(name: str) -> str:
