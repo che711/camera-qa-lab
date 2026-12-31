@@ -1,0 +1,27 @@
+# Pictures for the events runs, by their numbers in COCO. All of them are from the set hil-v1.
+#
+# They are easy on purpose: then a missed event is the fault of the network and not of the model.
+# How they were chosen, 31 December 2026:
+#   people: exactly one person, and the model was at least 0.7 certain of them in every frame of the
+#           two runs through the lens of 30 December and of the rehearsal of 31 December, where every
+#           picture was on the screen for 1, 3 or 10 seconds;
+#   nobody: not a single person found in the same frames, even at 0.25.
+# Without the rehearsal the list had people at 0.50 in it: the camera reported them again and again.
+# The first run found one more like that, 498032, it was left out too.
+#
+# A finished list never changes. Any correction is a new version, pictures-v2.yaml.
+
+people: [
+  4765, 8532, 10764, 17905, 22479, 22705, 24567, 27972, 33368, 39551, 65736, 71877, 102820,
+  108495, 121673, 125472, 164883, 170191, 179112, 184978, 193348, 195842, 197658, 197870,
+  199055, 199442, 213171, 222118, 230983, 253695, 273760, 276055, 337055, 362520, 362716,
+  370375, 382009, 397279, 400794, 407002, 412286, 428454, 439525, 474095, 481413, 491090,
+  532058, 546976, 567011, 569972, 573258, 581317
+]
+nobody: [
+  19042, 29393, 33109, 41633, 61108, 63552, 76417, 78420, 94336, 98839, 107087, 109055, 111036,
+  112798, 118515, 124277, 134112, 147223, 170278, 172330, 176778, 186296, 197528, 198641,
+  198805, 211042, 225184, 260266, 261161, 287649, 289702, 309938, 312340, 335177, 338901,
+  366141, 385205, 389933, 392818, 398810, 404479, 404534, 405306, 409867, 416330, 418696,
+  433774, 446522, 464522, 466156, 476704, 488664, 501523, 527220, 558558, 561679, 572388
+]
