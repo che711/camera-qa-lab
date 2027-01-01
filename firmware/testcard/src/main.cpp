@@ -623,8 +623,8 @@ static void tickScene(const Touch& t) {
 // A circle: every scene of the pack and then darkness, where the camera has only the signal of the motion sensor. Or one of them
 // again and again. A touch turns the scenes over like the pictures.
 
-static const uint32_t GUARD_WAY_MS = 6000, GUARD_AFTER_MS = 3000;  // from edge to edge; then the empty room, no longer than the pause
-static const int GUARD_FLOOR = SCENE_H - 10;                       // they walk along this line
+static const uint32_t GUARD_WAY_MS = 6000;    // from edge to edge; the next pause starts right after it
+static const int GUARD_FLOOR = SCENE_H - 10;  // they walk along this line
 
 static std::atomic<int> guardSeconds{GUARD_INTERVAL_S};
 int guardInterval() { return guardSeconds; }
@@ -738,7 +738,7 @@ static void tickGuard(const Touch& t) {
   }
   const uint32_t passed = millis() - guard.since;
   if (guard.came) {
-    if (passed < GUARD_WAY_MS + min(GUARD_AFTER_MS, guardInterval() * uint32_t(1000))) return;
+    if (passed < GUARD_WAY_MS) return;
     if (guard.repeat) waitForGuest();  // the room is on the screen already, and it is empty
     else openGuardScene((guard.scene + 1) % (guard.scenes + 1));
     return;

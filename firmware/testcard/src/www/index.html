@@ -220,7 +220,7 @@
       <div class="row presets" id="intervals"></div>
       <h3>Guard: who comes in</h3>
       <div class="row presets" id="guests"></div>
-      <h3 id="guardText">Guard: quiet before somebody comes in</h3>
+      <h3 id="guardText">Guard: empty, then somebody crosses</h3>
       <div class="row presets" id="pauses"></div>
     </section>
 
@@ -809,10 +809,10 @@ function showView(s) {
   [$('liveName').textContent, $('liveAbout').textContent] =
     s.guard ? aboutGuard(s.guard) : ABOUT[name] || [photoTitle(name), s.scene ? 'A figure moves over a picture sent from the computer' : s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`];
 }
-function aboutGuard({who, here, in_s: wait, repeat}) {
+function aboutGuard({who, here, in_s: wait}) {
   const dark = who === 'dark', somebody = dark ? 'somebody, and only the motion sensor feels them' : who;
   if (here) return ['Guard: ' + (dark ? 'somebody in the dark' : who), 'The camera must raise the alarm now'];
-  return ['Guard: ' + (dark ? 'dark and quiet' : 'nobody here'), wait ? `The camera must be silent. In ${wait}\u00a0s: ${somebody}` : repeat ? 'They have left and will come again' : 'They have left, another scene comes next'];
+  return ['Guard: ' + (dark ? 'dark and quiet' : 'nobody here'), `The camera must be silent. ${wait ? `In ${wait}\u00a0s` : 'Now'}: ${somebody}`];
 }
 // The tag changes and the figure moves 20 times a second, the page shows about five of those frames, each of them real.
 // A collapsed block and a hidden tab do not ask the board.
@@ -919,7 +919,7 @@ function interval(seconds) {
   document.querySelectorAll('[data-interval]').forEach(b => b.classList.toggle('on', +b.dataset.interval === +seconds));
 }
 function guardPause(seconds) {
-  $('guardText').textContent = `Guard: ${seconds}\u00a0s of quiet before somebody comes in`;
+  $('guardText').textContent = `Guard: empty for ${seconds}\u00a0s, then somebody crosses in 6\u00a0s`;
   document.querySelectorAll('[data-pause]').forEach(b => b.classList.toggle('on', +b.dataset.pause === +seconds));
 }
 // The tile of the Guard screen, the first room with the one who comes into it, and a button for every scene.
