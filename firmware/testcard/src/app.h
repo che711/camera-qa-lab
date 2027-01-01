@@ -11,8 +11,8 @@ extern Preferences prefs;
 
 // ---------------- screen: main.cpp: main.cpp ----------------
 
-enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate };
-static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate"};
+enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate, Scene };
+static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate", "scene"};
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid",
                                        "tags"};
@@ -23,7 +23,7 @@ enum class SdTest : uint8_t { None, Running, Ok, Failed };
 static const char* const SD_TEST_NAMES[] = {"none", "running", "ok", "failed"};
 
 Screen screenNow();
-int pictureNow();                  // number of the picture while Screen::Picture or Screen::Coco is open
+int pictureNow();                  // number of the picture while Screen::Picture, Coco or Scene is open
 const char* pictureName(int i);    // below PICTURE_COUNT from PICTURES, above it the COCO pictures
 bool pictureOk();                  // the last JPEG was read and drawn
 SdTest sdTestState();
@@ -41,6 +41,26 @@ int backlight();
 static const int COCO_INTERVAL_MAX = 3600;
 void setCocoInterval(int seconds);  // 1…COCO_INTERVAL_MAX, takes effect right away, is remembered by itself
 int cocoInterval();
+
+// The scene: a figure moves over the last picture that was sent (scene.h). Times are by the board clock, 0: not yet.
+struct Move {
+  bool placed;     // x0, y0 are given; otherwise it goes on from where it stands now
+  int x0, y0, x, y;
+  uint32_t ms;     // how long the way takes, 0: it is there at once
+};
+struct SceneState {
+  uint32_t move;   // number of the move since the scene was opened, 0: nothing has moved yet
+  bool moving;
+  int x, y;
+  int64_t startedUs, finishedUs;  // the first and the last frame of this move are on the screen
+  int64_t enteredUs, leftUs;      // the camera can see a part of the figure; the figure is out of its sight again
+  uint32_t frames, drawUs;        // of this move: how many and the longest redraw
+};
+struct Figure;
+Figure* readFigure(const uint8_t* png, size_t size);  // nullptr: not a PNG or too big
+bool setFigure(Figure* f);      // takes over the figure, even if the answer is false: the screen loop is busy
+bool moveFigure(const Move& m);  // opens the scene; returns when the first frame is on the screen. false: busy or failed
+SceneState sceneState();
 
 // Log of the Measure screen: a ring in PSRAM. Frame n has been written when shownNext > n.
 struct ShownFrame {
@@ -88,6 +108,14 @@ int cpuLoad(int core);      // percent over the last second
 float chipTemp();           // °C of the die; NAN: the sensor did not answer
 const char* resetReason();  // what made the board start
 uint32_t appSize();         // bytes in flash
+
+// The pin that plays the motion sensor of the camera.
+struct Signal {
+  bool on;
+  int64_t raisedUs, loweredUs;  // by the board clock, 0: not yet
+};
+void signalFor(uint32_t ms);  // raise it for so long; if it is up already, the time starts anew. 0: lower it
+Signal signalNow();
 
 // ---------------- network and clock: net.cpp ----------------
 

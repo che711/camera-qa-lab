@@ -1,11 +1,13 @@
-// The board: firmware version, core load, temperature, reset reason.
+// The board: firmware version, core load, the signal pin, temperature, reset reason.
 #include <driver/temp_sensor.h>
 #include <esp_system.h>
+#include <esp_timer.h>
 
 #include "app.h"
+#include "pins.h"
 
 // Raise the number when you change the firmware. platformio.ini puts in the build date.
-const char FIRMWARE_VERSION[] = "1.13.0";
+const char FIRMWARE_VERSION[] = "1.14.0";
 
 #ifndef BUILD_DATE
 #define BUILD_DATE __DATE__
@@ -40,6 +42,56 @@ static void IRAM_ATTR sampleCpu() {
 
 int cpuLoad(int core) { return load[core]; }
 
+// ---------------- the signal instead of a motion sensor ----------------
+
+static SemaphoreHandle_t signalLock;
+static esp_timer_handle_t signalTimer;
+static int64_t signalEnd = 0;  // esp_timer
+static Signal signalState = {};
+
+static void lowerSignal() {
+  digitalWrite(PIN_SIGNAL, LOW);
+  if (signalState.on) signalState.loweredUs = clockUs();
+  signalState.on = false;
+}
+
+static void onSignalEnd(void*) {
+  xSemaphoreTake(signalLock, portMAX_DELAY);
+  if (esp_timer_get_time() >= signalEnd) lowerSignal();  // otherwise it was prolonged while this call was on its way
+  xSemaphoreGive(signalLock);
+}
+
+static void signalBegin() {
+  pinMode(PIN_SIGNAL, OUTPUT);
+  digitalWrite(PIN_SIGNAL, LOW);
+  signalLock = xSemaphoreCreateMutex();
+  esp_timer_create_args_t args = {};
+  args.callback = onSignalEnd;
+  args.name = "signal";
+  esp_timer_create(&args, &signalTimer);
+}
+
+void signalFor(uint32_t ms) {
+  xSemaphoreTake(signalLock, portMAX_DELAY);
+  esp_timer_stop(signalTimer);
+  signalEnd = esp_timer_get_time() + ms * 1000LL;
+  if (!ms) {
+    lowerSignal();
+  } else {
+    digitalWrite(PIN_SIGNAL, HIGH);
+    if (!signalState.on) signalState = {true, clockUs(), 0};
+    esp_timer_start_once(signalTimer, ms * 1000LL);
+  }
+  xSemaphoreGive(signalLock);
+}
+
+Signal signalNow() {
+  xSemaphoreTake(signalLock, portMAX_DELAY);
+  const Signal s = signalState;
+  xSemaphoreGive(signalLock);
+  return s;
+}
+
 // ---------------- the rest ----------------
 
 static uint32_t appBytes;
@@ -64,6 +116,7 @@ const char* resetReason() {
 }
 
 void boardBegin() {
+  signalBegin();
   appBytes = ESP.getSketchSize();  // reads the whole firmware from flash, so only once
   temp_sensor_set_config(TSENS_CONFIG_DEFAULT());
   temp_sensor_start();

@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "pins.h"
+#include "scene.h"
 #include "tag36h11.h"
 
 #if __has_include("secrets.h")
@@ -116,8 +117,36 @@ static int imagesStored() {
   return n;
 }
 
+// A time that has not come yet is null.
+static const char* usText(int64_t us, char (&text)[24]) {
+  if (!us) return "null";
+  snprintf(text, sizeof text, "%lld", (long long)us);
+  return text;
+}
+
+static uint32_t figureId = 0;  // number of the last figure since startup, 0: there is none
+
+// The figure of the scene, null on the other screens.
+static void sceneText(char* text, size_t size) {
+  const SceneState s = sceneState();
+  if (screenNow() != Screen::Scene || !s.move) {
+    strlcpy(text, "null", size);
+    return;
+  }
+  char started[24], finished[24], entered[24], left[24];
+  snprintf(text, size,
+           "{\"figure\":%lu,\"move\":%lu,\"moving\":%s,\"x\":%d,\"y\":%d,\"started_us\":%s,\"finished_us\":%s,"
+           "\"entered_us\":%s,\"left_us\":%s,\"frames\":%lu,\"draw_us\":%lu}",
+           (unsigned long)figureId, (unsigned long)s.move, s.moving ? "true" : "false", s.x, s.y,
+           usText(s.startedUs, started), usText(s.finishedUs, finished), usText(s.enteredUs, entered),
+           usText(s.leftUs, left), (unsigned long)s.frames, (unsigned long)s.drawUs);
+}
+
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[1280];
+  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[1792];
+  char scene[384], raised[24], lowered[24];
+  sceneText(scene, sizeof scene);
+  const Signal signal = signalNow();
   clockText(time, sizeof time, date, sizeof date);
   const float celsius = chipTemp();
   if (!isnan(celsius)) snprintf(temp, sizeof temp, "%.1f", celsius);
@@ -125,12 +154,13 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   const NtpState ns = ntpState();
   const Screen screen = screenNow();
   const SdTest sd = sdTestState();
-  if (screen == Screen::Picture || screen == Screen::Coco)
+  if (screen == Screen::Picture || screen == Screen::Coco || screen == Screen::Scene)
     snprintf(picture, sizeof picture, "\"%s\"", pictureName(pictureNow()));
-  if (screen == Screen::Picture && pictureNow() == SENT_PICTURE)
+  if ((screen == Screen::Picture || screen == Screen::Scene) && pictureNow() == SENT_PICTURE)
     snprintf(sent, sizeof sent, "%lu", (unsigned long)sentId());
   snprintf(json, sizeof json,
-           "{\"screen\":\"%s\",\"picture\":%s,\"sent\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
+           "{\"screen\":\"%s\",\"picture\":%s,\"sent\":%s,\"scene\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
+           "\"signal\":{\"on\":%s,\"raised_us\":%s,\"lowered_us\":%s},"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
            "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
            "\"firmware\":\"%s\",\"built\":\"%s\",\"uptime_s\":%lu,\"reset\":\"%s\","
@@ -138,7 +168,8 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
            "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
            "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
            "\"images\":%d,\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
-           SCREEN_NAMES[int(screen)], picture, sent, cocoInterval(), backlight(), time, date, (long long)clockUs(),
+           SCREEN_NAMES[int(screen)], picture, sent, scene, cocoInterval(), backlight(), signal.on ? "true" : "false",
+           usText(signal.raisedUs, raised), usText(signal.loweredUs, lowered), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
            WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
            (unsigned long)(millis() / 1000), resetReason(), cpuLoad(0), cpuLoad(1), temp, (unsigned)ESP.getFreeHeap(),
@@ -148,10 +179,11 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   return sendJson(req, json, code);
 }
 
-// The last measuring frame that is already on the display. Separate from /api/status: the page asks for it several
+// The last measuring frame that is already on the display, or the place of the figure. Separate from /api/status: the page asks for it several
 // times a second, and the answer must cost the board as little as possible.
 static esp_err_t onLive(httpd_req_t* req) {
-  char frame[176] = "null", json[288];
+  char frame[176] = "null", scene[384], json[704];
+  sceneText(scene, sizeof scene);
   const Screen screen = screenNow();
   const uint32_t next = shownNext.load(std::memory_order_acquire);
   if (screen == Screen::Measure && next) {
@@ -162,8 +194,8 @@ static esp_err_t onLive(httpd_req_t* req) {
              (unsigned long)n, (unsigned long)tag, (unsigned long long)TAG_CODES[tag], (long long)f.us,
              (unsigned long)f.drawUs, f.synced ? "true" : "false");
   }
-  snprintf(json, sizeof json, "{\"screen\":\"%s\",\"time_us\":%lld,\"measure\":%s}", SCREEN_NAMES[int(screen)],
-           (long long)clockUs(), frame);
+  snprintf(json, sizeof json, "{\"screen\":\"%s\",\"time_us\":%lld,\"measure\":%s,\"scene\":%s}",
+           SCREEN_NAMES[int(screen)], (long long)clockUs(), frame, scene);
   return sendJson(req, json);
 }
 
@@ -203,7 +235,7 @@ static esp_err_t onScreen(httpd_req_t* req) {
   char name[IMAGE_NAME_SIZE];
   if (query(req, "name", name, sizeof name)) {
     for (int i = 0; i < int(sizeof SCREEN_NAMES / sizeof SCREEN_NAMES[0]); i++)
-      if (!strcmp(name, SCREEN_NAMES[i]) && Screen(i) != Screen::Picture)
+      if (!strcmp(name, SCREEN_NAMES[i]) && Screen(i) != Screen::Picture && Screen(i) != Screen::Scene)
         return sendDone(req, showScreen(Screen(i)));
     for (int i = 0; i < PICTURE_COUNT; i++)
       if (!strcmp(name, PICTURES[i])) return sendDone(req, showScreen(Screen::Picture, i));
@@ -229,6 +261,14 @@ static esp_err_t onCocoInterval(httpd_req_t* req) {
   if (!queryNumber(req, "seconds", seconds) || seconds < 1 || seconds > COCO_INTERVAL_MAX)
     return sendError(req, "seconds: an integer from 1 to 3600\n");
   setCocoInterval(seconds);
+  return sendStatus(req);
+}
+
+static esp_err_t onSignal(httpd_req_t* req) {
+  long ms;
+  if (!queryNumber(req, "ms", ms) || ms < 0 || ms > 300000)
+    return sendError(req, "ms: an integer from 0 (lower it now) to 300000\n");
+  signalFor(ms);
   return sendStatus(req);
 }
 
@@ -292,21 +332,18 @@ static bool imageNameOk(const char* name) {
   return *name;
 }
 
-// The name and the JPEG from the request. nullptr: they did not fit, the answer is already sent, its result is in answer.
-static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp_err_t& answer) {
-  auto refuse = [&](const char* text) -> uint8_t* {
-    answer = sendError(req, text);
-    return nullptr;
-  };
-  if (!query(req, "name", name, sizeof name) || !imageNameOk(name))
-    return refuse("name: up to 31 Latin letters, digits or hyphens; screen names are taken\n");
+// The file from the request, req->content_len bytes; return the memory with free(). nullptr: it did not fit or did not come
+// whole, the answer is already sent, its result is in answer.
+static uint8_t* receiveFile(httpd_req_t* req, esp_err_t& answer) {
   const size_t size = req->content_len;
-  if (!size || size > 256 * 1024) return refuse("request body: a JPEG up to 256 KB\n");
-  uint8_t* jpg = (uint8_t*)ps_malloc(size);
-  if (!jpg) return refuse("out of memory\n");
+  uint8_t* data = size && size <= 256 * 1024 ? (uint8_t*)ps_malloc(size) : nullptr;
+  if (!data) {
+    answer = sendError(req, size && size <= 256 * 1024 ? "out of memory\n" : "request body: a file up to 256 KB\n");
+    return nullptr;
+  }
   size_t got = 0;
   for (int quiet = 0; got < size && quiet < 5;) {  // up to 10 s of silence: Wi-Fi losses
-    const int n = httpd_req_recv(req, (char*)jpg + got, size - got);
+    const int n = httpd_req_recv(req, (char*)data + got, size - got);
     if (n == HTTPD_SOCK_ERR_TIMEOUT) {
       quiet++;
     } else if (n <= 0) {
@@ -316,11 +353,23 @@ static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp
       quiet = 0;
     }
   }
-  int w = 0, h = 0;
-  if (got == size && imageSize(jpg, size, w, h) && w <= 320 && h <= 480) return jpg;
-  free(jpg);
-  if (got == size) return refuse("an ordinary (not progressive) JPEG is needed, width up to 320, height up to 480\n");
+  if (got == size) return data;
+  free(data);
   answer = ESP_FAIL;  // the connection will be closed
+  return nullptr;
+}
+
+// The name and the JPEG from the request. nullptr: as above.
+static uint8_t* receiveJpeg(httpd_req_t* req, char (&name)[IMAGE_NAME_SIZE], esp_err_t& answer) {
+  if (!query(req, "name", name, sizeof name) || !imageNameOk(name)) {
+    answer = sendError(req, "name: up to 31 Latin letters, digits or hyphens; screen names are taken\n");
+    return nullptr;
+  }
+  uint8_t* jpg = receiveFile(req, answer);
+  int w = 0, h = 0;
+  if (!jpg || (imageSize(jpg, req->content_len, w, h) && w <= 320 && h <= 480)) return jpg;
+  free(jpg);
+  answer = sendError(req, "an ordinary (not progressive) JPEG is needed, width up to 320, height up to 480\n");
   return nullptr;
 }
 
@@ -355,6 +404,48 @@ static esp_err_t onSent(httpd_req_t* req) {
   const esp_err_t err = httpd_resp_send(req, (const char*)jpg, size);
   free(jpg);
   return err;
+}
+
+// ---------------- the scene ----------------
+
+static uint8_t* figurePng = nullptr;  // the file as it was sent: for the live view on the page
+static size_t figureSize = 0;
+
+// The figure for the next moves. It is not on the screen until it moves.
+static esp_err_t onFigure(httpd_req_t* req) {
+  esp_err_t answer;
+  uint8_t* png = receiveFile(req, answer);
+  if (!png) return answer;
+  Figure* figure = readFigure(png, req->content_len);
+  if (!figure) {
+    free(png);
+    return sendError(req, "a PNG is needed, width up to 320, height up to 368\n");
+  }
+  free(figurePng);
+  figurePng = png;
+  figureSize = req->content_len;
+  figureId++;
+  return sendDone(req, setFigure(figure));
+}
+
+static esp_err_t onFigureFile(httpd_req_t* req) {
+  if (!figurePng) return sendError(req, "no figure has been sent yet\n");
+  httpd_resp_set_type(req, "image/png");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  return httpd_resp_send(req, (const char*)figurePng, figureSize);
+}
+
+static esp_err_t onMove(httpd_req_t* req) {
+  long x, y, ms, x0 = 0, y0 = 0;
+  auto inside = [](long v) { return v >= -1000 && v <= 1000; };
+  const bool from = queryNumber(req, "from_x", x0) && queryNumber(req, "from_y", y0);
+  if (!queryNumber(req, "x", x) || !queryNumber(req, "y", y) || !queryNumber(req, "ms", ms) || ms < 0 || ms > 600000 ||
+      !inside(x) || !inside(y) || !inside(x0) || !inside(y0))
+    return sendError(req, "x, y: where to, ms: how long, from 0 to 600000; from_x, from_y: where from, if not from its place\n");
+  if (!sentId()) return sendError(req, "send the background first: /api/show\n");
+  if (!figureId) return sendError(req, "send the figure first: /api/figure\n");
+  if (!from && !sceneState().move) return sendError(req, "the figure is not on the screen yet: from_x and from_y are needed\n");
+  return sendDone(req, moveFigure({from, int(x0), int(y0), int(x), int(y), uint32_t(ms)}));
 }
 
 static esp_err_t onImageRemove(httpd_req_t* req) {
@@ -401,7 +492,7 @@ static void httpBegin() {
   cfg.core_id = 0;  // the Measure screen is drawn on core 1
   cfg.stack_size = 8192;
   cfg.max_open_sockets = 8;
-  cfg.max_uri_handlers = 16;
+  cfg.max_uri_handlers = 20;
   cfg.lru_purge_enable = true;  // no room: close the oldest connection instead of refusing the new one
   cfg.recv_wait_timeout = 2;
   cfg.send_wait_timeout = 3;
@@ -424,6 +515,10 @@ static void httpBegin() {
       {"/api/image", HTTP_DELETE, onImageRemove, nullptr},
       {"/api/show", HTTP_POST, onShow, nullptr},
       {"/api/show", HTTP_GET, onSent, nullptr},
+      {"/api/figure", HTTP_POST, onFigure, nullptr},
+      {"/api/figure", HTTP_GET, onFigureFile, nullptr},
+      {"/api/move", HTTP_POST, onMove, nullptr},
+      {"/api/signal", HTTP_POST, onSignal, nullptr},
       {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
       {"/api/restart", HTTP_POST, onRestart, nullptr},
   };

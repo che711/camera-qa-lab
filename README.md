@@ -21,7 +21,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.3 | check the same model on the camera |
 | v0.4 | make a report: may the new model be released |
 | v0.5 | check that the camera survives failures during an update |
-| v0.6 | the camera guards a room: an alarm on motion and a person |
+| v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
 | v0.7 | make the camera ready for production |
 
 Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
@@ -37,8 +37,32 @@ Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent 
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
-| **v0.6** The camera on guard | on the stand the alarm goes off for everyone who comes in and stays silent for a person who does not move and for motion without people; after a power loss the camera is on guard again; the false alarms of a week in a room with a motion sensor are counted | later |
+| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the false alarms of a week in a room with a motion sensor are counted | later |
 | **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
+
+### The plan for v0.6: the camera on guard
+
+The camera already looks for people by itself and can sound an alarm and record to a card. What is missing is finding motion, a motion sensor and the rule that puts it all together:
+
+| When | What starts the alarm | Why |
+|---|---|---|
+| it is light | motion **inside the box** of a person, a car or an animal | the model alone is sometimes wrong: in the tests it took a jacket for a person. A jacket does not move by itself |
+| it is dark | the HC-SR501 motion sensor alone | the camera sees nothing in the dark, and the sensor feels warm bodies that move. Who it is stays unknown |
+
+For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
+
+- **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
+- **The HC-SR501 sensor** is a part of the firmware: its output goes to GPIO22 of the camera, and a setting says whether there is a sensor. The camera gets a new front part with the sensor next to the lens.
+- **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. [How to run it](#quick-start).
+
+| Step | State |
+|---|---|
+| 1. The TestCard: a moving figure and the signal of the sensor | written, firmware 1.14.0, not checked on the board yet |
+| 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
+| 3. The camera firmware: motion, the sensor, the alarm, settings | later |
+| 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
+| 5. The real sensor for a week in a room: counting false alarms | later |
+| 6. The new front part of the case | later |
 
 ## How it works
 
@@ -91,6 +115,7 @@ stand/common/    shared code: results format, netem profiles
 stand/video/     the video check: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
 stand/detection/ the model check: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
 stand/events/    the camera reports people by itself: receiving its events over a bad network, and the same with the model on the computer
+stand/guard/     for v0.6: a figure that moves over a room on the TestCard, and the signal of a motion sensor
                  later ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
@@ -443,6 +468,15 @@ Show pictures from the computer on the TestCard without saving them on the board
 .venv/bin/python -m stand.detection.show ml/data/coco    # a folder or files
 ```
 
+Move a person, a car or an animal over a photo of a room, so that only the figure changes and not the whole picture. Needs the TestCard firmware 1.14.0 and `make data` once:
+
+```bash
+.venv/bin/python -m stand.guard.scene                    # a person walks through a bedroom in 4 seconds
+.venv/bin/python -m stand.guard.scene --figure 80666     # the same for a cat; the number is a photo from COCO val2017
+.venv/bin/python -m stand.guard.scene --stop 5           # comes in, stands for 5 seconds, leaves
+.venv/bin/python -m stand.guard.scene --signal 3         # only the signal of the motion sensor, 3 seconds
+```
+
 Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
 
 ```bash
@@ -503,6 +537,18 @@ cp src/secrets.example.h src/secrets.h
 pio run -e s3 -t upload        # the first time by cable
 pio run -e s3_ota -t upload    # after that over Wi-Fi
 ```
+
+Since 1.14.0 the TestCard can move a figure over a picture by itself and play a motion sensor:
+
+```bash
+curl -X POST --data-binary @room.jpg "http://tcard.local/api/show?name=room"    # the background, a JPEG, up to 320×480
+curl -X POST --data-binary @figure.png http://tcard.local/api/figure            # the figure, a PNG with transparency, up to 320×368
+curl -X POST "http://tcard.local/api/move?from_x=-100&from_y=100&x=320&y=100&ms=4000"
+curl http://tcard.local/api/live                                                # scene: where the figure is, when it came into sight and left
+curl -X POST "http://tcard.local/api/signal?ms=3000"                            # 3.3 V on GPIO4 for 3 seconds
+```
+
+`x` and `y` are the left top corner of the figure, in pixels of the part of the screen that the camera sees, 320×368. Without `from_x` and `from_y` the figure goes on from where it stands. For the signal connect GPIO4 of the TestCard to GPIO22 of the camera and GND to GND, and disconnect the real sensor. The camera firmware does not read GPIO22 yet.
 
 **Camera**, needs ESP-IDF v6.1.1. Plug the cable into the "USB TO UART" connector.
 

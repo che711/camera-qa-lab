@@ -297,10 +297,11 @@ const COMMANDS = [
     'Pictures': PICTURES}],
   ['control', 'Change the brightness', 'From 1 to 100 %', 'POST', 'brightness?percent=', 50, 100],
   ['control', 'Change the COCO photo', 'Every so many seconds, up to 3600', 'POST', 'coco_interval?seconds=', 5, 3600],
+  ['control', 'Motion sensor signal', 'GPIO4 is up for so many milliseconds, up to 300000', 'POST', 'signal?ms=', 3000, 300000],
   ['control', 'Test the SD card', 'The result is in the board state', 'POST', 'sd_test'],
   ['control', 'Restart', 'Comes back in a few seconds', 'POST', 'restart'],
   ['data', 'Board state', 'Screen, brightness, time, resources', 'GET', 'status'],
-  ['data', 'Frame on the screen', 'The tag that is visible now', 'GET', 'live'],
+  ['data', 'Frame on the screen', 'The tag that is visible now or the place of the moving figure', 'GET', 'live'],
   ['data', 'Frame log', 'When each frame was shown', 'GET', 'frames?from=0&limit=1000'],
 ];
 COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
@@ -595,6 +596,7 @@ const THINGS = ['cat', 'dog', 'car', 'person'];
 const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];  // on the tile
 let photos = new Map(), photosShown = -1;  // name -> picture for the live view
 let sent = {};  // sent from the computer: the board keeps only the last one, each has its own number
+let figure = {};  // the same for the figure of the scene
 function photoTitle(name) {
   const things = name.split('-').filter(part => THINGS.includes(part)).join(', ');
   return things ? things[0].toUpperCase() + things.slice(1) : name;
@@ -632,6 +634,22 @@ function showPhoto(s) {
   lcd.translate(h <= 368 ? TOP + (368 - h >> 1) : 480 - h >> 1, (320 - w >> 1) + w);
   lcd.rotate(-Math.PI / 2);
   lcd.drawImage(img, 0, 0);
+  lcd.restore();
+}
+// The figure over the photo, as drawScene() in the firmware: x and y are from the left top corner of what the camera sees.
+function showFigure({figure: id, x, y}) {
+  if (figure.id !== id) {
+    figure = {id, img: Object.assign(new Image(), {src: '/api/figure?id=' + id})};
+    figure.img.onload = () => { if (last && last.scene) showView(last); };
+  }
+  if (!figure.img.naturalWidth) return;  // still loading
+  lcd.save();
+  lcd.beginPath();
+  lcd.rect(TOP, 0, 368, 320);
+  lcd.clip();
+  lcd.translate(TOP + y, 320 - x);
+  lcd.rotate(-Math.PI / 2);
+  lcd.drawImage(figure.img, 0, 0);
   lcd.restore();
 }
 
@@ -718,26 +736,31 @@ function showView(s) {
   // Measure and calibration do not close from a press here: an accidental click would break off a measurement.
   areas = [];
   turnScreen(s.screen);
-  if (!s.sent) sent = {};  // after a restart of the board the numbers start over
+  if (!s.sent) sent = figure = {};  // after a restart of the board the numbers start over
   if (s.screen === 'coco' || s.sent) area(0, 0, 480, 320, () => openScreen('menu'));
   else if (s.screen === 'picture') { area(0, 160, 480, 160, () => turn(name, -1)); area(0, 0, 480, 160, () => turn(name, 1)); }
   if (!measuring) {
     setPause(false);
     $('decode').hidden = true;
     if (DRAW[name]) DRAW[name](s); else if (ABOUT[name]) box('#000'); else showPhoto(s);
+    if (s.scene) showFigure(s.scene);
     look(name === 'gradients' || !ABOUT[name]);
   }
   $('pause').hidden = !measuring;
   [$('liveName').textContent, $('liveAbout').textContent] =
-    ABOUT[name] || [photoTitle(name), s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`];
+    ABOUT[name] || [photoTitle(name), s.scene ? 'A figure moves over a picture sent from the computer' : s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`];
 }
-// The tag changes 20 times a second, the page shows about five of those frames, each of them real.
+// The tag changes and the figure moves 20 times a second, the page shows about five of those frames, each of them real.
 // A collapsed block and a hidden tab do not ask the board.
 (async function watch() {
-  const on = last && last.screen === 'measure' && $('view').open && !paused && !document.hidden;
+  const moves = last && last.scene && last.scene.moving;
+  const on = last && (last.screen === 'measure' || moves) && $('view').open && !paused && !document.hidden;
   if (on) {
-    try { const s = await request('live'); if (s.measure && !paused && last.screen === 'measure') showFrame(s.measure); }
-    catch (e) { /* the connection is checked by poll */ }
+    try {
+      const s = await request('live');
+      if (s.measure && !paused && last.screen === 'measure') showFrame(s.measure);
+      if (s.scene && last.scene) showView(last = {...last, scene: s.scene});
+    } catch (e) { /* the connection is checked by poll */ }
   }
   setTimeout(watch, on ? 150 : 250);
 })();
