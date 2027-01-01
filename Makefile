@@ -19,7 +19,7 @@ ALLURE         := .tools/allure-$(ALLURE_VERSION)/bin/allure
 ALLURE_DATA    := $(if $(RUN),$(RUN)/allure,out/allure-hil)
 
 .DEFAULT_GOAL := help
-.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco data model-data model-pc model-chip model-camera history firmware clean
+.PHONY: help install lint fmt test check mediamtx demo hil hil-camera report site coco guard data model-data model-pc model-chip model-camera history firmware clean
 
 help:  ## list the targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -90,6 +90,9 @@ $(ALLURE):
 
 coco: install  ## upload the COCO pictures to the TestCard
 	$(BIN)/python -m stand.detection.coco
+
+guard: install  ## upload the scenes of the Guard screen to the TestCard: rooms and who comes into them
+	$(BIN)/python -m stand.guard.pictures
 
 data: install  ## download COCO pictures with boxes to datasets/coco, 1.2 GB, about 7 minutes
 	$(BIN)/python -m stand.detection.dataset

@@ -49,6 +49,12 @@
 #define PIN_SD_SCK    39   // SD_SCK
 #endif
 
+// ---------- A signal for the camera instead of its motion sensor ----------
+// 3.3 V while it is on, like the output of an HC-SR501. To GPIO22 of the P4 camera, the ground of the boards is common.
+#ifndef PIN_SIGNAL
+#define PIN_SIGNAL    4
+#endif
+
 // ---------- Settings ----------
 #ifndef LCD_SPI_FREQ
 #define LCD_SPI_FREQ  27000000  // 27 MHz is reliable on Dupont wires; on short ones 40000000
@@ -68,12 +74,18 @@
 #ifndef COCO_INTERVAL_S
 #define COCO_INTERVAL_S 5       // seconds per COCO picture, until the interval is changed over HTTP
 #endif
+#ifndef GUARD_INTERVAL_S
+#define GUARD_INTERVAL_S 10     // seconds of quiet before somebody comes in, until the pause is changed on the page or over HTTP
+#endif
 #ifndef TIME_ZONE
 #define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // clock of the web page: Europe/Warsaw (POSIX TZ)
 #endif
 #ifndef MEASURE_PERIOD_MS
 #define MEASURE_PERIOD_MS 50    // frame of the measuring screen: 20 a second, fewer than camera frames (30),
 #endif                          // so that every number gets into the recording
+#ifndef SCENE_PERIOD_MS
+#define SCENE_PERIOD_MS 50      // frame of a moving figure; a figure over half of the screen takes about as long to draw
+#endif
 #ifndef OTA_HOSTNAME
 #define OTA_HOSTNAME  "tcard"   // address tcard.local; the network is in src/secrets.h
 #endif

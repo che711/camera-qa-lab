@@ -1,17 +1,20 @@
 // TestCard: a screen that is the picture source for the camera. ESP32-S3 + 3.5" ILI9488 (SPI) + XPT2046 + microSD.
 // The measuring screen (an AprilTag with the frame number and the time it was shown), still pictures for
-// setting up the camera, brightness and a board test. All of it is also available over HTTP, see net.cpp.
+// setting up the camera, a figure that moves over a picture, a check of a camera on guard, brightness and a board test. All of it
+// is also available over HTTP, see net.cpp.
 //
 // The screen loop never waits for a touch: every pass takes commands from the network, so any screen can be left
 // from the browser. Only this loop draws on the display (and the Measure task, while it is alive).
 #include <Arduino.h>
 #include <SD.h>
 #include <SPI.h>
+#include <lgfx/utility/lgfx_pngle.h>
 
 #include "app.h"
 #include "camera_view.h"
 #include "lgfx_setup.h"
 #include "pins.h"
+#include "scene.h"
 #include "tag36h11.h"
 
 static LGFX lcd;
@@ -45,10 +48,13 @@ static void openScreen(Screen next, int pic = 0, bool label = false);
 // ---------------- commands from the network ----------------
 
 struct Command {
-  enum Type : uint8_t { Show, TestSd, Restart } type;
+  enum Type : uint8_t { Show, TestSd, Restart, SetFigure, MoveFigure, GuardScene } type;
   Screen screen;
   int picture;
   uint32_t id;
+  Figure* figure;
+  Move move;
+  bool repeat;
 };
 static QueueHandle_t commands;
 static std::atomic<uint32_t> commandDone{0};  // number of the last one that was carried out
@@ -60,15 +66,24 @@ static uint32_t sendCommand(Command c) {
   return xQueueSend(commands, &c, 0) == pdTRUE ? ++lastId : 0;
 }
 
-bool showScreen(Screen next, int pic) {
-  const uint32_t id = sendCommand({Command::Show, next, pic, 0});
+// id: 0 if the command was not accepted.
+static bool waitDone(uint32_t id) {
   if (!id) return false;
   for (const uint32_t t0 = millis(); int32_t(commandDone - id) < 0; delay(5))
     if (millis() - t0 > 2000) return false;
   return true;
 }
 
+bool showScreen(Screen next, int pic) { return waitDone(sendCommand({Command::Show, next, pic, 0})); }
+
 void requestRestart() { sendCommand({Command::Restart, Screen::Menu, 0, 0}); }
+
+bool showGuardScene(int i, bool repeat) {
+  Command c = {Command::GuardScene};
+  c.picture = i;
+  c.repeat = repeat;
+  return waitDone(sendCommand(c));
+}
 
 // ---------------- backlight ----------------
 
@@ -152,10 +167,10 @@ static void textLine(int y, uint16_t color, const String& text, const lgfx::IFon
   lcd.setTextPadding(0);
 }
 
-// ---------------- menu: four tiles and brightness ----------------
+// ---------------- menu: five tiles and brightness ----------------
 
 static struct MenuLayout {
-  Button measure, pictures, coco, service, minus, plus;
+  Button measure, pictures, coco, guard, service, minus, plus;
   int16_t barX, barY, barW, barH;
 } menu;
 static int menuBrightness;  // what is drawn on the bar
@@ -172,11 +187,12 @@ static void drawBrightness() {
 
 static void drawMenu() {
   const int16_t W = lcd.width(), m = 10, bw = 60, bh = 54, by = VIEW_TOP + VIEW_H - bh - 18;
-  const int16_t tw = (W - 3 * m) / 2, th = 100, x2 = 2 * m + tw, y1 = VIEW_TOP + HDR_H + m, y2 = y1 + th + m;
+  const int16_t tw = (W - 3 * m) / 2, th = 65, x2 = 2 * m + tw, y1 = VIEW_TOP + HDR_H + m, y2 = y1 + th + m, y3 = y2 + th + m;
   menu.measure = {m, y1, tw, th, "Measure", BTN_BLUE};
   menu.pictures = {x2, y1, tw, th, "Pictures", 0x03A0};
   menu.coco = {m, y2, tw, th, "COCO", BTN_PURPLE};
-  menu.service = {x2, y2, tw, th, "Service", 0x630C};
+  menu.guard = {x2, y2, tw, th, "Guard", 0xA145};
+  menu.service = {m, y3, int16_t(W - 2 * m), th, "Service", 0x630C};
   menu.minus = {m, by, bw, bh, "-", BTN_GREY};
   menu.plus = {int16_t(W - m - bw), by, bw, bh, "+", BTN_GREY};
   menu.barX = 2 * m + bw;
@@ -184,7 +200,8 @@ static void drawMenu() {
   menu.barW = W - 2 * menu.barX;
   menu.barH = bh;
   header("Test card");
-  for (const Button* b : {&menu.measure, &menu.pictures, &menu.coco, &menu.service, &menu.minus, &menu.plus}) drawButton(*b);
+  for (const Button* b : {&menu.measure, &menu.pictures, &menu.coco, &menu.guard, &menu.service, &menu.minus, &menu.plus})
+    drawButton(*b);
   drawBrightness();
 }
 
@@ -212,6 +229,7 @@ static void tickMenu(const Touch& t, bool opened) {
     if (menu.measure.hit(t)) return openScreen(Screen::Measure);
     if (menu.pictures.hit(t)) return openScreen(Screen::Picture, 0, true);
     if (menu.coco.hit(t)) return openScreen(Screen::Coco);
+    if (menu.guard.hit(t)) return openScreen(Screen::Guard);
     if (menu.service.hit(t)) return openScreen(Screen::Service);
     dragging = t.y >= menu.barY && t.x >= menu.barX && t.x < menu.barX + menu.barW;
   }
@@ -229,18 +247,25 @@ static void tickMenu(const Touch& t, bool opened) {
 
 // ---------------- pictures ----------------
 
+static bool readJpeg(LGFX_Sprite& image, const uint8_t* jpg, size_t size, int& w, int& h) {
+  image.setPsram(true);
+  image.setColorDepth(24);
+  return jpg && imageSize(jpg, size, w, h) && image.createSprite(w, h) && image.drawJpg(jpg, size);
+}
+
+// Where a picture of this height starts on the screen. One that is higher than the visible part is in the middle of the screen.
+static int jpegLeft(int h) { return h <= VIEW_H ? VIEW_TOP + (VIEW_H - h) / 2 : (lcd.width() - h) / 2; }
+
 // A JPEG in the middle of the visible part, in the colors that the camera will see. The top of the picture is on the left:
 // so it is level in the camera's frame.
 // false: could not be read.
 static bool drawJpeg(const uint8_t* jpg, size_t size) {
   int w = 0, h = 0;
   LGFX_Sprite image;
-  image.setPsram(true);
-  image.setColorDepth(24);
-  const bool ok = jpg && imageSize(jpg, size, w, h) && image.createSprite(w, h) && image.drawJpg(jpg, size);
+  const bool ok = readJpeg(image, jpg, size, w, h);
   lcd.fillScreen(TFT_BLACK);
   if (!ok) return false;
-  const int left = h <= VIEW_H ? VIEW_TOP + (VIEW_H - h) / 2 : (lcd.width() - h) / 2, top = (lcd.height() - w) / 2;
+  const int left = jpegLeft(h), top = (lcd.height() - w) / 2;
   static lgfx::bgr888_t line[480];
   lcd.startWrite();
   for (int y = 0; y < w; y++) {  // a row of the screen is a column of the picture, starting from the right one
@@ -256,8 +281,10 @@ static bool drawJpeg(const uint8_t* jpg, size_t size) {
 }
 
 // A COCO picture from the board's memory or one sent over the network.
+static uint32_t sentDrawn = 0;  // number of the sent picture that was drawn last
 static void drawImage(int i) {
   size_t size = 0;
+  if (i == SENT_PICTURE) sentDrawn = sentId();
   uint8_t* jpg = i == SENT_PICTURE ? loadSent(size) : loadImage(i - PICTURE_COUNT, size);
   jpegOk = drawJpeg(jpg, size);
   free(jpg);
@@ -343,12 +370,15 @@ static void drawPicture(int i, bool label) {
   lcd.setRotation(LCD_ROTATION);
 }
 
+static int touchStep(const Touch& t) {  // 1: on the right half of the upright screen, -1: on the left one
+  return (LCD_ROTATION & 1 ? t.y >= lcd.height() / 2 : t.x < lcd.width() / 2) ? -1 : 1;
+}
+
 // A touch on the right is the next one, on the left the previous one, past the ends is the menu. A sent one is single, nothing to page through.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
   if (picture == SENT_PICTURE) return openScreen(Screen::Menu);
-  const bool left = LCD_ROTATION & 1 ? t.y >= lcd.height() / 2 : t.x < lcd.width() / 2;  // on the upright screen
-  const int step = left ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
+  const int step = touchStep(t), first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
   const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
   int next = picture + step;
   while (next >= first && next < end && !*pictureName(next)) next += step;  // deleted
@@ -385,6 +415,343 @@ static void tickCoco(const Touch& t, bool opened) {
   drawPicture(next, false);
   picture = next;
   shownAt = millis();
+}
+
+// ---------------- the scene: a figure over a still background ----------------
+
+static struct {
+  Figure* figure;    // the one that moves now: sentFigure or the one of the Guard screen
+  Figure* sentFigure;
+  uint8_t* room;     // the background in its own colors, see scene.h
+  uint32_t roomId;   // number of the sent picture that it was made from, 0: it is a room of the Guard screen
+  bool placed;       // the figure has a place: it is at state.x, state.y
+  Move move;
+  int64_t start;     // esp_timer, the beginning of the move
+  uint32_t drawnAt;  // millis, when the last frame was begun
+} scene;
+
+static SceneState sceneShared;
+static portMUX_TYPE sceneMux = portMUX_INITIALIZER_UNLOCKED;  // written by the screen loop, read by the HTTP server task
+SceneState sceneState() {
+  portENTER_CRITICAL(&sceneMux);
+  const SceneState s = sceneShared;
+  portEXIT_CRITICAL(&sceneMux);
+  return s;
+}
+static void setSceneState(const SceneState& s) {
+  portENTER_CRITICAL(&sceneMux);
+  sceneShared = s;
+  portEXIT_CRITICAL(&sceneMux);
+}
+
+static void freeFigure(Figure* f) {
+  if (!f) return;
+  free(f->argb);
+  delete f;
+}
+
+struct PngInput {
+  const uint8_t *data, *end;
+  Figure* figure;
+};
+
+Figure* readFigure(const uint8_t* png, size_t size) {
+  Figure* f = new Figure{};
+  PngInput in = {png, png + size, f};
+  pngle_t* decoder = lgfx_pngle_new();
+  auto read = [](void* user, uint8_t* buf, uint32_t len) -> uint32_t {  // buf: nullptr to skip
+    PngInput* in = (PngInput*)user;
+    len = min(len, uint32_t(in->end - in->data));
+    if (buf) memcpy(buf, in->data, len);
+    in->data += len;
+    return len;
+  };
+  auto draw = [](void* user, uint32_t x, uint32_t y, uint_fast8_t step, size_t len, const uint8_t* argb) {
+    const Figure& f = *((PngInput*)user)->figure;
+    for (; len && x < uint32_t(f.w) && y < uint32_t(f.h); len--, x += step, argb += 4)
+      memcpy(f.argb + 4 * ((f.w - 1 - x) * f.h + y), argb, 4);
+  };
+  bool ok = decoder && lgfx_pngle_prepare(decoder, read, &in) >= 0;
+  if (ok) {
+    const uint32_t w = lgfx_pngle_get_width(decoder), h = lgfx_pngle_get_height(decoder);
+    ok = w > 0 && h > 0 && w <= uint32_t(SCENE_W) && h <= uint32_t(SCENE_H);
+    if (ok) {
+      f->w = w;
+      f->h = h;
+      f->argb = (uint8_t*)ps_calloc(w * h, 4);
+      ok = f->argb && lgfx_pngle_decomp(decoder, draw) >= 0;
+    }
+  }
+  if (decoder) lgfx_pngle_destroy(decoder);
+  if (ok) return f;
+  freeFigure(f);
+  return nullptr;
+}
+
+bool setFigure(Figure* f) {
+  Command c = {Command::SetFigure};
+  c.figure = f;
+  const uint32_t id = sendCommand(c);
+  if (!id) freeFigure(f);
+  return waitDone(id);
+}
+
+static std::atomic<bool> moveOk{false};
+bool moveFigure(const Move& m) {
+  Command c = {Command::MoveFigure};
+  c.move = m;
+  return waitDone(sendCommand(c)) && moveOk;
+}
+
+// The rows in which a was or b is. nullptr: no figure there.
+static void drawScene(const Figure* a, int ax, int ay, const Figure* b, int bx, int by, bool everything = false) {
+  alignas(4) static lgfx::bgr888_t lines[2][SCENE_H];  // one is on its way to the display while the other is being calculated
+  lcd.startWrite();
+  for (int row = 0, k = 0; row < SCENE_W; row++) {
+    const Span s = everything ? Span{0, SCENE_H} : together(figureSpan(a, ax, ay, row), figureSpan(b, bx, by, row));
+    if (s.empty()) continue;
+    lgfx::bgr888_t* line = lines[k ^= 1];
+    sceneRow(scene.room, b, bx, by, row, s, (uint8_t*)line);
+    for (int i = 0; i < s.to - s.from; i++) {
+      const uint32_t c = cameraColor(VIEW_TOP + s.from + i, line[i].r, line[i].g, line[i].b);
+      line[i] = lgfx::bgr888_t(uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c));
+    }
+    lcd.waitDMA();
+    lcd.pushImageDMA(VIEW_TOP + s.from, row, s.to - s.from, 1, line);
+  }
+  lcd.endWrite();
+  lcd.waitDMA();
+}
+
+// The JPEG becomes the background; frees its memory. false: could not be read, the old background stays.
+static bool setRoom(uint8_t* jpg, size_t size, uint32_t id) {
+  if (!scene.room) scene.room = (uint8_t*)ps_malloc(3 * SCENE_W * SCENE_H);
+  int w = 0, h = 0;
+  LGFX_Sprite image;
+  const bool ok = scene.room && readJpeg(image, jpg, size, w, h);
+  free(jpg);
+  if (!ok) return false;
+  memset(scene.room, 0, 3 * SCENE_W * SCENE_H);
+  const int left = jpegLeft(h) - VIEW_TOP, top = (SCENE_W - w) / 2, cut = max(0, -left);
+  for (int y = 0; y < w; y++)  // as in drawJpeg
+    image.readRectRGB(w - 1 - y, cut, 1, min(h - cut, SCENE_H - max(0, left)),
+                      (lgfx::bgr888_t*)(scene.room + 3 * ((top + y) * SCENE_H + max(0, left))));
+  scene.roomId = id;
+  return true;
+}
+
+// The last picture that was sent becomes the background.
+static bool loadRoom() {
+  const uint32_t id = sentId();
+  if (scene.room && scene.roomId == id) return true;
+  size_t size = 0;
+  uint8_t* jpg = loadSent(size);
+  return setRoom(jpg, size, id);
+}
+
+// One frame of the move: the figure goes to the place where it must be by now.
+static void stepScene() {
+  scene.drawnAt = millis();  // from the beginning: the period includes the drawing
+  SceneState s = sceneState();
+  const uint32_t t0 = micros(), passed = (esp_timer_get_time() - scene.start) / 1000;
+  const bool wasThere = scene.placed && figureInView(*scene.figure, s.x, s.y);
+  const int x = onTheWay(scene.move.x0, scene.move.x, passed, scene.move.ms);
+  const int y = onTheWay(scene.move.y0, scene.move.y, passed, scene.move.ms);
+  drawScene(scene.placed ? scene.figure : nullptr, s.x, s.y, scene.figure, x, y);
+  scene.placed = true;
+
+  const int64_t us = clockUs();  // the figure is already on the screen
+  s.x = x;
+  s.y = y;
+  if (!s.frames++) s.startedUs = us;
+  s.drawUs = max(s.drawUs, uint32_t(micros() - t0));
+  const bool there = figureInView(*scene.figure, x, y);
+  if (there && !wasThere) {
+    s.enteredUs = us;
+    s.leftUs = 0;
+  }
+  if (!there && wasThere) s.leftUs = us;
+  s.moving = passed < scene.move.ms;
+  if (!s.moving) s.finishedUs = us;
+  setSceneState(s);
+}
+
+static void takeFigure(Figure* f) {
+  if (screen == Screen::Scene && scene.placed) {  // the old one leaves the screen
+    const SceneState s = sceneState();
+    drawScene(scene.figure, s.x, s.y, nullptr, 0, 0);
+    setSceneState({});
+    scene.placed = false;
+  }
+  freeFigure(scene.sentFigure);
+  scene.sentFigure = f;
+}
+
+static void beginMove(const Move& m) {
+  SceneState s = sceneState();
+  s.move++;
+  s.moving = true;
+  s.startedUs = s.finishedUs = 0;
+  s.frames = s.drawUs = 0;
+  setSceneState(s);
+  scene.move = m;
+  scene.start = esp_timer_get_time();
+  stepScene();
+}
+
+static bool startMove(Move m) {
+  if (!scene.sentFigure || (!m.placed && (screen != Screen::Scene || !scene.placed)) || !loadRoom()) return false;
+  openScreen(Screen::Scene, SENT_PICTURE);
+  scene.figure = scene.sentFigure;
+  if (!m.placed) {
+    const SceneState s = sceneState();
+    m.x0 = s.x;
+    m.y0 = s.y;
+  }
+  beginMove(m);
+  return true;
+}
+
+// The way depends on the time and not on the number of frames: a slow redraw does not make the figure slower.
+static void tickScene(const Touch& t) {
+  if (t.pressed) return openScreen(Screen::Menu);
+  if (sceneState().moving && millis() - scene.drawnAt >= SCENE_PERIOD_MS) stepScene();
+}
+
+// ---------------- the Guard screen: somebody comes into an empty room ----------------
+// To check a camera that is on guard without a computer: it must raise the alarm at every visit and keep silent in between.
+// A circle: every scene of the pack and then darkness, where the camera has only the signal of the motion sensor. Or one of them
+// again and again. A touch turns the scenes over like the pictures.
+
+static const uint32_t GUARD_WAY_MS = 6000, GUARD_AFTER_MS = 3000;  // from edge to edge; then the empty room, no longer than the pause
+static const int GUARD_FLOOR = SCENE_H - 10;                       // they walk along this line
+
+static std::atomic<int> guardSeconds{GUARD_INTERVAL_S};
+int guardInterval() { return guardSeconds; }
+
+void setGuardInterval(int seconds) {
+  if (seconds == guardSeconds) return;
+  guardSeconds = seconds;
+  prefs.putUShort("guard", seconds);
+}
+
+static struct {
+  uint32_t pack;
+  int scenes;
+  Figure* figure;
+  int first;                    // the scene to open the screen with
+  std::atomic<int> scene;
+  std::atomic<bool> repeat;
+  std::atomic<bool> came;       // they have already come in, the time is counted from that moment
+  std::atomic<uint32_t> since;  // millis
+} guard;
+
+GuardState guardState() {
+  const uint32_t passed = millis() - guard.since, wait = guardInterval() * 1000u;
+  const bool came = guard.came;
+  return {guard.scene, came && passed < GUARD_WAY_MS, came || passed >= wait ? 0 : wait - passed, guard.pack,
+          guard.repeat};
+}
+
+// Above the part that the camera sees, so it gets the clean scene. Changes only together with the scene.
+static void guardText() {
+  char who[PACK_NAME];
+  const bool dark = !guardName(guard.scene, who, sizeof who);
+  if (dark) strlcpy(who, "somebody", sizeof who);
+  lcd.setRotation(UPRIGHT);
+  textLine(14, TFT_LIGHTGREY, guard.came ? "Alarm expected now" : dark ? "Dark and quiet: no alarm" : "Nobody here: no alarm");
+  textLine(38, TFT_LIGHTGREY, String(guard.came ? "Now: " : "Next: ") + who + (dark ? ", only the sensor" : ""));
+  lcd.setTextDatum(textdatum_t::top_center);  // below what the camera sees
+  lcd.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  lcd.setTextPadding(200);
+  lcd.drawString(String("<   ") + (guard.scene + 1) + " / " + (guard.scenes + 1) + "   >", lcd.width() / 2, VIEW_TOP + VIEW_H + 6);
+  lcd.setTextPadding(0);
+  lcd.setRotation(LCD_ROTATION);
+}
+
+static void waitForGuest() {
+  scene.placed = false;
+  setSceneState({});
+  guard.came = false;
+  guard.since = millis();
+  guardText();
+}
+
+// The next room, still empty. There is no black screen in between: for the camera everything changes once, as with the light.
+static void openGuardScene(int i) {
+  freeFigure(guard.figure);
+  guard.figure = nullptr;
+  size_t roomSize = 0, figureSize = 0;
+  uint8_t *room = guardFile(i, false, roomSize), *png = guardFile(i, true, figureSize);
+  if (png) guard.figure = readFigure(png, figureSize);
+  free(png);
+  if (setRoom(room, roomSize, 0)) drawScene(nullptr, 0, 0, nullptr, 0, 0, true);
+  else lcd.fillRect(VIEW_TOP, 0, VIEW_H, lcd.height(), TFT_BLACK);
+  guard.scene = i;
+  waitForGuest();
+}
+
+static void startGuard() {
+  lcd.fillScreen(TFT_BLACK);
+  guard.pack = guardPack();
+  guard.scenes = guardScenes();
+  guard.repeat = false;
+  const int first = guard.first <= guard.scenes ? guard.first : 0;
+  guard.first = 0;
+  if (guard.scenes) return openGuardScene(first);
+  lcd.setRotation(UPRIGHT);
+  lcd.setFont(&fonts::FreeSans9pt7b);
+  lcd.setTextDatum(textdatum_t::middle_center);
+  lcd.setTextColor(TFT_WHITE);
+  lcd.drawString("No scenes yet", lcd.width() / 2, VIEW_MID - 12);
+  lcd.drawString("On the computer: make guard", lcd.width() / 2, VIEW_MID + 12);
+  lcd.setRotation(LCD_ROTATION);
+}
+
+static void switchGuardScene(int i) {
+  signalFor(0);  // the visit is cut short
+  openGuardScene(i);
+}
+
+// A command from the network, see showGuardScene().
+static void setGuardScene(int i, bool repeat) {
+  if (screen != Screen::Guard) {
+    guard.first = max(i, 0);
+    openScreen(Screen::Guard);
+  } else if (i >= 0 && i <= guard.scenes && guard.scenes) {
+    switchGuardScene(i);
+  }
+  guard.repeat = repeat;
+}
+
+static void tickGuard(const Touch& t) {
+  if (t.pressed) {
+    const int next = guard.scene + touchStep(t);
+    if (!guard.scenes || next < 0 || next > guard.scenes) return openScreen(Screen::Menu);
+    return switchGuardScene(next);
+  }
+  if (guard.pack != guardPack()) return startGuard();  // other scenes have just been uploaded
+  if (!guard.scenes) return;
+  if (sceneState().moving) {
+    if (millis() - scene.drawnAt >= SCENE_PERIOD_MS) stepScene();
+    return;
+  }
+  const uint32_t passed = millis() - guard.since;
+  if (guard.came) {
+    if (passed < GUARD_WAY_MS + min(GUARD_AFTER_MS, guardInterval() * uint32_t(1000))) return;
+    if (guard.repeat) waitForGuest();  // the room is on the screen already, and it is empty
+    else openGuardScene((guard.scene + 1) % (guard.scenes + 1));
+    return;
+  }
+  if (passed < guardInterval() * 1000u) return;
+  guard.came = true;
+  guard.since = millis();
+  signalFor(GUARD_WAY_MS);  // a real sensor would feel them too
+  guardText();
+  if (!guard.figure) return;  // darkness
+  scene.figure = guard.figure;
+  const int y = GUARD_FLOOR - guard.figure->h;
+  beginMove({true, -guard.figure->w, y, SCENE_W, y, GUARD_WAY_MS});
 }
 
 // ---------------- microSD card microSD ----------------
@@ -713,6 +1080,9 @@ static void openScreen(Screen next, int pic, bool label) {
   const bool fixed = pic >= 0 && pic < PICTURE_COUNT;
   if (next == screen && (next != Screen::Picture || (pic == picture && fixed && label == labelled))) return;
   measureStop();
+  if (screen == Screen::Guard) signalFor(0);  // the visit is cut short
+  scene.placed = false;
+  setSceneState({});
   lcd.setRotation(LCD_ROTATION);
   if (next == Screen::Measure && !measureStart()) next = Screen::Menu;  // the reason is on the Service screen
   if (next == Screen::Menu || next == Screen::Service || next == Screen::Calibrate) lcd.setRotation(UPRIGHT);
@@ -723,6 +1093,12 @@ static void openScreen(Screen next, int pic, bool label) {
     case Screen::Coco: drawPicture(pic = PICTURE_COUNT + nextImage(-1), false); break;
     case Screen::Service: drawService(); break;
     case Screen::Calibrate: drawCalibrate(); break;
+    case Screen::Scene:  // the background is already on the screen if it has just been sent: no flash before the move
+      if (screen == Screen::Picture && picture == SENT_PICTURE && sentDrawn == scene.roomId) break;
+      lcd.fillScreen(TFT_BLACK);
+      drawScene(nullptr, 0, 0, nullptr, 0, 0, true);
+      break;
+    case Screen::Guard: startGuard(); break;
   }
   picture = pic;
   labelled = label;
@@ -794,6 +1170,7 @@ void setup() {
   blPercent = constrain(prefs.getUChar("bl", LCD_BRIGHTNESS), 1, 100);
   applyBacklight();
   cocoSeconds = constrain(prefs.getUShort("coco", COCO_INTERVAL_S), 1, COCO_INTERVAL_MAX);
+  guardSeconds = constrain(prefs.getUShort("guard", GUARD_INTERVAL_S), GUARD_INTERVAL_MIN, GUARD_INTERVAL_MAX);
   netBegin();  // the connection goes on in the background
 
   lcd.fillScreen(TFT_BLACK);
@@ -827,6 +1204,9 @@ void loop() {
     switch (c.type) {
       case Command::Show: openScreen(c.screen, c.picture); break;
       case Command::TestSd: runSdTest(); break;
+      case Command::SetFigure: takeFigure(c.figure); break;
+      case Command::MoveFigure: moveOk = startMove(c.move); break;
+      case Command::GuardScene: setGuardScene(c.picture, c.repeat); break;
       case Command::Restart:
         saveBacklight(true);
         delay(300);  // the answer to the request is still on its way out
@@ -843,6 +1223,8 @@ void loop() {
     case Screen::Coco: tickCoco(readTouch(), opened); break;
     case Screen::Service: tickService(readTouch(), opened); break;
     case Screen::Calibrate: tickCalibrate(); break;
+    case Screen::Scene: tickScene(readTouch()); break;
+    case Screen::Guard: tickGuard(readTouch()); break;
     case Screen::Measure:
       if (!measureTouched) break;
       touchEmpty = 0;  // the finger is still on the screen: this is not a press in the menu
