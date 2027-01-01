@@ -21,6 +21,8 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.3 | check the same model on the camera |
 | v0.4 | make a report: may the new model be released |
 | v0.5 | check that the camera survives failures during an update |
+| v0.6 | the camera guards a room: an alarm on motion and a person |
+| v0.7 | make the camera ready for production |
 
 Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
@@ -35,6 +37,8 @@ Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent 
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
+| **v0.6** The camera on guard | on the stand the alarm goes off for everyone who comes in and stays silent for a person who does not move and for motion without people; after a power loss the camera is on guard again; the false alarms of a week in a room with a motion sensor are counted | later |
+| **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
 
 ## How it works
 
