@@ -49,6 +49,7 @@ class Scene:
     room: Photo
     figure: Photo
     height: int  # of the figure on the screen, pixels
+    mirror: bool  # they look to the left in the photo, and here everybody goes to the right
     outline: list[np.ndarray]
 
 
@@ -59,6 +60,7 @@ def read(path: Path = LIST) -> list[Scene]:
             room=Photo(**raw["room"]),
             figure=Photo(**raw["figure"]),
             height=raw["height"],
+            mirror=raw.get("mirror", False),
             outline=[np.array(part, np.float32).reshape(-1, 2) for part in raw["outline"]],
         )
         for raw in yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -80,11 +82,13 @@ def small_room(photo: np.ndarray) -> bytes:
     return cv2.imencode(".jpg", room, [cv2.IMWRITE_JPEG_QUALITY, ROOM_QUALITY])[1].tobytes()
 
 
-def small_figure(png: bytes) -> bytes:
+def small_figure(png: bytes, mirror: bool = False) -> bytes:
     """The same figure with fewer different colors: such a PNG is half the size."""
     figure = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_UNCHANGED).astype(int)
     figure = np.minimum((figure + COLOR_STEP // 2) // COLOR_STEP * COLOR_STEP, 255)
     figure[figure[..., 3] == 0] = 0
+    if mirror:
+        figure = figure[:, ::-1]
     options = [cv2.IMWRITE_PNG_COMPRESSION, 9]
     return cv2.imencode(".png", figure.astype(np.uint8), options)[1].tobytes()
 
@@ -105,7 +109,7 @@ def build(scenes: list[Scene], cache: Path = CACHE) -> bytes:
             (
                 s.who,
                 small_room(s.room.load(cache)),
-                small_figure(scene.cut(s.figure.load(cache), s.outline, s.height)),
+                small_figure(scene.cut(s.figure.load(cache), s.outline, s.height), s.mirror),
             )
             for s in scenes
         ]

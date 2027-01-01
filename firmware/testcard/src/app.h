@@ -65,7 +65,7 @@ SceneState sceneState();
 
 // Screen::Guard checks a camera that is on guard: an empty room, after a pause somebody walks through it, then the next room,
 // and after the last one darkness, where only the signal of the motion sensor says that somebody is there.
-static const int GUARD_INTERVAL_MIN = 5, GUARD_INTERVAL_MAX = 3600;
+static const int GUARD_INTERVAL_MIN = 1, GUARD_INTERVAL_MAX = 3600;
 void setGuardInterval(int seconds);  // the pause; takes effect right away, is remembered by itself
 int guardInterval();
 struct GuardState {
@@ -73,8 +73,11 @@ struct GuardState {
   bool here;       // somebody is walking now
   uint32_t nextMs;  // until somebody comes in; 0 if they are here or have just left
   uint32_t pack;   // guardPack() these numbers are about
+  bool repeat;     // this scene comes again and again, otherwise all of them in turn
 };
 GuardState guardState();  // while Screen::Guard is open and there are scenes
+// Opens the scene, and the screen if it is closed. -1: stay on the one that is on, go on in turn. false: the screen loop is busy.
+bool showGuardScene(int i, bool repeat);
 
 // Log of the Measure screen: a ring in PSRAM. Frame n has been written when shownNext > n.
 struct ShownFrame {

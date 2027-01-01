@@ -154,13 +154,14 @@ static void guardText(char* text, size_t size) {
     return;
   }
   if (!guardName(g.scene, who, sizeof who)) strlcpy(who, "dark", sizeof who);
-  snprintf(text, size, "{\"pack\":%lu,\"scene\":%d,\"who\":\"%s\",\"here\":%s,\"in_s\":%lu}", (unsigned long)g.pack, g.scene,
-           who, g.here ? "true" : "false", (unsigned long)((g.nextMs + 999) / 1000));
+  snprintf(text, size, "{\"pack\":%lu,\"scene\":%d,\"who\":\"%s\",\"here\":%s,\"in_s\":%lu,\"repeat\":%s}",
+           (unsigned long)g.pack, g.scene, who, g.here ? "true" : "false", (unsigned long)((g.nextMs + 999) / 1000),
+           g.repeat ? "true" : "false");
 }
 
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
   char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[2048];
-  char scene[384], guard[112], raised[24], lowered[24];
+  char scene[384], guard[128], raised[24], lowered[24];
   sceneText(scene, sizeof scene);
   guardText(guard, sizeof guard);
   const Signal signal = signalNow();
@@ -286,9 +287,21 @@ static esp_err_t onCocoInterval(httpd_req_t* req) {
 static esp_err_t onGuardInterval(httpd_req_t* req) {
   long seconds;
   if (!queryNumber(req, "seconds", seconds) || seconds < GUARD_INTERVAL_MIN || seconds > GUARD_INTERVAL_MAX)
-    return sendError(req, "seconds: an integer from 5 to 3600\n");
+    return sendError(req, "seconds: an integer from 1 to 3600\n");
   setGuardInterval(seconds);
   return sendStatus(req);
+}
+
+// scene=all: all of them in turn. A number: only this one, again and again; with repeat=0 the circle goes on from it.
+static esp_err_t onGuardScene(httpd_req_t* req) {
+  char all[8];
+  long scene = -1, repeat = 1;
+  const int scenes = guardScenes();
+  if (query(req, "scene", all, sizeof all) && !strcmp(all, "all")) repeat = 0;
+  else if (!scenes || !queryNumber(req, "scene", scene) || scene < 0 || scene > scenes)
+    return sendError(req, "scene: all or a number from 0 to guard_scenes from /api/status, the last one is darkness\n");
+  queryNumber(req, "repeat", repeat);
+  return sendDone(req, showGuardScene(scene, scene >= 0 && repeat));
 }
 
 static esp_err_t onSignal(httpd_req_t* req) {
@@ -486,8 +499,18 @@ static esp_err_t onGuardSave(httpd_req_t* req) {
   return wrong ? sendError(req, wrong) : sendStatus(req);
 }
 
-// A room or who comes into it: for the live view on the page.
+// Without parameters: who comes in every scene. With them: a room or who comes into it, for the live view on the page.
 static esp_err_t onGuardFile(httpd_req_t* req) {
+  if (!httpd_req_get_url_query_len(req)) {
+    char who[PACK_NAME], text[PACK_MAX * (PACK_NAME + 3) + 32] = "{\"scenes\":[";
+    for (int i = 0; guardName(i, who, sizeof who); i++) {
+      strlcat(text, i ? ",\"" : "\"", sizeof text);
+      strlcat(text, who, sizeof text);
+      strlcat(text, "\"", sizeof text);
+    }
+    strlcat(text, "]}", sizeof text);
+    return sendJson(req, text);
+  }
   long scene;
   char part[8];
   size_t size = 0;
@@ -575,6 +598,7 @@ static void httpBegin() {
       {"/api/guard", HTTP_POST, onGuardSave, nullptr},
       {"/api/guard", HTTP_GET, onGuardFile, nullptr},
       {"/api/guard_interval", HTTP_POST, onGuardInterval, nullptr},
+      {"/api/guard_scene", HTTP_POST, onGuardScene, nullptr},
       {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
       {"/api/restart", HTTP_POST, onRestart, nullptr},
   };

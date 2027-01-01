@@ -48,12 +48,13 @@ static void openScreen(Screen next, int pic = 0, bool label = false);
 // ---------------- commands from the network ----------------
 
 struct Command {
-  enum Type : uint8_t { Show, TestSd, Restart, SetFigure, MoveFigure } type;
+  enum Type : uint8_t { Show, TestSd, Restart, SetFigure, MoveFigure, GuardScene } type;
   Screen screen;
   int picture;
   uint32_t id;
   Figure* figure;
   Move move;
+  bool repeat;
 };
 static QueueHandle_t commands;
 static std::atomic<uint32_t> commandDone{0};  // number of the last one that was carried out
@@ -76,6 +77,13 @@ static bool waitDone(uint32_t id) {
 bool showScreen(Screen next, int pic) { return waitDone(sendCommand({Command::Show, next, pic, 0})); }
 
 void requestRestart() { sendCommand({Command::Restart, Screen::Menu, 0, 0}); }
+
+bool showGuardScene(int i, bool repeat) {
+  Command c = {Command::GuardScene};
+  c.picture = i;
+  c.repeat = repeat;
+  return waitDone(sendCommand(c));
+}
 
 // ---------------- backlight ----------------
 
@@ -362,12 +370,15 @@ static void drawPicture(int i, bool label) {
   lcd.setRotation(LCD_ROTATION);
 }
 
+static int touchStep(const Touch& t) {  // 1: on the right half of the upright screen, -1: on the left one
+  return (LCD_ROTATION & 1 ? t.y >= lcd.height() / 2 : t.x < lcd.width() / 2) ? -1 : 1;
+}
+
 // A touch on the right is the next one, on the left the previous one, past the ends is the menu. A sent one is single, nothing to page through.
 static void tickPicture(const Touch& t) {
   if (!t.pressed) return;
   if (picture == SENT_PICTURE) return openScreen(Screen::Menu);
-  const bool left = LCD_ROTATION & 1 ? t.y >= lcd.height() / 2 : t.x < lcd.width() / 2;  // on the upright screen
-  const int step = left ? -1 : 1, first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
+  const int step = touchStep(t), first = picture < PICTURE_COUNT ? 0 : PICTURE_COUNT;
   const int end = first ? PICTURE_COUNT + imageCount() : PICTURE_COUNT;
   int next = picture + step;
   while (next >= first && next < end && !*pictureName(next)) next += step;  // deleted
@@ -416,7 +427,7 @@ static struct {
   bool placed;       // the figure has a place: it is at state.x, state.y
   Move move;
   int64_t start;     // esp_timer, the beginning of the move
-  uint32_t drawnAt;  // millis
+  uint32_t drawnAt;  // millis, when the last frame was begun
 } scene;
 
 static SceneState sceneShared;
@@ -540,6 +551,7 @@ static bool loadRoom() {
 
 // One frame of the move: the figure goes to the place where it must be by now.
 static void stepScene() {
+  scene.drawnAt = millis();  // from the beginning: the period includes the drawing
   SceneState s = sceneState();
   const uint32_t t0 = micros(), passed = (esp_timer_get_time() - scene.start) / 1000;
   const bool wasThere = scene.placed && figureInView(*scene.figure, s.x, s.y);
@@ -547,7 +559,6 @@ static void stepScene() {
   const int y = onTheWay(scene.move.y0, scene.move.y, passed, scene.move.ms);
   drawScene(scene.placed ? scene.figure : nullptr, s.x, s.y, scene.figure, x, y);
   scene.placed = true;
-  scene.drawnAt = millis();
 
   const int64_t us = clockUs();  // the figure is already on the screen
   s.x = x;
@@ -609,9 +620,10 @@ static void tickScene(const Touch& t) {
 
 // ---------------- the Guard screen: somebody comes into an empty room ----------------
 // To check a camera that is on guard without a computer: it must raise the alarm at every visit and keep silent in between.
-// A circle: every scene of the pack and then darkness, where the camera has only the signal of the motion sensor.
+// A circle: every scene of the pack and then darkness, where the camera has only the signal of the motion sensor. Or one of them
+// again and again. A touch turns the scenes over like the pictures.
 
-static const uint32_t GUARD_WAY_MS = 6000, GUARD_AFTER_MS = 3000;  // from edge to edge; then the empty room once more
+static const uint32_t GUARD_WAY_MS = 6000, GUARD_AFTER_MS = 3000;  // from edge to edge; then the empty room, no longer than the pause
 static const int GUARD_FLOOR = SCENE_H - 10;                       // they walk along this line
 
 static std::atomic<int> guardSeconds{GUARD_INTERVAL_S};
@@ -627,7 +639,9 @@ static struct {
   uint32_t pack;
   int scenes;
   Figure* figure;
+  int first;                    // the scene to open the screen with
   std::atomic<int> scene;
+  std::atomic<bool> repeat;
   std::atomic<bool> came;       // they have already come in, the time is counted from that moment
   std::atomic<uint32_t> since;  // millis
 } guard;
@@ -635,7 +649,8 @@ static struct {
 GuardState guardState() {
   const uint32_t passed = millis() - guard.since, wait = guardInterval() * 1000u;
   const bool came = guard.came;
-  return {guard.scene, came && passed < GUARD_WAY_MS, came || passed >= wait ? 0 : wait - passed, guard.pack};
+  return {guard.scene, came && passed < GUARD_WAY_MS, came || passed >= wait ? 0 : wait - passed, guard.pack,
+          guard.repeat};
 }
 
 // Above the part that the camera sees, so it gets the clean scene. Changes only together with the scene.
@@ -646,13 +661,24 @@ static void guardText() {
   lcd.setRotation(UPRIGHT);
   textLine(14, TFT_LIGHTGREY, guard.came ? "Alarm expected now" : dark ? "Dark and quiet: no alarm" : "Nobody here: no alarm");
   textLine(38, TFT_LIGHTGREY, String(guard.came ? "Now: " : "Next: ") + who + (dark ? ", only the sensor" : ""));
+  lcd.setTextDatum(textdatum_t::top_center);  // below what the camera sees
+  lcd.setTextColor(TFT_DARKGREY, TFT_BLACK);
+  lcd.setTextPadding(200);
+  lcd.drawString(String("<   ") + (guard.scene + 1) + " / " + (guard.scenes + 1) + "   >", lcd.width() / 2, VIEW_TOP + VIEW_H + 6);
+  lcd.setTextPadding(0);
   lcd.setRotation(LCD_ROTATION);
+}
+
+static void waitForGuest() {
+  scene.placed = false;
+  setSceneState({});
+  guard.came = false;
+  guard.since = millis();
+  guardText();
 }
 
 // The next room, still empty. There is no black screen in between: for the camera everything changes once, as with the light.
 static void openGuardScene(int i) {
-  scene.placed = false;
-  setSceneState({});
   freeFigure(guard.figure);
   guard.figure = nullptr;
   size_t roomSize = 0, figureSize = 0;
@@ -662,16 +688,17 @@ static void openGuardScene(int i) {
   if (setRoom(room, roomSize, 0)) drawScene(nullptr, 0, 0, nullptr, 0, 0, true);
   else lcd.fillRect(VIEW_TOP, 0, VIEW_H, lcd.height(), TFT_BLACK);
   guard.scene = i;
-  guard.came = false;
-  guard.since = millis();
-  guardText();
+  waitForGuest();
 }
 
 static void startGuard() {
   lcd.fillScreen(TFT_BLACK);
   guard.pack = guardPack();
   guard.scenes = guardScenes();
-  if (guard.scenes) return openGuardScene(0);
+  guard.repeat = false;
+  const int first = guard.first <= guard.scenes ? guard.first : 0;
+  guard.first = 0;
+  if (guard.scenes) return openGuardScene(first);
   lcd.setRotation(UPRIGHT);
   lcd.setFont(&fonts::FreeSans9pt7b);
   lcd.setTextDatum(textdatum_t::middle_center);
@@ -681,8 +708,28 @@ static void startGuard() {
   lcd.setRotation(LCD_ROTATION);
 }
 
+static void switchGuardScene(int i) {
+  signalFor(0);  // the visit is cut short
+  openGuardScene(i);
+}
+
+// A command from the network, see showGuardScene().
+static void setGuardScene(int i, bool repeat) {
+  if (screen != Screen::Guard) {
+    guard.first = max(i, 0);
+    openScreen(Screen::Guard);
+  } else if (i >= 0 && i <= guard.scenes && guard.scenes) {
+    switchGuardScene(i);
+  }
+  guard.repeat = repeat;
+}
+
 static void tickGuard(const Touch& t) {
-  if (t.pressed) return openScreen(Screen::Menu);
+  if (t.pressed) {
+    const int next = guard.scene + touchStep(t);
+    if (!guard.scenes || next < 0 || next > guard.scenes) return openScreen(Screen::Menu);
+    return switchGuardScene(next);
+  }
   if (guard.pack != guardPack()) return startGuard();  // other scenes have just been uploaded
   if (!guard.scenes) return;
   if (sceneState().moving) {
@@ -691,7 +738,9 @@ static void tickGuard(const Touch& t) {
   }
   const uint32_t passed = millis() - guard.since;
   if (guard.came) {
-    if (passed >= GUARD_WAY_MS + GUARD_AFTER_MS) openGuardScene((guard.scene + 1) % (guard.scenes + 1));
+    if (passed < GUARD_WAY_MS + min(GUARD_AFTER_MS, guardInterval() * uint32_t(1000))) return;
+    if (guard.repeat) waitForGuest();  // the room is on the screen already, and it is empty
+    else openGuardScene((guard.scene + 1) % (guard.scenes + 1));
     return;
   }
   if (passed < guardInterval() * 1000u) return;
@@ -1157,6 +1206,7 @@ void loop() {
       case Command::TestSd: runSdTest(); break;
       case Command::SetFigure: takeFigure(c.figure); break;
       case Command::MoveFigure: moveOk = startMove(c.move); break;
+      case Command::GuardScene: setGuardScene(c.picture, c.repeat); break;
       case Command::Restart:
         saveBacklight(true);
         delay(300);  // the answer to the request is still on its way out

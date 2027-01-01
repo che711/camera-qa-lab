@@ -25,6 +25,7 @@
   room: {id: 216497, sha256: 0d56e4dfb0bcf2c70c3f4ce9caf5d8abba37f9767f73a2e8b9b826a8ae14d531}
   figure: {id: 29393, sha256: 378763dec71a25c7cb44ff9e345c84ca0fe2d8bf993b88775c360549edf3b733}
   height: 160
+  mirror: true  # looks to the left in the photo, and here everybody goes to the right
   outline:
     - [193, 334, 194, 328, 203, 317, 205, 290, 194, 253, 188, 233, 188, 217, 183, 204, 181, 195,
        174, 183, 170, 176, 171, 168, 184, 161, 197, 158, 215, 158, 223, 161, 227, 160, 234, 168,
@@ -40,6 +41,7 @@
   room: {id: 523194, sha256: af1eedd94475fb353dc27c99aced5d2f7ffddfb5bcb258faeb12c2ae2d1e9526}
   figure: {id: 293071, sha256: 20f701233b0235e3f6e31e11c8b4364c1aedd954a5fc7d2d5610aaa8318d0528}
   height: 105
+  mirror: true  # looks to the left in the photo, and here everybody goes to the right
   outline:
     - [79, 185, 92, 177, 110, 175, 109, 173, 109, 170, 112, 167, 117, 168, 133, 156, 147, 151,
        163, 150, 195, 149, 223, 154, 248, 170, 269, 174, 276, 182, 276, 190, 277, 194, 282, 198,

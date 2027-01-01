@@ -57,7 +57,7 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 
 | Step | State |
 |---|---|
-| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | written, firmware 1.15.0, not checked on the board yet |
+| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | works on the board since 1 January 2027, firmware 1.16.0, seen through the camera too; the wire to the camera is not connected yet |
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
@@ -484,7 +484,7 @@ Check a camera that is on guard without the computer. Upload the scenes once, 12
 make guard
 ```
 
-The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each time 40 seconds are quiet, and then somebody crosses the screen in 6 seconds. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera cannot be armed yet, that is step 3 of [the plan](#the-plan-for-v06-the-camera-on-guard); until then its search for people can be checked this way.
+The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each scene is quiet for 10 seconds, then somebody crosses the screen in 6 seconds. Since 1.16.0 the buttons on the page choose one scene or all in turn, and a pause from 1 to 10 seconds; on the display a touch on the right or left turns the scenes. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera cannot be armed yet, that is step 3 of [the plan](#the-plan-for-v06-the-camera-on-guard); until then its search for people can be checked this way.
 
 Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
 

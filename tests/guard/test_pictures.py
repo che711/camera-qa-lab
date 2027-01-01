@@ -117,6 +117,16 @@ def test_figure_gets_smaller_and_keeps_its_shape():
     assert (after[..., 3][inside] == 255).all()
 
 
+def test_mirrored_figure_looks_the_other_way():
+    photo = np.zeros((100, 100, 3), np.uint8)
+    photo[:, :50] = 200  # the left half is light
+    png = scene.cut(photo, [np.array([[0, 0], [99, 0], [99, 99], [0, 99]], np.float32)], 50)
+    for mirror, light in ((False, 10), (True, 40)):
+        figure = pictures.small_figure(png, mirror)
+        row = cv2.imdecode(np.frombuffer(figure, np.uint8), cv2.IMREAD_UNCHANGED)[25, :, 0]
+        assert row[light] > 150 > 50 > row[50 - light]
+
+
 # ---------- upload ----------
 
 

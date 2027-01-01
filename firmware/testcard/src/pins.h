@@ -75,8 +75,8 @@
 #define COCO_INTERVAL_S 5       // seconds per COCO picture, until the interval is changed over HTTP
 #endif
 #ifndef GUARD_INTERVAL_S
-#define GUARD_INTERVAL_S 40     // seconds of quiet before somebody comes in: more than the 30 after which the alarm of the
-#endif                          // camera is over, so every visit must start a new one
+#define GUARD_INTERVAL_S 10     // seconds of quiet before somebody comes in, until the pause is changed on the page or over HTTP
+#endif
 #ifndef TIME_ZONE
 #define TIME_ZONE     "CET-1CEST,M3.5.0,M10.5.0/3"  // clock of the web page: Europe/Warsaw (POSIX TZ)
 #endif
