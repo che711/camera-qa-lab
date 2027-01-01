@@ -6,26 +6,25 @@ The stand also checks ML models: it compares a new version of the model with the
 
 [![CI](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/ci.yml) [![Spoiled models](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml/badge.svg)](https://github.com/che711/camera-qa-lab/actions/workflows/spoiled.yml)
 
-**Status:** v0.1, v0.1.1, v0.2, v0.3, v0.4 and v0.4.1 are ready. Next comes v0.5: an AI agent on hardware. Every check of a model has an [HTML report](#quick-start), the [history of all versions](#the-history-of-the-versions) is in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera). The camera also looks for people by itself and reports them: [these events got through every network profile of the stand](#events-over-a-bad-network), even those that are too bad for the video.
+**Status:** v0.1, v0.1.1, v0.2, v0.3, v0.4 and v0.4.1 are ready. Next comes v0.5: camera updates under failures. Every check of a model has an [HTML report](#quick-start), the [history of all versions](#the-history-of-the-versions) is in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera). The camera also looks for people by itself and reports them: [these events got through every network profile of the stand](#events-over-a-bad-network), even those that are too bad for the video.
 
 ![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
 
 *A 3D model of the stand, the parts are highlighted with color. The front wall and the roof of the enclosure are removed to show what is inside.*
 
-## Components
+## Plan
 
-| No. | Component | What it checks | Release |
-|---|---|---|---|
-| 1 | Video and events over a bad network | lag, freezes and skipped frames for each network profile; whether the event "I see a person" arrives and how late | v0.1, v0.4.1 |
-| 7 | Checking ML models | how many objects the model finds, how many it misses and how often it is wrong: on the computer, on the ESP32-P4 and through the lens | v0.2, v0.3 |
-| 6 | Report and release decision | whether the new version of the model got worse and whether it may be released; the version history is in MLflow | v0.4 |
-| 3 | AI agent on hardware | the agent really carries out tasks on the devices and does nothing dangerous | v0.5 |
-| 4 | ESP32-P4 camera | its own firmware. Capture, MJPEG, the HTTP API and network updates with rollback are ready; H.264 and a stream to MediaMTX are ahead | after v0.5 |
-| 2 | OTA under failures | an update does not brick the device when the power or the network goes down | after v0.5 |
-| 5 | Camera power | behavior when the battery runs down, the voltage sags or the power is cut | after v0.5 |
-| 8 | AI agent edits the code | the project's tests reject bad code written by the agent | after v0.5 |
+| Release | What we do |
+|---|---|
+| v0.1 | check the video over a bad network |
+| v0.2 | check the ML model on the computer |
+| v0.3 | check the same model on the camera |
+| v0.4 | make a report: may the new model be released |
+| v0.5 | check that the camera survives failures during an update |
 
-### Release plan
+Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
+
+### When a release is ready
 
 | Release | Ready when | State |
 |---|---|---|
@@ -35,7 +34,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | **v0.3** Model on the camera | there is a table of four measurements: the picture from a file and through the lens, the model on the computer and on the board. It shows where quality is lost | ready, 30 December 2026: [the table](#where-the-quality-is-lost) |
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
-| **v0.5** AI agent on hardware | every task has a success rate over at least 10 attempts; the result is checked by a sensor, not by what the agent says | later |
+| **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
 
 ## How it works
 
@@ -76,7 +75,7 @@ a person on the TestCard ──filmed by──▶ P4 camera with the model ─�
 README.md        what this is, the scheme, how to run it, results
 images/          pictures for the README files
 Makefile         make help lists all commands
-firmware/        testcard/, p4-camera/; later fleet/, lamp/, light-sensor/
+firmware/        testcard/, p4-camera/; later fleet/
 hardware/        cases and mounts for printing:
   p4-camera/             case of the ESP32-P4 camera
   testcard/              case of the TestCard screen
@@ -85,10 +84,10 @@ hardware/        cases and mounts for printing:
   enclosure-camera-lab/  closed enclosure of the stand, compact, with its own project for printing
   extras/                photodiode holder and wall pad
 stand/common/    shared code: results format, netem profiles
-stand/video/     component 1: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
-stand/detection/ component 7: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
+stand/video/     the video check: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
+stand/detection/ the model check: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
 stand/events/    the camera reports people by itself: receiving its events over a bad network, and the same with the model on the computer
-                 later agent/, ota/, power/ will appear next to it
+                 later ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
   network/profiles.yaml  bad network profiles
@@ -287,7 +286,7 @@ Every run leaves a `metrics.jsonl`, one line per measurement. `make hil` runs ad
 
 An extra or missing field is an error: CI checks all the files in `results/`.
 
-Checks of a model go to `out/gate/`, those on the camera to `out/hil/`, and `make clean` deletes them. The chosen ones are kept in [results/detection/](results/detection/): the four measurements, a model that has passed and one that was stopped. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision, `report.html` shows the worst photos too. It has copies of the photos inside, and those belong to their authors on Flickr: do not publish it and do not put it into `results/`. The site makes its own report of the saved answers, with links instead of copies.
+Checks of a model go to `out/gate/`, those on the camera to `out/hil/`. They are not in git, and `make clean` leaves them in place. The chosen ones are kept in [results/detection/](results/detection/): the four measurements, a model that has passed and one that was stopped. Next to `metrics.jsonl` there are `predictions.jsonl`, all the boxes of the model, and `run.json`, the conditions: the checksums of the model and of the list of photos, the thresholds, the versions of the programs. `decision.json` and `report.txt` hold the decision, `report.html` shows the worst photos too. It has copies of the photos inside, and those belong to their authors on Flickr: do not publish it and do not put it into `results/`. The site makes its own report of the saved answers, with links instead of copies.
 
 ## Quick start
 
