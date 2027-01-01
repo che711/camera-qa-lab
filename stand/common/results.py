@@ -66,7 +66,7 @@ def stand_commit(repo: Path | None = None) -> str:
 class Metric:
     """One measurement. The fields are exactly those of a ``metrics.jsonl`` line."""
 
-    component: str  # component of the stand: video, ota, agent, power, ...
+    component: str  # component of the stand: video, ota, power, ...
     version: str  # version of the device under test, for example p4-camera-0.3.0
     commit: str  # commit of the stand
     scenario: str  # scenario or network profile, for example lte_rural

@@ -38,24 +38,11 @@ __pycache__/
 # Downloaded programs: make mediamtx
 .tools/
 
-# Go (platform)
-platform/bin/
-*.test
-coverage.out
-
-# Playwright / Node (video viewer)
-node_modules/
-test-results/
-playwright-report/
-
 # Runs: raw results stay local, examples for the README are in results/
 out/
 results/**/*_incomplete/
-allure-results/
-allure-report/
 
 # Heavy and third-party data: downloaded by a script, not committed
-assets/video/
 *.y4m
 *.mp4
 # The clip of a make hil run and its copy for the Allure report
@@ -63,7 +50,6 @@ assets/video/
 !results/video/*/allure/*.mp4
 /datasets/
 ml/data/
-ml/runs/
 *.onnx
 # Models for the camera; the test model of the firmware is an exception
 *.espdl

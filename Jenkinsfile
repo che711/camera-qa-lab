@@ -33,7 +33,7 @@ pipeline {
     post {
         always {
             // stdioRetention: otherwise Jenkins cuts the logs of passed tests to 1000 characters
-            junit testResults: 'out/junit-hil.xml', allowEmptyResults: true, stdioRetention: 'all'
+            junit testResults: 'out/junit/hil.xml', allowEmptyResults: true, stdioRetention: 'all'
             sh '''
                 if [ -d out/allure-hil ]; then make report; fi
                 mkdir -p out/events
