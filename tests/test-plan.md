@@ -83,6 +83,8 @@ Every failure is repeated 10 times. After each one the camera must come back wit
 | [ ] | OTA-5 | the new firmware does not get on the network | go back to the old firmware after 3 minutes |
 | [ ] | OTA-6 | the file is damaged or belongs to another project | refuse it and go on working; single cases are in `test_ota.py` already |
 | [ ] | OTA-7 | a firmware spoiled on purpose: it confirms itself before it is on the network | the test must catch it |
+| [ ] | OTA-8 | the new firmware hangs at the start | go back to the old firmware after 3 minutes; likely fails on 1.7.0: it stays silent until the power is cut |
+| [ ] | OTA-9 | the new firmware gets on the network, but was built without the update password | go back to the old firmware at once; likely fails on 1.7.0: it confirms itself, and the next update needs a cable |
 
 OTA-2 and OTA-3 need a relay that cuts the power of the camera.
 
