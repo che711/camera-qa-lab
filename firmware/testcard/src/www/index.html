@@ -101,6 +101,8 @@
   .pictures canvas { display: block; width: 100%; }
   .pictures .photos { grid-template: 1fr 1fr / 1fr 1fr; background: var(--hover); }
   .photos img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+  .guard img { grid-area: 1 / 1; display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+  .guard img + img { width: auto; height: 68%; align-self: end; margin-bottom: 3%; }
   .level { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; }
   .level input { flex: 1; min-width: 0; height: 44px; margin: 0; background: none; appearance: none; cursor: pointer; }
   .level input::-webkit-slider-runnable-track { height: 12px; border-radius: 6px;
@@ -211,6 +213,8 @@
       <div class="pictures" id="pictures"></div>
       <h3 id="cocoText">Change the COCO photo</h3>
       <div class="row presets" id="intervals"></div>
+      <h3 id="guardText">Guard: quiet before somebody comes in</h3>
+      <div class="row presets" id="pauses"></div>
     </section>
 
     <section>
@@ -274,6 +278,7 @@ function presets(id, values, key, unit) {
 }
 presets('presets', [10, 25, 50, 75, 100], 'level', '%');
 presets('intervals', [1, 2, 3, 5, 10, 30], 'interval', '\u00a0s');
+presets('pauses', [5, 10, 20, 40, 60, 120], 'pause', '\u00a0s');
 
 // Theme: follows the system until the button is pressed.
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -293,10 +298,11 @@ showTheme();
 // Ready-made lines for the terminal. A field changes only the line next to it: nothing is sent to the board.
 const COMMANDS = [
   ['control', 'Open a screen', 'A screen or a picture', 'POST', 'screen?name=', {
-    'Screens': [['measure', 'Measure'], ['menu', 'Menu'], ['coco', 'COCO in a loop'], ['service', 'Service'], ['calibrate', 'Calibration']],
+    'Screens': [['measure', 'Measure'], ['menu', 'Menu'], ['coco', 'COCO in a loop'], ['guard', 'Guard'], ['service', 'Service'], ['calibrate', 'Calibration']],
     'Pictures': PICTURES}],
   ['control', 'Change the brightness', 'From 1 to 100 %', 'POST', 'brightness?percent=', 50, 100],
   ['control', 'Change the COCO photo', 'Every so many seconds, up to 3600', 'POST', 'coco_interval?seconds=', 5, 3600],
+  ['control', 'Pause on the Guard screen', 'Seconds of quiet before somebody comes in, from 5 to 3600', 'POST', 'guard_interval?seconds=', 40, 3600, 5],
   ['control', 'Motion sensor signal', 'GPIO4 is up for so many milliseconds, up to 300000', 'POST', 'signal?ms=', 3000, 300000],
   ['control', 'Test the SD card', 'The result is in the board state', 'POST', 'sd_test'],
   ['control', 'Restart', 'Comes back in a few seconds', 'POST', 'restart'],
@@ -304,7 +310,7 @@ const COMMANDS = [
   ['data', 'Frame on the screen', 'The tag that is visible now or the place of the moving figure', 'GET', 'live'],
   ['data', 'Frame log', 'When each frame was shown', 'GET', 'frames?from=0&limit=1000'],
 ];
-COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
+COMMANDS.forEach(([group, title, about, method, path, values, max, min = 1], n) => {
   const [card, label, small, code, name, chosen, button] =
     ['div', 'label', 'small', 'code', 'em', 'mark', 'button'].map(tag => document.createElement(tag));
   card.className = 'command';
@@ -325,9 +331,9 @@ COMMANDS.forEach(([group, title, about, method, path, values, max], n) => {
         field.append(g);
       }
     } else {
-      field = Object.assign(document.createElement('input'), {type: 'number', min: 1, max, value: values});
+      field = Object.assign(document.createElement('input'), {type: 'number', min, max, value: values});
     }
-    const value = () => field.type === 'number' ? Math.min(max, Math.max(1, Math.round(field.value) || 1)) : field.value;
+    const value = () => field.type === 'number' ? Math.min(max, Math.max(min, Math.round(field.value) || min)) : field.value;
     field.id = label.htmlFor = 'command' + n;
     field.addEventListener('input', () => { chosen.textContent = value(); });
     field.addEventListener('change', () => { field.value = value(); });  // the field shows the same as the line
@@ -518,8 +524,8 @@ const DRAW = {
   menu(s) {
     title('Test card');
     text(s.ip, 310, TOP + 20, '#d6d3d6', 18, 'right');
-    [['Measure', '#008a8c', 'measure'], ['Pictures', '#007500', PICTURES[0][0]], ['COCO', '#73419c', 'coco'], ['Service', '#636163', 'service']]
-      .forEach(([name, color, screen], i) => key(name, i % 2 ? 165 : 10, TOP + (i < 2 ? 50 : 160), 145, 100, () => openScreen(screen), color));
+    [['Measure', '#008a8c', 'measure'], ['Pictures', '#007500', PICTURES[0][0]], ['COCO', '#73419c', 'coco'], ['Guard', '#a52829', 'guard'], ['Service', '#636163', 'service']]
+      .forEach(([name, color, screen], i) => key(name, i % 2 ? 165 : 10, TOP + 50 + 75 * (i >> 1), i === 4 ? 300 : 145, 65, () => openScreen(screen), color));
     text(`Brightness ${s.brightness}%`, 10, TOP + 279);
     key('-', 10, TOP + 296, 60, 54, () => brightness(+$('level').value - 1));
     key('+', 250, TOP + 296, 60, 54, () => brightness(+$('level').value + 1));
@@ -588,6 +594,7 @@ const ABOUT = {
   tags: 'By the four tags the stand finds the screen in the camera frame',
 };
 ABOUT.coco = ABOUT.picture = ['No COCO pictures', 'Upload them from the computer: make coco'];
+ABOUT.guard = ['Guard: no scenes yet', 'Upload them from the computer: make guard'];
 for (const [name, label] of PICTURES) ABOUT[name] = ['Picture "' + label + '"', ABOUT[name]];
 
 // ---------------- COCO pictures ----------------
@@ -597,6 +604,7 @@ const COVER = ['cat-94336', 'dog-361571', 'car-person-493286', 'person-451714'];
 let photos = new Map(), photosShown = -1;  // name -> picture for the live view
 let sent = {};  // sent from the computer: the board keeps only the last one, each has its own number
 let figure = {};  // the same for the figure of the scene
+let guardShown = -1;  // how many scenes of the Guard screen the tile knows about
 function photoTitle(name) {
   const things = name.split('-').filter(part => THINGS.includes(part)).join(', ');
   return things ? things[0].toUpperCase() + things.slice(1) : name;
@@ -636,10 +644,28 @@ function showPhoto(s) {
   lcd.drawImage(img, 0, 0);
   lcd.restore();
 }
+// The Guard screen: an empty room and who comes into it, both from the memory of the board. In darkness there is neither.
+let room = {};
+function showRoom({pack, scene, who}) {
+  box('#000');
+  if (who === 'dark') return;
+  const id = pack + '-' + scene;
+  if (room.id !== id) {
+    room = {id, img: Object.assign(new Image(), {src: `/api/guard?scene=${scene}&part=room&id=${id}`})};
+    room.img.onload = () => { if (last && last.guard) showView(last); };
+  }
+  if (!room.img.naturalWidth) return;  // still loading
+  lcd.save();
+  lcd.translate(TOP, 320);
+  lcd.rotate(-Math.PI / 2);
+  lcd.drawImage(room.img, 0, 0);
+  lcd.restore();
+}
 // The figure over the photo, as drawScene() in the firmware: x and y are from the left top corner of what the camera sees.
-function showFigure({figure: id, x, y}) {
+function showFigure({figure: id, x, y}, guard) {
+  if (guard) id = guard.pack + '-' + guard.scene;
   if (figure.id !== id) {
-    figure = {id, img: Object.assign(new Image(), {src: '/api/figure?id=' + id})};
+    figure = {id, img: Object.assign(new Image(), {src: guard ? `/api/guard?scene=${guard.scene}&part=figure&id=${id}` : '/api/figure?id=' + id})};
     figure.img.onload = () => { if (last && last.scene) showView(last); };
   }
   if (!figure.img.naturalWidth) return;  // still loading
@@ -711,6 +737,7 @@ tile('measure', 'Measure', () => drawFrame({code: 'd7e00984b', synced: true}, '1
 tile('menu', 'Menu', () => DRAW.menu({ip: '', brightness: 80}));
 for (const [name, label] of PICTURES) tile(name, label, DRAW[name]);
 tile('coco', 'COCO').firstChild.classList.add('photos');
+tile('guard', 'Guard').firstChild.classList.add('guard');
 
 let last = null, paused = false;
 function setPause(on) {
@@ -736,19 +763,25 @@ function showView(s) {
   // Measure and calibration do not close from a press here: an accidental click would break off a measurement.
   areas = [];
   turnScreen(s.screen);
-  if (!s.sent) sent = figure = {};  // after a restart of the board the numbers start over
-  if (s.screen === 'coco' || s.sent) area(0, 0, 480, 320, () => openScreen('menu'));
+  if (!s.sent && !s.guard) sent = figure = {};  // after a restart of the board the numbers start over
+  if (!s.guard) room = {};
+  if (s.screen === 'coco' || s.screen === 'guard' || s.sent) area(0, 0, 480, 320, () => openScreen('menu'));
   else if (s.screen === 'picture') { area(0, 160, 480, 160, () => turn(name, -1)); area(0, 0, 480, 160, () => turn(name, 1)); }
   if (!measuring) {
     setPause(false);
     $('decode').hidden = true;
-    if (DRAW[name]) DRAW[name](s); else if (ABOUT[name]) box('#000'); else showPhoto(s);
-    if (s.scene) showFigure(s.scene);
-    look(name === 'gradients' || !ABOUT[name]);
+    if (s.guard) showRoom(s.guard); else if (DRAW[name]) DRAW[name](s); else if (ABOUT[name]) box('#000'); else showPhoto(s);
+    if (s.scene) showFigure(s.scene, s.guard);
+    look(name === 'gradients' || s.guard || !ABOUT[name]);
   }
   $('pause').hidden = !measuring;
   [$('liveName').textContent, $('liveAbout').textContent] =
-    ABOUT[name] || [photoTitle(name), s.scene ? 'A figure moves over a picture sent from the computer' : s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`];
+    s.guard ? aboutGuard(s.guard) : ABOUT[name] || [photoTitle(name), s.scene ? 'A figure moves over a picture sent from the computer' : s.sent ? 'Sent from the computer, not saved on the board' : `COCO photo No. ${name.match(/\d*$/)[0]}`];
+}
+function aboutGuard({who, here, in_s: wait}) {
+  const dark = who === 'dark', somebody = dark ? 'somebody, and only the motion sensor feels them' : who;
+  if (here) return ['Guard: ' + (dark ? 'somebody in the dark' : who), 'The camera must raise the alarm now'];
+  return ['Guard: ' + (dark ? 'dark and quiet' : 'nobody here'), wait ? `The camera must be silent. In ${wait}\u00a0s: ${somebody}` : 'They have left, another scene comes next'];
 }
 // The tag changes and the figure moves 20 times a second, the page shows about five of those frames, each of them real.
 // A collapsed block and a hidden tab do not ask the board.
@@ -796,10 +829,12 @@ function show(s) {
   showClock(s);
   showView(s);
   if (s.images !== photosShown) loadPhotos(s.images);
+  if (s.guard_scenes !== guardShown) showGuardTile(s.guard_scenes);
   const now = s.screen === 'picture' ? s.picture : s.screen;
   document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === now));
   if (!dragging && !active.has('brightness')) level(s.brightness);
   if (!active.has('interval')) interval(s.coco_interval_s);
+  if (!active.has('pause')) guardPause(s.guard_interval_s);
   $('version').textContent = `${s.firmware} built ${s.built}`;
   s.cpu.forEach((percent, core) => usage('cpu' + core, percent));
   usage('ram', 100 - 100 * s.heap / s.heap_total);
@@ -849,6 +884,18 @@ function interval(seconds) {
   $('cocoText').textContent = `Change the COCO photo every ${seconds}\u00a0s`;
   document.querySelectorAll('[data-interval]').forEach(b => b.classList.toggle('on', +b.dataset.interval === +seconds));
 }
+function guardPause(seconds) {
+  $('guardText').textContent = `Guard: ${seconds}\u00a0s of quiet before somebody comes in`;
+  document.querySelectorAll('[data-pause]').forEach(b => b.classList.toggle('on', +b.dataset.pause === +seconds));
+}
+// The tile of the Guard screen: the first room with the one who comes into it.
+function showGuardTile(scenes) {
+  guardShown = scenes;
+  const tile = document.querySelector('[data-screen=guard]');
+  tile.lastChild.data = scenes ? 'Guard' : 'Guard: no scenes yet';
+  tile.firstChild.replaceChildren(...(scenes ? ['room', 'figure'] : []).map(part =>
+    Object.assign(new Image(), {src: `/api/guard?scene=0&part=${part}`, alt: ''})));
+}
 
 document.addEventListener('click', ev => {
   const b = ev.target.closest('button');
@@ -857,6 +904,7 @@ document.addEventListener('click', ev => {
   if (b.dataset.screen) { b.classList.add('wait'); send('screen', 'screen?name=' + b.dataset.screen); }
   if (b.dataset.level) { level(b.dataset.level); send('brightness', 'brightness?percent=' + b.dataset.level); }
   if (b.dataset.interval) { interval(b.dataset.interval); send('interval', 'coco_interval?seconds=' + b.dataset.interval); }
+  if (b.dataset.pause) { guardPause(b.dataset.pause); send('pause', 'guard_interval?seconds=' + b.dataset.pause); }
   if (b.id === 'sdTest') send('sd', 'sd_test');
   if (b.id === 'restart' && confirm('Restart the board?')) send('restart', 'restart');
 });

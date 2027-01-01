@@ -11,8 +11,9 @@ extern Preferences prefs;
 
 // ---------------- screen: main.cpp: main.cpp ----------------
 
-enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate, Scene };
-static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate", "scene"};
+enum class Screen : uint8_t { Menu, Measure, Picture, Coco, Service, Calibrate, Scene, Guard };
+static const char* const SCREEN_NAMES[] = {"menu", "measure", "picture", "coco", "service", "calibrate",
+                                           "scene", "guard"};
 
 static const char* const PICTURES[] = {"red", "green", "blue", "white", "black", "bars", "gradients", "grid",
                                        "tags"};
@@ -62,6 +63,19 @@ bool setFigure(Figure* f);      // takes over the figure, even if the answer is 
 bool moveFigure(const Move& m);  // opens the scene; returns when the first frame is on the screen. false: busy or failed
 SceneState sceneState();
 
+// Screen::Guard checks a camera that is on guard: an empty room, after a pause somebody walks through it, then the next room,
+// and after the last one darkness, where only the signal of the motion sensor says that somebody is there.
+static const int GUARD_INTERVAL_MIN = 5, GUARD_INTERVAL_MAX = 3600;
+void setGuardInterval(int seconds);  // the pause; takes effect right away, is remembered by itself
+int guardInterval();
+struct GuardState {
+  int scene;       // number in the pack, guardScenes(): darkness
+  bool here;       // somebody is walking now
+  uint32_t nextMs;  // until somebody comes in; 0 if they are here or have just left
+  uint32_t pack;   // guardPack() these numbers are about
+};
+GuardState guardState();  // while Screen::Guard is open and there are scenes
+
 // Log of the Measure screen: a ring in PSRAM. Frame n has been written when shownNext > n.
 struct ShownFrame {
   int64_t us;       // time it was shown: Unix microseconds (UTC) by the board clock
@@ -98,6 +112,13 @@ void keepSent(const char* name, uint8_t* jpg, size_t size);  // takes over the m
 uint8_t* loadSent(size_t& size);                             // a copy, as with loadImage()
 const char* sentName();
 uint32_t sentId();  // its number counting from startup, 0: nothing sent yet
+
+// The scenes of the Guard screen, all in one file (scene.h), also in flash: `make guard` uploads it.
+int guardScenes();                                          // 0: none have been uploaded
+uint32_t guardPack();                                       // grows with every upload
+bool guardName(int i, char* name, size_t size);             // false: no such scene
+uint8_t* guardFile(int i, bool figure, size_t& size);       // a copy, as with loadImage()
+const char* saveGuard(uint8_t* data, size_t size);          // takes over the memory; nullptr: saved, otherwise what is wrong
 
 // ---------------- board: board.cpp ----------------
 

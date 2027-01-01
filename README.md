@@ -53,11 +53,11 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
 - **The HC-SR501 sensor** is a part of the firmware: its output goes to GPIO22 of the camera, and a setting says whether there is a sensor. The camera gets a new front part with the sensor next to the lens.
-- **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. [How to run it](#quick-start).
+- **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 
 | Step | State |
 |---|---|
-| 1. The TestCard: a moving figure and the signal of the sensor | written, firmware 1.14.0, not checked on the board yet |
+| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | written, firmware 1.15.0, not checked on the board yet |
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
@@ -115,13 +115,14 @@ stand/common/    shared code: results format, netem profiles
 stand/video/     the video check: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
 stand/detection/ the model check: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
 stand/events/    the camera reports people by itself: receiving its events over a bad network, and the same with the model on the computer
-stand/guard/     for v0.6: a figure that moves over a room on the TestCard, and the signal of a motion sensor
+stand/guard/     for v0.6: a figure that moves over a room on the TestCard, the signal of a motion sensor, the scenes of the Guard screen
                  later ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
   network/profiles.yaml  bad network profiles
   detection/             lists of pictures with the right answers and licenses, the two models, the release rules, bad conditions
   events/                pictures for the runs of events: with one person and without people
+  guard/                 scenes of the Guard screen: rooms and who comes into them
 results/         results of all camera runs, the run of events and the chosen checks of the model
 tests/           tests of the stand itself
 .github/         CI
@@ -476,6 +477,14 @@ Move a person, a car or an animal over a photo of a room, so that only the figur
 .venv/bin/python -m stand.guard.scene --stop 5           # comes in, stands for 5 seconds, leaves
 .venv/bin/python -m stand.guard.scene --signal 3         # only the signal of the motion sensor, 3 seconds
 ```
+
+Check a camera that is on guard without the computer. Upload the scenes once, 124 KB, then open **Guard** in the menu of the TestCard or on its page. Needs the TestCard firmware 1.15.0:
+
+```bash
+make guard
+```
+
+The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each time 40 seconds are quiet, and then somebody crosses the screen in 6 seconds. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera cannot be armed yet, that is step 3 of [the plan](#the-plan-for-v06-the-camera-on-guard); until then its search for people can be checked this way.
 
 Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
 

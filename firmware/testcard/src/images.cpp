@@ -5,9 +5,10 @@
 #include <LittleFS.h>
 
 #include "app.h"
+#include "scene.h"
 
 static const int MAX_IMAGES = 200;
-static const char TEMP_FILE[] = "/upload.tmp";
+static const char TEMP_FILE[] = "/upload.tmp", GUARD_FILE[] = "/guard.bin";
 
 // Only the HTTP server task changes the list. A picture never moves to another number while the board is on:
 // a deleted one has an empty name, and a new one takes its place.
@@ -26,6 +27,15 @@ static struct {
   size_t size;
   uint32_t id;
 } sent;
+
+// The scenes of the Guard screen. Replaced by the HTTP server task, read by the screen loop too.
+static SemaphoreHandle_t guardLock;
+static struct {
+  uint8_t* data;
+  size_t size;
+  int count;
+  uint32_t id;
+} guard;
 
 int imageCount() { return count; }
 const char* imageName(int i) { return i >= 0 && i < count ? images[i].name : ""; }
@@ -51,8 +61,44 @@ static bool addImage(const char* name, uint32_t bytes) {
   return true;
 }
 
+static uint8_t* readFile(const String& path, size_t& size) {
+  File f = LittleFS.exists(path) ? LittleFS.open(path) : File();
+  size = f ? f.size() : 0;
+  uint8_t* data = size ? (uint8_t*)ps_malloc(size) : nullptr;
+  if (data && f.read(data, size) != size) {
+    free(data);
+    data = nullptr;
+  }
+  return data;
+}
+
+// Not under its own name right away: a break would spoil the previous one.
+static bool writeFile(const String& path, const uint8_t* data, size_t size) {
+  File f = LittleFS.open(TEMP_FILE, FILE_WRITE);
+  const bool written = f && f.write(data, size) == size;
+  f.close();
+  if (written && LittleFS.rename(TEMP_FILE, path)) return true;
+  LittleFS.remove(TEMP_FILE);
+  return false;
+}
+
+// Takes over the memory. A damaged file is the same as none.
+static void setGuard(uint8_t* data, size_t size) {
+  const int n = data ? packCount(data, size) : 0;
+  if (!n) {
+    free(data);
+    data = nullptr;
+    size = 0;
+  }
+  xSemaphoreTake(guardLock, portMAX_DELAY);
+  free(guard.data);
+  guard = {data, size, n, guard.id + 1};
+  xSemaphoreGive(guardLock);
+}
+
 void imagesBegin() {
   sentLock = xSemaphoreCreateMutex();
+  guardLock = xSemaphoreCreateMutex();
   ready = LittleFS.begin(true);  // formats the partition the first time
   if (!ready) {
     Serial.println("images: no storage");
@@ -66,7 +112,9 @@ void imagesBegin() {
     name.remove(name.length() - 4);
     if (name.length() < IMAGE_NAME_SIZE) addImage(name.c_str(), f.size());
   }
-  Serial.printf("images: %d, free %u KB\n", imageCount(), unsigned(imagesFree() / 1024));
+  size_t size = 0;
+  if (uint8_t* data = readFile(GUARD_FILE, size)) setGuard(data, size);
+  Serial.printf("images: %d, guard scenes: %d, free %u KB\n", imageCount(), guardScenes(), unsigned(imagesFree() / 1024));
 }
 
 uint32_t imagesTotal() { return ready ? LittleFS.totalBytes() : 0; }
@@ -88,24 +136,12 @@ bool imageSize(const uint8_t* jpg, size_t size, int& w, int& h) {
 
 uint8_t* loadImage(int i, size_t& size) {
   if (!*imageName(i)) return nullptr;
-  File f = LittleFS.open(pathOf(imageName(i)));
-  size = f ? f.size() : 0;
-  uint8_t* data = size ? (uint8_t*)ps_malloc(size) : nullptr;
-  if (data && f.read(data, size) != size) {
-    free(data);
-    data = nullptr;
-  }
-  return data;
+  return readFile(pathOf(imageName(i)), size);
 }
 
 bool saveImage(const char* name, const uint8_t* data, size_t size) {
   if (!ready || (findImage(name) < 0 && imageCount() >= MAX_IMAGES && *imageName(MAX_IMAGES - 1))) return false;
-  File f = LittleFS.open(TEMP_FILE, FILE_WRITE);  // not under its own name right away: a break would spoil the previous one
-  const bool written = f && f.write(data, size) == size;
-  f.close();
-  if (written && LittleFS.rename(TEMP_FILE, pathOf(name)) && addImage(name, size)) return true;
-  LittleFS.remove(TEMP_FILE);
-  return false;
+  return writeFile(pathOf(name), data, size) && addImage(name, size);
 }
 
 bool removeImage(int i) {
@@ -134,4 +170,66 @@ uint8_t* loadSent(size_t& size) {
   if (data) memcpy(data, sent.jpg, size);
   xSemaphoreGive(sentLock);
   return data;
+}
+
+// ---------------- the scenes of the Guard screen ----------------
+
+int guardScenes() {
+  xSemaphoreTake(guardLock, portMAX_DELAY);
+  const int n = guard.count;
+  xSemaphoreGive(guardLock);
+  return n;
+}
+
+uint32_t guardPack() {
+  xSemaphoreTake(guardLock, portMAX_DELAY);
+  const uint32_t id = guard.id;
+  xSemaphoreGive(guardLock);
+  return id;
+}
+
+bool guardName(int i, char* name, size_t size) {
+  xSemaphoreTake(guardLock, portMAX_DELAY);
+  const bool there = i >= 0 && i < guard.count;
+  if (there) strlcpy(name, packedScene(guard.data, i).name, size);
+  xSemaphoreGive(guardLock);
+  return there;
+}
+
+uint8_t* guardFile(int i, bool figure, size_t& size) {
+  uint8_t* data = nullptr;
+  size = 0;
+  xSemaphoreTake(guardLock, portMAX_DELAY);
+  if (i >= 0 && i < guard.count) {
+    const PackedScene s = packedScene(guard.data, i);
+    size = figure ? s.figureSize : s.roomSize;
+    data = (uint8_t*)ps_malloc(size);
+    if (data) memcpy(data, figure ? s.figure : s.room, size);
+  }
+  xSemaphoreGive(guardLock);
+  return data;
+}
+
+const char* saveGuard(uint8_t* data, size_t size) {
+  const char* wrong = nullptr;
+  const int n = packCount(data, size);
+  if (!n) wrong = "this is not a file with scenes: send it with make guard\n";
+  for (int i = 0; i < n && !wrong; i++) {
+    const PackedScene s = packedScene(data, i);
+    int w, h;
+    Figure* f = readFigure(s.figure, s.figureSize);
+    if (!f || !imageSize(s.room, s.roomSize, w, h) || w > SCENE_W || h > SCENE_H)
+      wrong = "a scene is an ordinary JPEG and a PNG, both up to 320 x 368\n";
+    if (f) free(f->argb);
+    delete f;
+  }
+  if (!wrong && !ready) wrong = "no storage\n";
+  if (!wrong) {
+    // The old and the new one do not fit together next to the COCO pictures. The copy in PSRAM still works if this fails.
+    if (imagesFree() < size + 16 * 1024) LittleFS.remove(GUARD_FILE);
+    if (!writeFile(GUARD_FILE, data, size)) wrong = "could not be saved: most likely out of space, see free in /api/images\n";
+  }
+  if (wrong) free(data);
+  else setGuard(data, size);
+  return wrong;
 }

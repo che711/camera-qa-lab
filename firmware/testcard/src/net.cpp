@@ -129,23 +129,40 @@ static uint32_t figureId = 0;  // number of the last figure since startup, 0: th
 // The figure of the scene, null on the other screens.
 static void sceneText(char* text, size_t size) {
   const SceneState s = sceneState();
-  if (screenNow() != Screen::Scene || !s.move) {
+  const Screen screen = screenNow();
+  if ((screen != Screen::Scene && screen != Screen::Guard) || !s.move) {
     strlcpy(text, "null", size);
     return;
   }
-  char started[24], finished[24], entered[24], left[24];
+  char id[12] = "null", started[24], finished[24], entered[24], left[24];
+  if (screen == Screen::Scene) snprintf(id, sizeof id, "%lu", (unsigned long)figureId);
   snprintf(text, size,
-           "{\"figure\":%lu,\"move\":%lu,\"moving\":%s,\"x\":%d,\"y\":%d,\"started_us\":%s,\"finished_us\":%s,"
+           "{\"figure\":%s,\"move\":%lu,\"moving\":%s,\"x\":%d,\"y\":%d,\"started_us\":%s,\"finished_us\":%s,"
            "\"entered_us\":%s,\"left_us\":%s,\"frames\":%lu,\"draw_us\":%lu}",
-           (unsigned long)figureId, (unsigned long)s.move, s.moving ? "true" : "false", s.x, s.y,
+           id, (unsigned long)s.move, s.moving ? "true" : "false", s.x, s.y,
            usText(s.startedUs, started), usText(s.finishedUs, finished), usText(s.enteredUs, entered),
            usText(s.leftUs, left), (unsigned long)s.frames, (unsigned long)s.drawUs);
 }
 
+// What the Guard screen shows: who and when.
+static void guardText(char* text, size_t size) {
+  char who[PACK_NAME];
+  const GuardState g = guardState();
+  const int scenes = guardScenes();
+  if (screenNow() != Screen::Guard || !scenes || g.pack != guardPack()) {
+    strlcpy(text, "null", size);
+    return;
+  }
+  if (!guardName(g.scene, who, sizeof who)) strlcpy(who, "dark", sizeof who);
+  snprintf(text, size, "{\"pack\":%lu,\"scene\":%d,\"who\":\"%s\",\"here\":%s,\"in_s\":%lu}", (unsigned long)g.pack, g.scene,
+           who, g.here ? "true" : "false", (unsigned long)((g.nextMs + 999) / 1000));
+}
+
 static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
-  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[1792];
-  char scene[384], raised[24], lowered[24];
+  char time[16], date[16], picture[IMAGE_NAME_SIZE + 4] = "null", sent[12] = "null", temp[8] = "null", json[2048];
+  char scene[384], guard[112], raised[24], lowered[24];
   sceneText(scene, sizeof scene);
+  guardText(guard, sizeof guard);
   const Signal signal = signalNow();
   clockText(time, sizeof time, date, sizeof date);
   const float celsius = chipTemp();
@@ -160,6 +177,7 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
     snprintf(sent, sizeof sent, "%lu", (unsigned long)sentId());
   snprintf(json, sizeof json,
            "{\"screen\":\"%s\",\"picture\":%s,\"sent\":%s,\"scene\":%s,\"coco_interval_s\":%d,\"brightness\":%d,"
+           "\"guard\":%s,\"guard_interval_s\":%d,\"guard_scenes\":%d,"
            "\"signal\":{\"on\":%s,\"raised_us\":%s,\"lowered_us\":%s},"
            "\"time\":\"%s\",\"date\":\"%s\",\"time_us\":%lld,\"synced\":%s,\"ntp_age_s\":%ld,\"ntp_offset_us\":%ld,"
            "\"ip\":\"%s\",\"rssi\":%d,\"wifi_channel\":%d,\"wifi_drops\":%lu,"
@@ -168,7 +186,8 @@ static esp_err_t sendStatus(httpd_req_t* req, const char* code = HTTPD_200) {
            "\"heap\":%u,\"heap_min\":%u,\"heap_total\":%u,\"psram\":%u,\"psram_total\":%u,"
            "\"app_size\":%u,\"app_slot\":\"%s\",\"app_slot_size\":%u,\"flash_total\":%u,"
            "\"images\":%d,\"sd_test\":{\"state\":\"%s\",\"report\":\"%s\"}}",
-           SCREEN_NAMES[int(screen)], picture, sent, scene, cocoInterval(), backlight(), signal.on ? "true" : "false",
+           SCREEN_NAMES[int(screen)], picture, sent, scene, cocoInterval(), backlight(), guard,
+           guardInterval(), guardScenes(), signal.on ? "true" : "false",
            usText(signal.raisedUs, raised), usText(signal.loweredUs, lowered), time, date, (long long)clockUs(),
            ns.syncs ? "true" : "false", ntpAge(ns), (long)ns.offsetUs, WiFi.localIP().toString().c_str(),
            WiFi.RSSI(), int(WiFi.channel()), (unsigned long)wifiDrops, FIRMWARE_VERSION, FIRMWARE_BUILT,
@@ -243,7 +262,7 @@ static esp_err_t onScreen(httpd_req_t* req) {
     if (image >= 0) return sendDone(req, showScreen(Screen::Picture, PICTURE_COUNT + image));
   }
   return sendError(req,
-                   "name: menu, measure, coco, service, calibrate "
+                   "name: menu, measure, coco, guard, service, calibrate "
                    "or a picture: red, green, blue, white, black, bars, gradients, grid, tags "
                    "or a name from /api/images\n");
 }
@@ -261,6 +280,14 @@ static esp_err_t onCocoInterval(httpd_req_t* req) {
   if (!queryNumber(req, "seconds", seconds) || seconds < 1 || seconds > COCO_INTERVAL_MAX)
     return sendError(req, "seconds: an integer from 1 to 3600\n");
   setCocoInterval(seconds);
+  return sendStatus(req);
+}
+
+static esp_err_t onGuardInterval(httpd_req_t* req) {
+  long seconds;
+  if (!queryNumber(req, "seconds", seconds) || seconds < GUARD_INTERVAL_MIN || seconds > GUARD_INTERVAL_MAX)
+    return sendError(req, "seconds: an integer from 5 to 3600\n");
+  setGuardInterval(seconds);
   return sendStatus(req);
 }
 
@@ -444,8 +471,34 @@ static esp_err_t onMove(httpd_req_t* req) {
     return sendError(req, "x, y: where to, ms: how long, from 0 to 600000; from_x, from_y: where from, if not from its place\n");
   if (!sentId()) return sendError(req, "send the background first: /api/show\n");
   if (!figureId) return sendError(req, "send the figure first: /api/figure\n");
-  if (!from && !sceneState().move) return sendError(req, "the figure is not on the screen yet: from_x and from_y are needed\n");
+  if (!from && (screenNow() != Screen::Scene || !sceneState().move))
+    return sendError(req, "the figure is not on the screen yet: from_x and from_y are needed\n");
   return sendDone(req, moveFigure({from, int(x0), int(y0), int(x), int(y), uint32_t(ms)}));
+}
+
+// ---------------- the scenes of the Guard screen ----------------
+
+static esp_err_t onGuardSave(httpd_req_t* req) {
+  esp_err_t answer;
+  uint8_t* data = receiveFile(req, answer);
+  if (!data) return answer;
+  const char* wrong = saveGuard(data, req->content_len);
+  return wrong ? sendError(req, wrong) : sendStatus(req);
+}
+
+// A room or who comes into it: for the live view on the page.
+static esp_err_t onGuardFile(httpd_req_t* req) {
+  long scene;
+  char part[8];
+  size_t size = 0;
+  const bool figure = query(req, "part", part, sizeof part) && !strcmp(part, "figure");
+  uint8_t* data = queryNumber(req, "scene", scene) ? guardFile(scene, figure, size) : nullptr;
+  if (!data) return sendError(req, "scene: a number below guard_scenes from /api/status; part: room or figure\n");
+  httpd_resp_set_type(req, figure ? "image/png" : "image/jpeg");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  const esp_err_t err = httpd_resp_send(req, (const char*)data, size);
+  free(data);
+  return err;
 }
 
 static esp_err_t onImageRemove(httpd_req_t* req) {
@@ -492,7 +545,7 @@ static void httpBegin() {
   cfg.core_id = 0;  // the Measure screen is drawn on core 1
   cfg.stack_size = 8192;
   cfg.max_open_sockets = 8;
-  cfg.max_uri_handlers = 20;
+  cfg.max_uri_handlers = 24;
   cfg.lru_purge_enable = true;  // no room: close the oldest connection instead of refusing the new one
   cfg.recv_wait_timeout = 2;
   cfg.send_wait_timeout = 3;
@@ -519,6 +572,9 @@ static void httpBegin() {
       {"/api/figure", HTTP_GET, onFigureFile, nullptr},
       {"/api/move", HTTP_POST, onMove, nullptr},
       {"/api/signal", HTTP_POST, onSignal, nullptr},
+      {"/api/guard", HTTP_POST, onGuardSave, nullptr},
+      {"/api/guard", HTTP_GET, onGuardFile, nullptr},
+      {"/api/guard_interval", HTTP_POST, onGuardInterval, nullptr},
       {"/api/sd_test", HTTP_POST, onSdTest, nullptr},
       {"/api/restart", HTTP_POST, onRestart, nullptr},
   };
