@@ -40,8 +40,8 @@ fmt: install  ## fix the style
 	$(BIN)/ruff check --fix .
 	$(BIN)/ruff format .
 
-test: install  ## tests of the stand, report in out/junit.xml
-	$(BIN)/pytest --junitxml=out/junit.xml
+test: install  ## tests of the stand, report in out/junit/stand.xml
+	$(BIN)/pytest --junitxml=out/junit/stand.xml
 
 check: lint test  ## everything that CI checks for Python
 	$(BIN)/python -m stand.common.results check results
@@ -60,7 +60,7 @@ demo: install  ## video to the browser without hardware, about 15 seconds; once 
 
 # The update test takes build/p4-camera.bin and main/secrets.h from here. They are not in git, Jenkins has its own copy
 FIRMWARE     ?= firmware/p4-camera
-HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit-hil.xml --alluredir=out/allure-hil --clean-alluredir \
+HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit/hil.xml --alluredir=out/allure-hil --clean-alluredir \
                 --firmware=$(FIRMWARE)
 CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py \
                 stand/video/test_model_slots.py stand/video/test_detect.py stand/video/test_search.py
@@ -114,6 +114,7 @@ history: install  ## send to MLflow the checks from out/ that are not there; the
 firmware:  ## build the testcard firmware (needs PlatformIO)
 	pio run -d firmware/testcard -e s3
 
-clean:  ## delete temporary files
-	rm -rf out .pytest_cache .ruff_cache
+# Only what the next make test, hil, demo, report or site writes again. The runs in out/ stay, they exist nowhere else
+clean:  ## delete reports, the site and caches; the runs in out/ stay
+	rm -rf out/junit out/allure-hil out/demo out/report out/site .pytest_cache .ruff_cache
 	find . -name __pycache__ -type d -prune -not -path './.venv/*' -exec rm -rf {} +

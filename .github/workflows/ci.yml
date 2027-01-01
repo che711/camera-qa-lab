@@ -35,7 +35,7 @@ jobs:
           ruff format --check .
 
       - name: Tests
-        run: pytest --junitxml=out/junit.xml
+        run: pytest --junitxml=out/junit/stand.xml
 
       - name: Format of results/
         run: python -m stand.common.results check results
@@ -45,7 +45,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: junit-stand
-          path: out/junit.xml
+          path: out/junit/stand.xml
           if-no-files-found: ignore
 
   # Video from a drawn TestCard screen to the browser, without the camera and the board.
