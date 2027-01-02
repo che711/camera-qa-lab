@@ -85,6 +85,7 @@ from stand.video.run import (
     INCOMPLETE,
     check_clean,
     check_rights,
+    find_camera,
     interface_to,
     resolve,
     result_dir,
@@ -505,7 +506,7 @@ def main(argv: list[str] | None = None) -> int:
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
     try:
-        with only_run(resolve(args.camera)[1]):
+        with only_run(find_camera(args.camera)):
             run(args, chosen)
     except subprocess.CalledProcessError as e:
         print(f"error: {' '.join(e.cmd)}: {(e.stderr or '').strip()}", file=sys.stderr)

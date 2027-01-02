@@ -7,13 +7,13 @@ import json
 import logging
 import socket
 import time
-import urllib.request
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.client import HTTPException
 from typing import Any
 from urllib.parse import urlsplit
 
+from stand.common import login
 from stand.video.camera import Camera
 from stand.video.pattern.testcard import open_measure
 
@@ -45,7 +45,7 @@ def only_run(camera: str) -> Iterator[None]:
 def _settings(camera: str, change: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """The camera settings; with ``change``, changes them first."""
     body = None if change is None else json.dumps(change).encode()
-    with urllib.request.urlopen(f"{camera}/api/settings", body, timeout=TIMEOUT_S) as response:
+    with login.urlopen(f"{camera}/api/settings", body, TIMEOUT_S) as response:
         return json.load(response)
 
 

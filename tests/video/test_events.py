@@ -8,7 +8,7 @@ from dataclasses import replace
 import cv2
 import numpy as np
 import pytest
-from fake_camera import fake_camera
+from fake_camera import PAGE_PASSWORD, fake_camera
 
 from stand.common.netem import Impairment, load_profiles
 from stand.common.results import read_metrics
@@ -276,8 +276,12 @@ def test_run_on_a_clean_network_does_not_touch_it(fast, tmp_path, capsys):
     assert "clean" in capsys.readouterr().out
 
 
-def test_run_over_bad_networks_with_a_viewer(fast, tmp_path, capsys):
+def test_run_over_bad_networks_with_a_viewer(fast, tmp_path, capsys, monkeypatch):
+    (tmp_path / "main").mkdir()
+    (tmp_path / "main" / "secrets.h").write_text(f'#define WEB_PASSWORD "{PAGE_PASSWORD}"\n')
+    monkeypatch.setattr("stand.common.login.PROJECT", tmp_path)
     with fake_camera() as camera:
+        camera.locked = True  # the events and the video go through connections of their own
         assert start(camera, tmp_path / "runs", "tunnel", "staircase", "--viewer", "both") == 0
     assert not fast.open
     [folder] = (tmp_path / "runs").iterdir()

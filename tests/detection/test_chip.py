@@ -165,6 +165,6 @@ def test_refusal_is_not_repeated(pictures, monkeypatch):
 def test_camera_without_a_model(monkeypatch):
     now = {"active": 0, "running": None, "problem": "the camera crashed on this model"}
     body = io.BytesIO(json.dumps(now).encode())
-    monkeypatch.setattr(chip.urllib.request, "urlopen", lambda *_, **__: body)
+    monkeypatch.setattr(chip.login, "urlopen", lambda *_, **__: body)
     with pytest.raises(RuntimeError, match="crashed on this model"):
         chip.running("http://camera")

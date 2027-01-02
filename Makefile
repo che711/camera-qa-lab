@@ -61,17 +61,21 @@ demo: install  ## video to the browser without hardware, about 15 seconds; once 
 # The project of the camera firmware, next to this folder. The update test takes build/p4-camera.bin and main/secrets.h
 # from it. They are not in git, so they are not in firmware/p4-camera either. Jenkins has its own copy
 FIRMWARE     ?= ../esp32p4-guard-camera
+# ESP-IDF, it builds the camera firmware. Exactly this version
+IDF          ?= $(HOME)/esp/esp-idf-v6.1.1
 HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit/hil.xml --alluredir=out/allure-hil --clean-alluredir \
                 --firmware=$(FIRMWARE)
 CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py \
                 stand/video/test_model_slots.py stand/video/test_detect.py stand/video/test_search.py
 
-hil: install  ## all firmware tests on the camera: needs the camera and the TestCard, about 10 minutes
+hil: install  ## build the camera firmware, put it on the camera, run all the tests: about 12 minutes
 	@# No terminal: there is nobody to type the password. Jenkins has a rule for sudo instead, jenkins/sudoers
 	@[ ! -t 0 ] || sudo -v
+	@# Jenkins has no source code: there the camera keeps its firmware
+	@$(BIN)/python -m stand.video.flash --firmware $(FIRMWARE) --idf $(IDF)
 	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py stand/video/test_events_network.py
 
-hil-camera: install  ## the camera without the bad network: no sudo, about 5 minutes
+hil-camera: install  ## the firmware that is on the camera, without the bad network: no sudo, about 5 minutes
 	$(HIL) $(CAMERA_TESTS)
 
 report: $(ALLURE)  ## HTML report of the last make hil; of another run: make report RUN=results/video/<run>

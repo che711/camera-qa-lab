@@ -18,6 +18,7 @@ from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit
 
+from stand.common import login
 from stand.detection import coco
 
 log = logging.getLogger(__name__)
@@ -66,7 +67,7 @@ class Receiver:
         self.error: Exception | None = None  # the reason for the last break
         self.session: int | None = None  # changes when the camera restarts
         self.last = after
-        url = urlsplit(camera)
+        self._url, url = camera, urlsplit(camera)
         self._address = (url.hostname or camera, url.port or 80)
         self._socket: socket.socket | None = None
         self._stop, self._ready = threading.Event(), threading.Event()
@@ -87,7 +88,8 @@ class Receiver:
         try:
             connection.connect()
             self._socket = connection.sock
-            connection.request("GET", f"{JOURNAL}?after={self.last}")
+            path, headers = f"{JOURNAL}?after={self.last}", login.headers(self._url)
+            connection.request("GET", path, headers=headers)
             with connection.getresponse() as response:
                 if response.status != 200:
                     raise HTTPException(f"the camera answered {response.status} to {JOURNAL}")

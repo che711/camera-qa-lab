@@ -140,6 +140,7 @@ def test_decision_is_printed_and_saved(fault, code, last, monkeypatch, tmp_path,
     status = {"record": {"recording": False}, "fw": {"version": "1.2.3"}}
     monkeypatch.setattr(soak.signal, "signal", lambda *_: None)
     monkeypatch.setattr(soak, "resolve", lambda url: ("", url))
+    monkeypatch.setattr(soak, "find_camera", lambda url: url)
     monkeypatch.setattr(soak, "only_run", lambda camera: nullcontext())
     monkeypatch.setattr(soak, "wait_no_viewers", lambda camera: status)
     monkeypatch.setattr(soak, "prepared", lambda *_: nullcontext())

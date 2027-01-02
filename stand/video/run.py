@@ -24,7 +24,6 @@ import socket
 import subprocess
 import sys
 import time
-import urllib.request
 from collections.abc import Callable
 from concurrent.futures import Executor, ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -35,6 +34,7 @@ from urllib.parse import urlsplit
 
 import cv2
 
+from stand.common import login
 from stand.common.netem import (
     Impairment,
     Netem,
@@ -255,7 +255,7 @@ def write_frames(path: Path, run: ProfileRun) -> None:
 
 
 def _camera_status(camera: str) -> dict[str, Any]:
-    with urllib.request.urlopen(f"{camera}/api/status", timeout=6) as response:
+    with login.urlopen(f"{camera}/api/status", timeout=6) as response:
         return json.load(response)
 
 
@@ -278,6 +278,13 @@ def resolve(url: str) -> tuple[str, str]:
     except OSError as e:
         raise RuntimeError(f"{host} is not found on the network: is the device on?") from e
     return str(ip), f"http://{ip}:{parts.port or 80}"
+
+
+def find_camera(url: str, project: Path | None = None) -> str:
+    """The address of the camera. From now on the requests there have the password of its page."""
+    camera = resolve(url)[1]
+    login.log_in(camera, project)
+    return camera
 
 
 def interface_to(ip: str) -> str:
@@ -422,7 +429,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--name: only lowercase Latin letters, digits and _")
 
     try:
-        with only_run(resolve(args.camera)[1]):
+        with only_run(find_camera(args.camera)):
             _, wrong = run_all(args, [CLEAN, *chosen, CLEAN_AFTER])
         return 1 if wrong else 0
     except KeyboardInterrupt:

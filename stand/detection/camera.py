@@ -312,10 +312,10 @@ def main(argv: list[str] | None = None) -> int:
     # Here, not at the top: these modules bring the whole video part of the stand with them.
     from stand.video.boards import only_run
     from stand.video.pattern.testcard import open_measure
-    from stand.video.run import resolve
+    from stand.video.run import find_camera, resolve
 
     try:
-        camera, testcard = resolve(args.camera)[1], resolve(args.testcard)[1]
+        camera, testcard = find_camera(args.camera), resolve(args.testcard)[1]
         with only_run(camera):
             try:
                 run_camera(camera, testcard, args.dataset, args.cores, args.frames)

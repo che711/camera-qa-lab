@@ -8,11 +8,12 @@ from pathlib import Path
 import allure
 import pytest
 
+from stand.common import login
 from stand.video.boards import guard_off, only_run, settings_kept
 from stand.video.camera import Camera, update_password
 from stand.video.pattern.testcard import open_measure
-from stand.video.report import ALLURE_DIR, ROOT, copy_allure, without_private
-from stand.video.run import resolve, wait_no_viewers
+from stand.video.report import ALLURE_DIR, copy_allure, without_private
+from stand.video.run import find_camera, resolve, wait_no_viewers
 
 RUN_DIR = pytest.StashKey[Path]()  # the test puts the folder of its run here
 
@@ -29,16 +30,17 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--firmware",
         type=Path,
-        default=ROOT.parent / "esp32p4-guard-camera",
+        default=login.PROJECT,
         metavar="DIR",
-        help="firmware project: the update tests take build/p4-camera.bin and the password from it",
+        help="firmware project: the tests take build/p4-camera.bin and the passwords from it",
     )
 
 
 @pytest.fixture(scope="session")
 @allure.title("No other run uses the camera, the guard is off")
 def camera_url(request: pytest.FixtureRequest) -> Iterator[str]:
-    url = resolve(request.config.getoption("--camera"))[1]
+    options = request.config
+    url = find_camera(options.getoption("--camera"), options.getoption("--firmware"))
     with only_run(url), guard_off(Camera(url)):
         yield url
 

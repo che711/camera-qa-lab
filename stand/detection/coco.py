@@ -15,15 +15,16 @@ import json
 import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError
 
 import cv2
 import numpy as np
+
+from stand.common import login
 
 LIST = Path(__file__).with_name("coco.csv")
 CACHE = Path("ml/data/coco")
@@ -53,10 +54,9 @@ def coco_id(name: str) -> int:
 def request(url: str, method: str = "GET", body: bytes | None = None) -> bytes:
     for attempt in range(1, ATTEMPTS + 1):
         try:
-            question = urllib.request.Request(url, data=body, method=method)
-            with urllib.request.urlopen(question, timeout=TIMEOUT_S) as response:
+            with login.urlopen(url, body, TIMEOUT_S, method) as response:
                 return response.read()
-        except urllib.error.HTTPError as e:
+        except HTTPError as e:
             text = e.read().decode(errors="replace").strip()
             raise RuntimeError(f"{url}: {e.code} {text}") from e  # trying again will not help
         except (OSError, HTTPException):  # HTTPException: the answer broke off halfway

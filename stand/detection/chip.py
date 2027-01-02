@@ -22,7 +22,6 @@ import json
 import statistics
 import sys
 import time
-import urllib.request
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -35,6 +34,7 @@ from urllib.error import HTTPError
 
 import numpy as np
 
+from stand.common import login
 from stand.common.results import new_run_id, stand_commit
 from stand.detection import detector, metrics, model, run, sets
 from stand.detection.detector import Detection, Detector, Settings
@@ -90,7 +90,7 @@ def ask(camera: str, image: np.ndarray, raw: bool = False, cores: int = 1) -> An
     height, width = image.shape[:2]
     url = f"{camera}/api/detect/image?w={width}&h={height}&cores={cores}&raw={int(raw)}"
     try:
-        with urllib.request.urlopen(url, image.tobytes(), timeout=TIMEOUT_S) as response:
+        with login.urlopen(url, image.tobytes(), TIMEOUT_S) as response:
             return parse(response.read())
     except HTTPError as e:
         raise RuntimeError(f"the camera refused: {e.code} {e.read().decode()}") from e
@@ -135,7 +135,7 @@ def answers(
 
 def running(camera: str) -> dict[str, Any]:
     """The slot of the model that the camera runs."""
-    with urllib.request.urlopen(f"{camera}/api/model", timeout=TIMEOUT_S) as response:
+    with login.urlopen(f"{camera}/api/model", timeout=TIMEOUT_S) as response:
         now = json.load(response)
     if not now.get("running") or not now["running"]["detector"]:
         raise RuntimeError(f"no detector runs on the camera: {now.get('problem') or now}")
@@ -313,7 +313,7 @@ def run_chip(
     files = sets.fetch(name)
     run_id, started = new_run_id(), time.monotonic()
     lines, result = compare(camera, Detector(path), files, cores)
-    with urllib.request.urlopen(f"{camera}/api/status", timeout=TIMEOUT_S) as response:
+    with login.urlopen(f"{camera}/api/status", timeout=TIMEOUT_S) as response:
         firmware = json.load(response)["fw"]
     conditions = {
         "run_id": run_id,
@@ -343,10 +343,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     # Here, not at the top: these modules bring the whole video part of the stand with them.
     from stand.video.boards import only_run
-    from stand.video.run import resolve
+    from stand.video.run import find_camera
 
     try:
-        camera = resolve(args.camera)[1]
+        camera = find_camera(args.camera)
         with only_run(camera):
             run_chip(camera, args.dataset, args.cores)
     except (OSError, HTTPException, RuntimeError) as e:

@@ -8,8 +8,6 @@ from another build, the tests that install it are skipped.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass, field
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -17,36 +15,18 @@ import allure
 import pytest
 
 from stand.video.camera import NOT_DEFAULT, Camera
+from stand.video.flash import CONFIRM_S, FILE, Build
 from stand.video.report import step
 
 pytestmark = allure.feature("Camera update over the network")
 
-# Places in the file: the description of the app is right after two headers, 24 and 8 bytes.
-VERSION = slice(48, 80)
-PROJECT = slice(80, 112)
+PROJECT = slice(80, 112)  # its place in the file
 PART = 64 * 1024
-CONFIRM_S = 60  # usually 10 s after the camera has come back
-
-
-@dataclass(frozen=True)
-class Build:
-    firmware: bytes = field(repr=False)
-    password: str = field(repr=False)  # must not get into the terminal and the report
-
-    @property
-    def version(self) -> str:
-        return self.firmware[VERSION].split(b"\0")[0].decode()
-
-    def is_on(self, fw: dict[str, Any]) -> bool:
-        """The camera reports the build time to the minute, the file holds the same text."""
-        built = datetime.strptime(fw["built"], "%d.%m.%Y %H:%M")
-        texts = f"{built:%b} {built.day:2} {built.year}", f"{built:%H:%M}:"
-        return self.version == fw["version"] and all(t.encode() in self.firmware for t in texts)
 
 
 @pytest.fixture(scope="module")
 def build(request: pytest.FixtureRequest, password: str) -> Build:
-    file: Path = request.config.getoption("--firmware") / "build" / "p4-camera.bin"
+    file: Path = request.config.getoption("--firmware") / FILE
     if not file.exists():
         pytest.skip(f"needs {file}")
     return Build(file.read_bytes(), password)

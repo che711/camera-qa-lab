@@ -14,6 +14,8 @@ from types import TracebackType
 from typing import BinaryIO
 from urllib.parse import urlsplit
 
+from stand.common import login
+
 TIMEOUT_S = 10  # the viewer puts up with this much silence, then connects again
 RETRY_S = 1
 STALE_US_PER_FRAME = 500_000  # the camera takes at least 30 fps, that is 33 ms per frame
@@ -85,7 +87,7 @@ class Recorder:
         self.error: Exception | None = None  # the reason for the last break
         self.opened_us = 0
         self.closed_us = 0
-        url = urlsplit(camera_url)
+        self._url, url = camera_url, urlsplit(camera_url)
         self._address = (url.hostname or camera_url, url.port or 80)
         self._socket: socket.socket | None = None
         self._stop = threading.Event()
@@ -96,7 +98,7 @@ class Recorder:
         try:
             connection.connect()
             self._socket = connection.sock
-            connection.request("GET", "/stream")
+            connection.request("GET", "/stream", headers=login.headers(self._url))
             with connection.getresponse() as response:
                 if response.status != 200:
                     raise HTTPException(f"the camera answered {response.status} to /stream")

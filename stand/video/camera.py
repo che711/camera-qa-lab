@@ -8,10 +8,8 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
-import re
 import socket
 import time
-import urllib.request
 from collections.abc import Iterator, Mapping
 from contextlib import suppress
 from dataclasses import dataclass
@@ -23,6 +21,8 @@ from urllib.parse import urlsplit
 
 import cv2
 import numpy as np
+
+from stand.common import login
 
 log = logging.getLogger(__name__)
 
@@ -78,13 +78,12 @@ def model_path(slot: int, name: str, model: bytes, answer: str | None = None) ->
 
 def update_password(firmware: Path) -> str:
     """The password for uploads, from the firmware project: it is not in git."""
+    if password := login.secret(firmware, "OTA_PASSWORD"):
+        return password
     secrets = firmware / "main" / "secrets.h"
     if not secrets.exists():
         raise RuntimeError(f"needs {secrets}")
-    found = re.search(r'^#define OTA_PASSWORD\s+"(.+?)"', secrets.read_text("utf-8"), re.M)
-    if not found:
-        raise RuntimeError(f"no OTA_PASSWORD in {secrets}: uploads over the network are off")
-    return found[1]
+    raise RuntimeError(f"no OTA_PASSWORD in {secrets}: uploads over the network are off")
 
 
 def detect_path(width: int, height: int) -> str:
@@ -117,16 +116,15 @@ class Camera:
     def _ask(
         self, path: str, data: bytes | None, headers: Mapping[str, str] | None, timeout: float
     ) -> tuple[int, dict[str, Any]]:
-        request = urllib.request.Request(self.url + path, data, dict(headers or {}))
         try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
+            with login.urlopen(self.url + path, data, timeout, more=headers) as response:
                 return response.status, json.load(response)
         except HTTPError as e:
             return e.code, json.loads(e.read())
 
     def data(self, path: str, body: bytes | None = None) -> bytes:
         """An answer that is not only JSON: raw numbers of the model, a frame."""
-        with urllib.request.urlopen(self.url + path, body, timeout=UPLOAD_TIMEOUT_S) as response:
+        with login.urlopen(self.url + path, body, UPLOAD_TIMEOUT_S) as response:
             answer = response.read()
         asked = f"{'GET' if body is None else 'POST'} {path}{_sent(body)}"
         log.info("%s → %d bytes", asked, len(answer))
@@ -154,7 +152,7 @@ class Camera:
         time.sleep(SETTLE_S)
 
     def jpeg(self) -> bytes:
-        with urllib.request.urlopen(f"{self.url}/capture", timeout=TIMEOUT_S) as response:
+        with login.urlopen(f"{self.url}/capture", timeout=TIMEOUT_S) as response:
             jpeg = response.read()
         log.info("GET /capture → JPEG, %d bytes", len(jpeg))
         return jpeg
@@ -211,7 +209,7 @@ class Camera:
         number. With ``wait`` new events follow, and a line without ``n`` if there are none for 5 s.
         """
         path = f"/api/detect/events?after={after}&wait={int(wait)}"
-        with urllib.request.urlopen(self.url + path, timeout=TIMEOUT_S) as response:
+        with login.urlopen(self.url + path, timeout=TIMEOUT_S) as response:
             for line in response:
                 log.info("GET %s → %s", path, line.decode().strip())
                 yield json.loads(line)
@@ -236,10 +234,9 @@ class Camera:
     ) -> None:
         """Starts an update and hangs up after ``sent`` bytes."""
         address = urlsplit(self.url)
-        head = (
-            f"POST {path} HTTP/1.1\r\nHost: {address.hostname}\r\n"
-            f"X-OTA-Password: {password}\r\nContent-Length: {len(firmware)}\r\n\r\n"
-        )
+        headers = {"Host": address.hostname, "X-OTA-Password": password} | login.headers(self.url)
+        lines = "".join(f"{name}: {value}\r\n" for name, value in headers.items())
+        head = f"POST {path} HTTP/1.1\r\n{lines}Content-Length: {len(firmware)}\r\n\r\n"
         with socket.create_connection((address.hostname, address.port), TIMEOUT_S) as connection:
             connection.sendall(head.encode() + firmware[:sent])
         log.info("POST %s <%d bytes> → hung up after %d", path, len(firmware), sent)
