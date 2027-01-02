@@ -18,12 +18,13 @@ import cv2
 import numpy as np
 
 from stand.detection import model
+from stand.video.camera import TEST_MODEL
 from stand.video.test_detect import SIGN
-from stand.video.test_model_slots import FILE, crashing, wrong_answer
+from stand.video.test_model_slots import crashing, wrong_answer
 from stand.video.test_search import LISTENERS, NOBODY, PERSON
 
 CHIP = model.read()[model.CURRENT].chip
-TINY = FILE.read_bytes()
+TINY = TEST_MODEL.read_bytes()
 PASSWORD, WIFI = "secret-password", "home-wifi"
 DOWN_S, CONFIRM_S = 0.3, 1.5
 DRAW_S = 0.06

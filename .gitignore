@@ -51,9 +51,10 @@ results/**/*_incomplete/
 /datasets/
 ml/data/
 *.onnx
-# Models for the camera; the test model of the firmware is an exception
+# Models for the camera; the tiny test model is an exception: one copy for the firmware, one for the stand
 *.espdl
-!firmware/p4-camera/main/models/*.espdl
+!firmware/p4-camera/main/models/selftest.espdl
+!stand/common/models/selftest.espdl
 *.tflite
 *.pdf
 

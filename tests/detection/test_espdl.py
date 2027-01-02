@@ -10,8 +10,9 @@ import flatbuffers
 import numpy as np
 import pytest
 
-from stand.detection import detector, espdl, hil, spoil_chip
+from stand.detection import detector, espdl, spoil_chip
 from stand.detection.espdl import Network
+from stand.video.camera import TEST_MODEL
 
 CLASSES = len(detector.NAMES)
 
@@ -132,7 +133,7 @@ def test_file_that_is_not_a_model():
 
 
 def test_model_of_espressif_can_be_read():
-    network = Network((hil.TEST_MODEL).read_bytes())
+    network = Network(TEST_MODEL.read_bytes())
     assert len(network.nodes) >= 3
     assert all(name for name in network.tensors)
 

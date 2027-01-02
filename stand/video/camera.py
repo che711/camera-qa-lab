@@ -31,6 +31,9 @@ UPLOAD_TIMEOUT_S = 60
 SETTLE_S = 0.3  # frames taken before the change are still on their way
 BOOT_S = 60  # usually 14 s
 
+# A tiny model of Espressif, MIT. The stand has its own copy and needs no firmware project for it.
+TEST_MODEL = Path(__file__).resolve().parents[1] / "common" / "models" / "selftest.espdl"
+
 # Every setting differs from the default of the firmware: a camera that forgot them cannot pass.
 NOT_DEFAULT = {
     "mode": {"width": 1280, "height": 960, "fps": 45},

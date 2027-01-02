@@ -2,8 +2,7 @@
 
 The active model must survive everything: a refused file, a broken upload, a restart, a switch to
 another model and back, a model that crashes the chip. The tests write only to the other slot, a
-tiny model from the firmware project. If that slot holds a real model, they are skipped and do not
-erase it.
+tiny model. If that slot holds a real model, they are skipped and do not erase it.
 """
 
 from __future__ import annotations
@@ -18,19 +17,18 @@ from http.client import HTTPException
 import allure
 import pytest
 
-from stand.video.camera import Camera, model_path
-from stand.video.report import ROOT, step
+from stand.video.camera import TEST_MODEL, Camera, model_path
+from stand.video.report import step
 
 pytestmark = allure.feature("ML model")
 
 NAME = "selftest"
-FILE = ROOT / "firmware" / "p4-camera" / "main" / "models" / "selftest.espdl"
 BROKEN_S = 60  # the camera waits for a lost network for up to 30 s
 
 
 @pytest.fixture(scope="module")
 def model() -> bytes:
-    return FILE.read_bytes()
+    return TEST_MODEL.read_bytes()
 
 
 @pytest.fixture

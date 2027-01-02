@@ -35,14 +35,13 @@ from stand.common.results import METRICS_FILE, new_run_id
 from stand.detection import camera as lens
 from stand.detection import chip, gate, history, model, page
 from stand.detection.gate import Rule
-from stand.video.camera import Camera, model_path, update_password
+from stand.video.camera import TEST_MODEL, Camera, model_path, update_password
 
 RUNS = Path("out/hil")
 CHIP, CAMERA = "chip", "camera"
 SCENARIOS = {CHIP: chip.SCENARIO, CAMERA: lens.ON_CHIP}
 
 FIRMWARE = Path("firmware/p4-camera")
-TEST_MODEL = FIRMWARE / "main" / "models" / "selftest.espdl"  # make hil leaves it in the free slot
 
 
 @dataclass(frozen=True)
