@@ -22,7 +22,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.4 | make a report: may the new model be released |
 | v0.5 | check that the camera survives failures during an update |
 | v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
-| v0.7 | make the camera ready for production |
+| v0.7 | make the camera ready for production, its firmware gets [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
 
 Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
@@ -54,6 +54,7 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
 - **The HC-SR501 sensor** is a part of the firmware: its output goes to GPIO22 of the camera, and a setting says whether there is a sensor. The camera gets a new front part with the sensor next to the lens.
 - **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
 
 | Step | State |
 |---|---|
@@ -63,6 +64,20 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
 | 5. The real sensor for a week in a room: counting false alarms | later |
 | 6. The new front part of the case | later |
+
+### The plan for v0.7: a repository for the camera
+
+With the guard the camera becomes a product, and this repository stays the stand that checks it. So v0.7 starts with moving the camera firmware to a repository of its own, together with its history:
+
+| Repository of the camera | `camera-qa-lab` |
+|---|---|
+| the ESP32-P4 firmware, now `firmware/p4-camera/` | the stand, the TestCard firmware, scenarios, results |
+| the camera case with the motion sensor | the rail and the enclosures of the stand |
+| building the firmware in CI, its versions | `make hil`: takes the built firmware and decides whether it is good enough |
+
+- **There is one firmware.** The guard is a setting in it, so the stand checks exactly what the product runs.
+- **Not earlier,** because until v0.6 is ready the firmware and its checks change together, often in one commit.
+- **The stand takes the firmware from a folder,** `make hil FIRMWARE=<folder>`. The firmware file is not published: it has the Wi-Fi password inside, and the [licenses](#licenses) of some libraries do not allow it.
 
 ## How it works
 
@@ -103,7 +118,7 @@ a person on the TestCard ──filmed by──▶ P4 camera with the model ─�
 README.md        what this is, the scheme, how to run it, results
 images/          pictures for the README files
 Makefile         make help lists all commands
-firmware/        testcard/, p4-camera/; later fleet/
+firmware/        testcard/, p4-camera/ (moves to a repository of its own in v0.7); later fleet/
 hardware/        cases and mounts for printing:
   p4-camera/             case of the ESP32-P4 camera
   testcard/              case of the TestCard screen
