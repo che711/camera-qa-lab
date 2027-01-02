@@ -57,7 +57,7 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 
 | Step | State |
 |---|---|
-| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | works on the board since 1 January 2027, firmware 1.16.0, seen through the camera too; the wire to the camera is not connected yet |
+| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too; the wire to the camera is not connected yet |
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
