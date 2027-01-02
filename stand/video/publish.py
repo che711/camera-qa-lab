@@ -44,7 +44,7 @@ MODEL_DATA = f"{REPOSITORY}/tree/develop/results/detection"
 EVENTS_DATA = f"{REPOSITORY}/tree/develop/results/events"
 NOTE_FILE = "note.txt"
 CHANGES = Path(__file__).with_name("firmware_changes.yaml")
-PICTURE = ROOT / "images" / "stand.png"
+PICTURE = ROOT / "images" / "camera_lab_inside.png"
 
 
 @dataclass(frozen=True)
@@ -288,10 +288,9 @@ video is caught before anyone uses it. The camera films a screen, the TestCard, 
 has its number. The computer makes the network bad on purpose and sees from the numbers in the
 received video where it froze and for how long. A new version of the model that the camera runs is
 checked here too, on photos with known answers.</p>
-<figure><a href="{PICTURE.name}"><img src="{PICTURE.name}" width="1800" height="1000"
+<figure><a href="{PICTURE.name}"><img src="{PICTURE.name}" width="1800" height="1100"
 alt="The camera and the TestCard screen face each other on a rail inside an enclosure"></a>
-<figcaption>A 3D model, not a photo. The closed enclosure around the stand has not been printed
-yet.</figcaption></figure>
+<figcaption>A 3D model, not a photo.</figcaption></figure>
 
 <h2>What the stand found</h2>
 <h3>The network: a slow timer made the pauses long</h3>

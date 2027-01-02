@@ -50,7 +50,7 @@
 #endif
 
 // ---------- A signal for the camera instead of its motion sensor ----------
-// 3.3 V while it is on, like the output of an HC-SR501. To GPIO22 of the P4 camera, the ground of the boards is common.
+// 3.3 V while it is on, like the output of a motion sensor. To GPIO22 of the P4 camera, the ground of the boards is common.
 #ifndef PIN_SIGNAL
 #define PIN_SIGNAL    4
 #endif

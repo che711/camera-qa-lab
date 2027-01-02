@@ -11,7 +11,7 @@ on:
       - "results/events/**"
       - "scenarios/detection/**"
       - "stand/**"
-      - images/stand.png
+      - images/camera_lab_inside.png
       - Makefile
       - pyproject.toml
       - .github/workflows/pages.yml

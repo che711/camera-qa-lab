@@ -8,7 +8,7 @@ The TestCard is the screen that the camera films. Inside the case are a 3.5" ILI
 
 ## What to print
 
-Everything is on plate 5 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) for the Bambu Lab A1 mini. A plate is one print job.
+Everything is on plate 5 of the project [`stand.3mf`](../stand/stand.3mf) for the Bambu Lab A1 mini. A plate is one print job.
 
 | Part | Quantity | What it is |
 |---|---|---|
@@ -92,9 +92,5 @@ Lay the case face down. Lower the display with its glass into the window and its
 ## Power
 
 Plug the cable into the **COM** connector (UART on some boards). On this board the display gets no power from the **USB** connector: the backlight is on, but the screen is gray. If you need the USB connector in particular, feed 5 V to the 5V and GND pins from a separate source. Do not solder the IN-OUT pad on the board closed in that case: 5 V would get into the USB port of the computer.
-
-## More
-
-Only the files for printing are in git. The source of the cover, `back_cover.sc`, is kept on the author's computer.
 
 License: [CC BY-SA 4.0](../LICENSE).

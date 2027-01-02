@@ -8,9 +8,9 @@ The stand also checks ML models: it compares a new version of the model with the
 
 **Status:** v0.1, v0.1.1, v0.2, v0.3, v0.4 and v0.4.1 are ready. Next comes v0.5: camera updates under failures. Every check of a model has an [HTML report](#quick-start), the [history of all versions](#the-history-of-the-versions) is in MLflow. Ready so far: the base of the stand (a common results format, bad network profiles, CI), the TestCard screen that is the picture source for the camera, the cases for the screen and for the ESP32-P4 camera, and the rail they stand on. The camera shows its picture in the browser (MJPEG) and updates over the network with rollback. The stand reads the tags from the camera and runs it over a bad network; there are [first results](#results) and an automatic firmware test, `make hil`, with an HTML report. Jenkins runs it by itself every morning. [The runs kept in git](https://che711.github.io/camera-qa-lab/), of the firmware and of the model, are published. Video reaches the browser through MediaMTX, for now without the camera: `make demo`. CI checks this same chain. The camera runs the model by itself and finds objects in a photo sent over the network and in its own frame, [half a second per photo](#the-model-on-the-camera). On the way from a file to the lens most of the quality is lost on the screen and the lens, not on the chip: [the four measurements](#where-the-quality-is-lost). `make model-pc` decides whether a new model may be released, and CI makes the same decision on every pull request: [what it found](#the-model-on-the-computer). `make model-chip` and `make model-camera` decide [the same on the camera itself](#the-release-decision-on-the-camera). The camera also looks for people by itself and reports them: [these events got through every network profile of the stand](#events-over-a-bad-network), even those that are too bad for the video.
 
-![The stand inside the closed enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail, the TestCard wears the photodiode holder](images/stand.png)
+![The stand inside its enclosure: the ESP32-P4 camera and the TestCard screen face each other on the rail](images/camera_lab_inside.png)
 
-*A 3D model of the stand, the parts are highlighted with color. The front wall and the roof of the enclosure are removed to show what is inside.*
+*A 3D model of the stand, the parts are highlighted with color. The front wall, an end panel and the roof of the enclosure are removed to show what is inside.*
 
 ## Plan
 
@@ -22,9 +22,9 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.4 | make a report: may the new model be released |
 | v0.5 | check that the camera survives failures during an update |
 | v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
-| v0.7 | make the camera ready for production |
+| v0.7 | make the camera ready for production, its firmware gets [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
 
-Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
+Later: MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-after-v06), H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
 ### When a release is ready
 
@@ -37,7 +37,7 @@ Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent 
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
-| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the false alarms of a week in a room with a motion sensor are counted | later |
+| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live, with the motion sensor, in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | later |
 | **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
 
 ### The plan for v0.6: the camera on guard
@@ -47,13 +47,14 @@ The camera already looks for people by itself and can sound an alarm and record 
 | When | What starts the alarm | Why |
 |---|---|---|
 | it is light | motion **inside the box** of a person, a car or an animal | the model alone is sometimes wrong: in the tests it took a jacket for a person. A jacket does not move by itself |
-| it is dark | the HC-SR501 motion sensor alone | the camera sees nothing in the dark, and the sensor feels warm bodies that move. Who it is stays unknown |
+| it is dark | the motion sensor alone | the camera sees nothing in the dark, and the sensor feels warm bodies that move. Who it is stays unknown |
 
 For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
 
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
-- **The HC-SR501 sensor** is a part of the firmware: its output goes to GPIO22 of the camera, and a setting says whether there is a sensor. The camera gets a new front part with the sensor next to the lens.
+- **The motion sensor** is an HC-SR501 in a case of its own, away from Wi-Fi: a transmitter next to it causes false alarms. A wire goes from it to GPIO22 of the camera, and a setting says whether there is a sensor. The camera sounds the siren by itself, without a network. MQTT and wireless sensors in other rooms are [a separate step after v0.6](#the-plan-for-wireless-motion-sensors-after-v06).
 - **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
 
 | Step | State |
 |---|---|
@@ -61,8 +62,41 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
-| 5. The real sensor for a week in a room: counting false alarms | later |
-| 6. The new front part of the case | later |
+| 5. Live, with the real sensor: first whether Wi-Fi disturbs it, then in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
+| 6. The case of the sensor, and a way out for its cable in the case of the camera | later |
+
+### The plan for v0.7: a repository for the camera
+
+With the guard the camera becomes a product, and this repository stays the stand that checks it:
+
+- **The camera firmware** and the case with the motion sensor move to a repository of their own. There is one firmware, the guard is a setting in it.
+- **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
+- **The stand** stays here and checks the firmware. How exactly is not decided yet.
+- **Ready for the move:** the stand has its own copy of the small test model, [selftest.espdl](stand/common/models/), and the tests do not look for it in `firmware/p4-camera` any more.
+
+### The plan for wireless motion sensors, after v0.6
+
+In v0.6 the sensor is on a wire and guards the room with the camera. Wireless sensors add other rooms, and MQTT also sends the alarm to a phone or to Home Assistant. MQTT passes short messages over the network through a **broker**, a program that works like a post office. The release for this is not chosen yet, there is no code yet.
+
+```text
+HC-SR501 ─▶ ESP32-C3 ──Wi-Fi──▶ router ─▶ broker ─▶ camera ─▶ siren, recording, journal
+```
+
+- **The sensor** is an HC-SR501, an ESP32-C3 board and 5 V from USB in one case.
+- **Its Wi-Fi is on only to send,** because a transmitter next to an HC-SR501 causes false alarms. For example, somebody comes into the kitchen at night: the board turns Wi-Fi on, sends "kitchen: motion", turns it off and does not listen to the sensor for about 10 seconds. The camera sounds the siren and writes "kitchen: motion" in the journal.
+- **A sign of life.** Every 10 minutes the board says that it works. After 30 minutes of silence the camera writes in the journal that the sensor is lost.
+- **The camera** gets new settings: the broker with its password, the list of sensors, and for each of them whether it is in the same room. The camera does not see another room, so there the sensor alone starts the alarm, by day too.
+- **Without the router or the broker** the wireless sensors are silent. The sensor on the wire and the camera itself stay on guard.
+
+The times are a first guess, they are measured and chosen in step 3.
+
+| Step | State |
+|---|---|
+| 1. The camera takes the signals of the sensors and sends the alarm through the broker; the computer plays the sensor | later |
+| 2. The stand: how many signals are lost and how late they come, for every network profile | later |
+| 3. The firmware of the sensor: whether its own Wi-Fi causes false alarms, how long it takes to send | later |
+| 4. Live, in at least three different rooms, by day and by night, with the same settings | later |
+| 5. The case of the sensor | later |
 
 ## How it works
 
@@ -83,7 +117,7 @@ Events, stand.events.run:
 a person on the TestCard ──filmed by──▶ P4 camera with the model ──"I see a person"──▶ router ──▶ computer: netem ─▶ did it arrive, how late
 ```
 
-- **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-v5/README.md) against outside light has been designed but not printed yet.
+- **Picture.** The camera films only the TestCard screen: both devices face each other on a printed [rail](hardware/stand/README.md), so the distance and the angle do not change. A [closed enclosure](hardware/enclosure-camera-lab/README.md) keeps the light of the room out.
 - **Tag.** 20 times a second the TestCard changes an AprilTag, a tag similar to a QR code that holds the frame number. The numbers show which frames were lost and where the video froze.
 - **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
 - **Model.** Both models look at the same photos, in the size the TestCard shows them, and the boxes are made from their answers the same way as on the board. The rules of the release are in [scenarios/detection/gate.yaml](scenarios/detection/gate.yaml), not in the code.
@@ -103,13 +137,12 @@ a person on the TestCard ──filmed by──▶ P4 camera with the model ─�
 README.md        what this is, the scheme, how to run it, results
 images/          pictures for the README files
 Makefile         make help lists all commands
-firmware/        testcard/, p4-camera/; later fleet/
+firmware/        testcard/, p4-camera/ (moves to a repository of its own in v0.7); later fleet/
 hardware/        cases and mounts for printing:
   p4-camera/             case of the ESP32-P4 camera
   testcard/              case of the TestCard screen
-  stand/                 rail with end stops, feet, carriages, uprights, adapters; full_stand_v5.3mf: the whole stand as a ready project for printing
-  enclosure-v5/          closed enclosure of the stand
-  enclosure-camera-lab/  closed enclosure of the stand, compact, with its own project for printing
+  stand/                 rail with end stops, feet, carriages, uprights, adapters; stand.3mf: the stand and the cases as a ready project for printing
+  enclosure-camera-lab/  closed enclosure of the stand, with its own project for printing
   extras/                photodiode holder and wall pad
 stand/common/    shared code: results format, netem profiles
 stand/video/     the video check: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
@@ -638,5 +671,5 @@ Copyright © 2026 che711.
 - The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr: the license and the source of each one are in [photos.csv](scenarios/detection/photos.csv), and the site shows them under every photo.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
-- Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE).
-- **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password inside.
+- Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE); the stand has a copy of it [with the same license](stand/common/models/LICENSE).
+- **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password and the password for updates inside.

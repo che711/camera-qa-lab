@@ -92,8 +92,8 @@ def test_page_loads_nothing_from_other_sites(tmp_path, monkeypatch):
     monkeypatch.setattr(publish, "write_report", lambda run, allure, out: None)
     assert main(["--allure", "allure", "--out", str(tmp_path)]) == 0
     page = (tmp_path / "index.html").read_text(encoding="utf-8")
-    assert re.findall(r'src="(.+?)"', page) == ["stand.png"]
-    assert (tmp_path / "stand.png").stat().st_size > 0
+    assert re.findall(r'src="(.+?)"', page) == ["camera_lab_inside.png"]
+    assert (tmp_path / "camera_lab_inside.png").stat().st_size > 0
     assert not re.search(r"<script|<link|<iframe|@import|url\(", page)
     assert "http://" not in page
     # The model is there too, and its reports are where the page looks for them.
