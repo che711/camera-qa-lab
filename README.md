@@ -37,7 +37,7 @@ Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent 
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
-| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the false alarms of a week in a room with a motion sensor are counted | later |
+| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live, with the motion sensor, in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | later |
 | **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
 
 ### The plan for v0.6: the camera on guard
@@ -62,22 +62,17 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
-| 5. The real sensor for a week in a room: counting false alarms | later |
+| 5. Live, with the real sensor, in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
 | 6. The new front part of the case | later |
 
 ### The plan for v0.7: a repository for the camera
 
-With the guard the camera becomes a product, and this repository stays the stand that checks it. So v0.7 starts with moving the camera firmware to a repository of its own, together with its history:
+With the guard the camera becomes a product, and this repository stays the stand that checks it:
 
-| Repository of the camera | `camera-qa-lab` |
-|---|---|
-| the ESP32-P4 firmware, now `firmware/p4-camera/` | the stand, the TestCard firmware, scenarios, results |
-| the camera case with the motion sensor | the rail and the enclosures of the stand |
-| building the firmware in CI, its versions | `make hil`: takes the built firmware and decides whether it is good enough |
-
-- **There is one firmware.** The guard is a setting in it, so the stand checks exactly what the product runs.
-- **Not earlier,** because until v0.6 is ready the firmware and its checks change together, often in one commit.
-- **The stand takes the firmware from a folder,** `make hil FIRMWARE=<folder>`. The built file is not published, for two reasons. It has the passwords from `secrets.h` inside: in v0.7 they move out of the firmware into the memory of the camera. And the [licenses](#licenses) of some libraries do not allow it, this is a separate task of v0.7.
+- **The camera firmware** and the case with the motion sensor move to a repository of their own. There is one firmware, the guard is a setting in it.
+- **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
+- **The stand** stays here and checks the firmware. How exactly is not decided yet.
+- **Before the move** the stand needs its own copy of the small test model, `selftest.espdl`. Now the tests take it from `firmware/p4-camera`.
 
 ## How it works
 
@@ -654,4 +649,4 @@ Copyright © 2026 che711.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
 - Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE).
-- **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password inside.
+- **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password and the password for updates inside.
