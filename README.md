@@ -51,19 +51,20 @@ The camera already looks for people by itself and can sound an alarm and record 
 
 For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
 
-- **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
+- **The guard is only in the camera.** The camera finds objects and sounds the alarm by itself, without the stand, the TestCard or a computer. The stand only checks the finished firmware.
+- **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on 60 rooms and checked on 100 others: [the numbers](#finding-motion-in-any-room).
 - **The motion sensor** is an HC-SR501 in a case of its own, away from Wi-Fi: a transmitter next to it causes false alarms. A wire goes from it to GPIO22 of the camera, and a setting says whether there is a sensor. The camera sounds the siren by itself, without a network. MQTT and wireless sensors in other rooms are [a separate step after v0.6](#the-plan-for-wireless-motion-sensors-after-v06).
 - **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
-- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. Both [motion.c](firmware/p4-camera/main/motion.c) and the moving figure of the TestCard are [tested this way](tests/guard/); `motion.c` gets into the firmware in step 3.
 
 | Step | State |
 |---|---|
 | 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too; the wire to the camera is not connected yet |
-| 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
+| 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | done on 2 January 2027, [the numbers](#finding-motion-in-any-room) |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
 | 5. Live, with the real sensor: first whether Wi-Fi disturbs it, then in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
-| 6. The case of the sensor, and a way out for its cable in the case of the camera | later |
+| 6. The case of the sensor; the case of the camera stays as it is, the cable goes through the slot above the GPIO pins | later |
 
 ### The plan for v0.7: a repository for the camera
 
@@ -71,7 +72,7 @@ With the guard the camera becomes a product, and this repository stays the stand
 
 - **The camera firmware** and the case with the motion sensor move to a repository of their own. There is one firmware, the guard is a setting in it.
 - **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
-- **The stand** stays here and checks the firmware. How exactly is not decided yet.
+- **The stand** stays here and checks the production version of the firmware, the same one that runs on an ordinary camera. How it will get this firmware is not decided yet.
 - **Ready for the move:** the stand has its own copy of the small test model, [selftest.espdl](stand/common/models/), and the tests do not look for it in `firmware/p4-camera` any more.
 
 ### The plan for wireless motion sensors, after v0.6
@@ -148,14 +149,14 @@ stand/common/    shared code: results format, netem profiles
 stand/video/     the video check: reading the tags, runs over a bad network, video server and a viewer in the browser, the hardware tests
 stand/detection/ the model check: running a model on the computer and on the camera, counting its mistakes, the release decision; COCO pictures and showing them on the TestCard
 stand/events/    the camera reports people by itself: receiving its events over a bad network, and the same with the model on the computer
-stand/guard/     for v0.6: a figure that moves over a room on the TestCard, the signal of a motion sensor, the scenes of the Guard screen
+stand/guard/     for v0.6: a figure that moves over a room on the TestCard, the signal of a motion sensor, the scenes of the Guard screen; finding motion in frames recorded in 205 rooms
                  later ota/, power/ will appear next to it
 sim/             the mode without hardware: a program instead of the camera and the TestCard, make demo
 scenarios/       what the checks are made on and by which rules:
   network/profiles.yaml  bad network profiles
   detection/             lists of pictures with the right answers and licenses, the two models, the release rules, bad conditions
   events/                pictures for the runs of events: with one person and without people
-  guard/                 scenes of the Guard screen: rooms and who comes into them
+  guard/                 scenes of the Guard screen; the rooms for finding motion and what happens in them
 results/         results of all camera runs, the run of events and the chosen checks of the model
 tests/           tests of the stand itself
 .github/         CI
@@ -321,6 +322,39 @@ From files the camera gave the same answers to all the 600 photos. Through the l
 - **The video gets in the way of the events.** If somebody watches it on a channel of 125 kbit/s, the event waits behind the video and comes in 4.1 s instead of 0.9.
 
 **How far to trust this.** 30 of 30 means that at least about 90 % of the events arrive on this network. The photos are easy on purpose, one clearly visible person in each: then a missed event is the fault of the network, not of the model. In real life the model will also miss people and report the same one again. The computer is imitated on the recorded video: the frames come when they really came, the speed of the model is measured. The numbers are in [results/events/](results/events/).
+
+### Finding motion in any room
+
+The code that will look for motion on the camera, [motion.c](firmware/p4-camera/main/motion.c), is checked on the computer with frames from the camera: the TestCard shows a photo of a room and something happens in it. 2 January 2027, 205 different rooms, about half of them with a fixed exposure, the others with an automatic one. In how many rooms there was **motion**, a change anywhere in the frame:
+
+| Motion | Must be | 60 rooms, tuning | 100 rooms, first count | the same, corrected | 45 new rooms |
+|---|---|---|---|---|---|
+| a person, a car or an animal comes in | every room | 60 | 100 | 100 | 45 |
+| nobody is there | 0 | 0 | 0 | 0 | 0 |
+| a figure stands still | 0 | 0 | 0 | 0 | 0 |
+| a thing is moved or put there | every room | 60 | 99 | 100 | 45 |
+| the light changes | 0 | 0 | 1 | 0 | 0 |
+| it gets dark | 0 | 0 | 0 | 0 | 0 |
+
+And an **alarm**, that is motion inside the box of a person, a car or an animal:
+
+| Alarm | Must be | 60 rooms, tuning | 100 rooms, first count | the same, corrected | 45 new rooms |
+|---|---|---|---|---|---|
+| a person, a car or an animal comes in | every room | 53 | 85 | 85 | 40 |
+| nobody is there | 0 | 0 | 0 | 0 | 0 |
+| a figure stands still | 0 | 0 | 0 | 0 | 0 |
+| a thing is moved or put there | 0 | 0 | 0 | 0 | 1 |
+| the light changes | 0 | 0 | 0 | 0 | 0 |
+| it gets dark | 0 | 0 | 0 | 0 | 0 |
+
+- **Everyone who came in was noticed,** in all the 205 rooms, and there was no false motion in the 45 new ones. Nobody looked at the new rooms before the rule was final, and it has not changed since.
+- **What was corrected.** In the 100 rooms the rule was wrong twice, both times because of overexposed places: it missed a bowl that was put down and took the light of a lamp for motion. The correction is the same for every room.
+- **No alarm** means that the model did not see who came in: 27 of 205. It knows people best, 80 of 82, then dogs, 36 of 41, cats, 32 of 41, and cars, 30 of 41. In 6 of the 178 alarms the first name was wrong, a person instead of a dog, for example.
+- **The false alarm** is a swinging backpack that the model took for a cat.
+- **In real time,** 20 visits in 20 of the 100 rooms: motion in all 20, 0.32 s after the figure came into sight at the latest. The alarm in 16, usually after 1.3 s, 3.2 s at worst; in the other 4 the model saw nobody.
+- **Darkness** begins when the brightest tenth of the frame is below 10 of 255 and ends at 20. Below 10 the model hardly finds anybody.
+
+**How far to trust this.** These are photos on a screen: there are no real curtains, shadows or TV sets in them. Real rooms come in step 5, and the speed of `motion.c` on the camera itself is measured in step 3.
 
 ### What the stand does not check
 
@@ -509,6 +543,15 @@ Move a person, a car or an animal over a photo of a room, so that only the figur
 .venv/bin/python -m stand.guard.scene --figure 80666     # the same for a cat; the number is a photo from COCO val2017
 .venv/bin/python -m stand.guard.scene --stop 5           # comes in, stands for 5 seconds, leaves
 .venv/bin/python -m stand.guard.scene --signal 3         # only the signal of the motion sensor, 3 seconds
+```
+
+Find motion with the code of the camera before it gets into the camera. The TestCard shows a room where something happens, the camera shoots it, and the computer plays the frames through `motion.c`. Needs both boards and `make data`; the recording changes the exposure of the camera and the brightness of the TestCard and puts them back at the end:
+
+```bash
+.venv/bin/python -m stand.guard.record tune                      # 60 rooms, about an hour; check: 100 rooms, an hour and a half
+.venv/bin/python -m stand.guard.record check --live 20           # 20 visits in real time, 6 minutes
+.venv/bin/python -m stand.guard.motion out/guard/<run>           # the table, without the boards
+.venv/bin/python -m stand.guard.motion out/guard/<run> --failed  # in which rooms it was wrong
 ```
 
 Check a camera that is on guard without the computer. Upload the scenes once, 124 KB, then open **Guard** in the menu of the TestCard or on its page. Needs the TestCard firmware 1.15.0:
