@@ -105,6 +105,7 @@ void app_main(void)
     uint16_t pid = check_i2c(bus);
     cam_settings_t s;
     settings_load(&s);
+    camera_auto_exposure(true); /* for the guard, which starts below: the picture is right from the first frame */
     bool cam_ok = pid && camera_start(bus, pid, &s) == ESP_OK;
     if (cam_ok) {
         ESP_LOGI(TAG, "CHECK CSI: camera started");

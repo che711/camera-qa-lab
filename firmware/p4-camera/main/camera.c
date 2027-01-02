@@ -59,6 +59,7 @@ typedef struct {
 
 typedef struct {
     cam_settings_t s;
+    bool auto_exposure;
     esp_err_t result;
 } apply_req_t;
 
@@ -79,8 +80,8 @@ static cam_mode_t s_modes[CAM_MAX_MODES];
 static int s_mode_count;
 static esp_cam_sensor_format_t s_sensor_fmts[CAM_MAX_MODES];
 static esp_cam_sensor_format_t s_fixed_fmts[CAM_MAX_MODES];   /* the same for the measuring mode; regs = NULL if there is none */
-static ov5647_reginfo_t *s_fixed_flips[CAM_MAX_MODES];         /* flip and mirror in the register table of the measuring mode */
-static esp_cam_sensor_isp_info_t *s_isp_info[CAM_MAX_MODES];  /* own copies: the color order depends on the flip */
+#define FLIP_REGS 2
+static ov5647_reginfo_t *s_flips[2][CAM_MAX_MODES];            /* flip and mirror in our tables: normal, measuring */
 
 static cam_ctrl_info_t s_ctrls[CAM_CTRL_COUNT] = {
     [CAM_CTRL_BRIGHTNESS] = {.key = "brightness"},
@@ -93,10 +94,13 @@ static const uint32_t s_ctrl_cid[CAM_CTRL_COUNT] = {
 };
 
 static cam_settings_t s_cur;          /* settings in effect */
+static bool s_auto_exposure;          /* camera_auto_exposure: fixed_color has no effect */
+static bool s_fixed;                  /* the stream is in the measuring mode */
 static SemaphoreHandle_t s_lock;      /* slots, s_cur, statistics */
 static EventGroupHandle_t s_ev;
 static QueueHandle_t s_apply_q;
 static SemaphoreHandle_t s_apply_done;
+static SemaphoreHandle_t s_apply_turn; /* one request at a time; NULL: there is nobody to answer it */
 static raw_req_t *s_raw_req;          /* who waits for a raw frame; protected by s_lock */
 static SemaphoreHandle_t s_raw_done;
 static SemaphoreHandle_t s_raw_turn;  /* one raw frame at a time */
@@ -134,13 +138,15 @@ static int set_user_ctrl(int fd, uint32_t id, int32_t value)
 
 #define OV5647_PID          0x5647
 #define OV5647_REGS_END     0xffff
-#define OV5647_WINDOW_FIRST 0x3800   /* X/Y start, X/Y end, frame size, X/Y offset: two bytes each */
-#define OV5647_WINDOW_LAST  0x3813
+#define OV5647_WINDOW       0x3800   /* X/Y start, X/Y end, frame size: two bytes each */
+#define OV5647_WINDOW_SHIFT 0x3810   /* X/Y offset of the frame in the window */
+#define WINDOW_REGS         16
+#define OV5647_ROW_SHIFT    0x3822   /* bit 0 moves the colors by a row. It is set in the table of 800x1280, and green turns magenta */
 
-/* In the driver's tables the 800x800 and 800x640 windows are wider than the frame, with all the slack on one
- * side. With a mirrored readout the frame is cut from the other end of the line, and the picture shifts
- * sideways by 1/3 of the frame. Here the slack is the same on all sides: 8 columns and 4 rows after 2x2 binning.
- * The windows start at multiples of 4 to keep the color order. Center of the sensor: x 1311.5, y 977.5. */
+/* In the driver's tables the windows of these modes are wider than the frame, with all the slack on one side. With a
+ * mirrored readout the frame is cut from the other end of the line, and the picture shifts sideways by 1/3 of the
+ * frame. Here the slack is the same on all sides: 8 columns and 4 rows of the frame.
+ * The windows start at even numbers to keep the color order. Center of the sensor: x 1311.5, y 977.5. */
 typedef struct {
     uint16_t w, h;
     uint16_t x0, y0, x1, y1;
@@ -150,39 +156,37 @@ typedef struct {
 static const window_t s_windows[] = {
     {.w = 800, .h = 800, .x0 = 496, .y0 = 172, .x1 = 2127, .y1 = 1787, .x_off = 8, .y_off = 4},
     {.w = 800, .h = 640, .x0 = 496, .y0 = 332, .x1 = 2127, .y1 = 1627, .x_off = 8, .y_off = 4},
+    {.w = 800, .h = 1280, .x0 = 904, .y0 = 334, .x1 = 1719, .y1 = 1621, .x_off = 8, .y_off = 4},
 };
 
-static void center_window(ov5647_reginfo_t *regs, int count, uint16_t w, uint16_t h)
+static const window_t *own_window(uint16_t w, uint16_t h)
 {
     for (size_t k = 0; k < sizeof(s_windows) / sizeof(s_windows[0]); k++) {
-        const window_t *n = &s_windows[k];
-        if (n->w != w || n->h != h) {
-            continue;
+        if (s_windows[k].w == w && s_windows[k].h == h) {
+            return &s_windows[k];
         }
-        const uint16_t want[] = {n->x0, n->y0, n->x1, n->y1, n->w, n->h};
-        for (int i = 0; i < count; i++) {
-            uint16_t reg = regs[i].reg;
-            uint16_t v;
-            if (reg >= OV5647_WINDOW_FIRST && reg < OV5647_WINDOW_FIRST + 2 * 6) {
-                v = want[(reg - OV5647_WINDOW_FIRST) / 2];
-            } else if (reg >= 0x3810 && reg <= OV5647_WINDOW_LAST) {
-                v = reg < 0x3812 ? n->x_off : n->y_off;
-            } else {
-                continue;
-            }
-            regs[i].val = (reg & 1) ? (v & 0xff) : (v >> 8);
-        }
-        ESP_LOGI(TAG, "%ux%u: window %u..%u x %u..%u", w, h, n->x0, n->x1, n->y0, n->y1);
     }
+    return NULL;
+}
+
+/* Writes WINDOW_REGS registers. */
+static void window_regs(ov5647_reginfo_t *regs, const window_t *n)
+{
+    const uint16_t values[WINDOW_REGS / 2] = {n->x0, n->y0, n->x1, n->y1, n->w, n->h, n->x_off, n->y_off};
+    for (int i = 0; i < WINDOW_REGS / 2; i++) {
+        const uint16_t reg = i < 6 ? OV5647_WINDOW + 2 * i : OV5647_WINDOW_SHIFT + 2 * (i - 6);
+        *regs++ = (ov5647_reginfo_t) {.reg = reg, .val = values[i] >> 8};
+        *regs++ = (ov5647_reginfo_t) {.reg = reg + 1, .val = values[i] & 0xff};
+    }
+    ESP_LOGI(TAG, "%ux%u: window %u..%u x %u..%u", n->w, n->h, n->x0, n->x1, n->y0, n->y1);
 }
 
 /* ---------- measuring mode: fixed exposure and colors ----------
  *
- * In the normal mode the color depends on the picture. The sensor picks the white balance itself, but it mixes
- * up the pixels: it takes green ones for red and blue, so it amplifies red and blue together. The exposure
- * drifts too. In the measuring mode the sensor picks nothing: the exposure, the channel gains, the color matrix
- * and the brightness curve are fixed. The numbers were tuned on the TestCard screen at 100 % brightness in the
- * dark, they are wrong in room light. */
+ * In the normal mode the sensor picks the exposure and the white balance itself, so the same object comes out
+ * different in different pictures. In the measuring mode the sensor picks nothing: the exposure, the channel gains,
+ * the color matrix and the brightness curve are fixed. The numbers were tuned on the TestCard screen at 100 %
+ * brightness in the dark, they are wrong in room light. */
 
 #define OV5647_EXPOSURE  0x3500   /* three bytes, the unit is 1/16 of a line */
 #define OV5647_AEC_AGC   0x3503   /* bits 0 and 1: exposure and gain are set by hand */
@@ -195,10 +199,10 @@ static void center_window(ov5647_reginfo_t *regs, int count, uint16_t w, uint16_
 #define OV5647_VFLIP     0x3820   /* bit 1: rows are read bottom to top, bit 2: the color processing in the sensor knows about it */
 #define OV5647_HFLIP     0x3821   /* the same for columns */
 #define OV5647_FLIP_BITS 0x06
+#define OV5647_BAYER     ESP_CAM_SENSOR_BAYER_BGGR   /* the color order when both bits are the same, for any flip */
 
 #define FIXED_GAIN  55
 #define FIXED_BLACK 5
-#define FIXED_BAYER ESP_CAM_SENSOR_BAYER_BGGR   /* does not depend on the flip, see fixed_format() */
 /* The sensor catches three times less red than green, and the ISP takes only 8 bits of the signal: in dark areas
  * red would come in coarse steps. So most of the red gain is in the sensor, before the rounding. */
 #define FIXED_RED   2.5f
@@ -335,9 +339,8 @@ static const fixed_mode_t *fixed_mode(uint16_t w, uint16_t h)
     return NULL;
 }
 
-/* The sensor table for measuring: the table of the normal mode with our registers at the end. The driver resets
- * the sensor before every table, so nothing is left of these registers in the normal mode.
- * The first two of our registers are flip and mirror, fixed_format() sets them. */
+/* The sensor table for measuring: our table of the normal mode, which ends with flip and mirror, and more registers
+ * after it. The driver resets the sensor before every table, so nothing is left of these registers in the normal mode. */
 static void own_fixed_format(int i)
 {
     const esp_cam_sensor_format_t *f = &s_sensor_fmts[i];
@@ -348,8 +351,6 @@ static void own_fixed_format(int i)
     }
     const uint32_t exposure = m->lines * 16, red = lroundf(FIXED_RED * 1024);
     ov5647_reginfo_t extra[] = {
-        {OV5647_VFLIP, 0},
-        {OV5647_HFLIP, 0},
         {OV5647_BLACK, FIXED_BLACK},
         {OV5647_AWB, 0x01},
         {OV5647_AWB_CTRL, 0x08},
@@ -368,13 +369,7 @@ static void own_fixed_format(int i)
         {OV5647_GAIN + 1, FIXED_GAIN & 0xff},
         {OV5647_REGS_END, 0x00},
     };
-    int n = 0;
-    while (from[n].reg != OV5647_REGS_END) {
-        if (from[n].reg == OV5647_VFLIP || from[n].reg == OV5647_HFLIP) {
-            extra[from[n].reg - OV5647_VFLIP].val = from[n].val;
-        }
-        n++;
-    }
+    const int n = s_flips[0][i] + FLIP_REGS - from;
     ov5647_reginfo_t *regs = malloc(n * sizeof(*regs) + sizeof(extra));
     if (!regs) {
         ESP_LOGW(TAG, "%s: no memory for fixed colors", s_modes[i].name);
@@ -382,23 +377,26 @@ static void own_fixed_format(int i)
     }
     memcpy(regs, from, n * sizeof(*regs));
     memcpy(regs + n, extra, sizeof(extra));
-    s_fixed_flips[i] = &regs[n];
+    s_flips[1][i] = &regs[n - FLIP_REGS];
     s_fixed_fmts[i] = *f;
     s_fixed_fmts[i].regs = regs;
     s_fixed_fmts[i].regs_size = n + sizeof(extra) / sizeof(extra[0]);
 }
 
-/* The driver flips only the readout of rows and columns, while the color processing in the sensor does not know
- * about it and mixes up the pixels. Here it is told, and red is amplified where it really is. set_flips() then
- * sets the same bit 1. */
-static const esp_cam_sensor_format_t *fixed_format(int mode, bool vflip, bool hmirror)
+/* The table for the sensor. The driver flips only the readout of rows and columns, while the color processing in the
+ * sensor does not know about it. Then its white balance takes green pixels for red and blue, and the whole picture
+ * turns blue. Here it is told, in both modes, and the color order is the same for any flip. set_flips() then sets
+ * the same bit 1. */
+static const esp_cam_sensor_format_t *sensor_format(int mode, const cam_settings_t *s, bool fixed)
 {
-    const bool on[2] = {vflip, hmirror != SENSOR_HFLIP_INVERTED};
-    for (int k = 0; k < 2; k++) {
-        uint8_t *v = &s_fixed_flips[mode][k].val;
-        *v = (*v & ~OV5647_FLIP_BITS) | (on[k] ? OV5647_FLIP_BITS : 0);
+    ov5647_reginfo_t *flips = s_flips[fixed][mode];
+    if (flips) {
+        const bool on[FLIP_REGS] = {s->vflip, s->hmirror != SENSOR_HFLIP_INVERTED};
+        for (int k = 0; k < FLIP_REGS; k++) {
+            flips[k].val = (flips[k].val & ~OV5647_FLIP_BITS) | (on[k] ? OV5647_FLIP_BITS : 0);
+        }
     }
-    return &s_fixed_fmts[mode];
+    return fixed ? &s_fixed_fmts[mode] : &s_sensor_fmts[mode];
 }
 
 /* Switches the ISP. Called while the stream is stopped: the ISP takes everything at once when the stream starts. */
@@ -419,14 +417,14 @@ static esp_err_t set_isp(int mode, bool fixed)
 }
 
 /* Replaces the table of a mode with our copy. Every mode needs the copy: by the pointer to its own table
- * esp_video finds the driver's format and takes the color order from there, not from s_isp_info. */
+ * esp_video finds the driver's format and takes the color order from there, not from our isp_info. */
 static void own_format(int i)
 {
     esp_cam_sensor_format_t *f = &s_sensor_fmts[i];
     if (!f->isp_info || !f->regs || f->regs_size <= 0) {
         return;
     }
-    ov5647_reginfo_t *regs = malloc((f->regs_size + 1) * sizeof(*regs));
+    ov5647_reginfo_t *regs = malloc((f->regs_size + WINDOW_REGS + FLIP_REGS + 1) * sizeof(*regs));
     esp_cam_sensor_isp_info_t *isp = malloc(sizeof(*isp));
     if (!regs || !isp) {
         free(regs);
@@ -434,24 +432,33 @@ static void own_format(int i)
         ESP_LOGW(TAG, "%s: no memory, driver window kept", s_modes[i].name);
         return;
     }
-    memcpy(regs, f->regs, f->regs_size * sizeof(*regs));
-    regs[f->regs_size] = (ov5647_reginfo_t) {.reg = OV5647_REGS_END};
-    center_window(regs, f->regs_size, f->width, f->height);
+    const ov5647_reginfo_t *from = f->regs;
+    ov5647_reginfo_t flips[FLIP_REGS] = {{.reg = OV5647_VFLIP}, {.reg = OV5647_HFLIP}};
+    int n = 0;
+    while (n < f->regs_size && from[n].reg != OV5647_REGS_END) {
+        if (from[n].reg == OV5647_VFLIP || from[n].reg == OV5647_HFLIP) {
+            flips[from[n].reg - OV5647_VFLIP].val = from[n].val;
+        }
+        regs[n] = from[n];
+        if (from[n].reg == OV5647_ROW_SHIFT) {
+            regs[n].val &= ~0x01;
+        }
+        n++;
+    }
+    const window_t *window = own_window(f->width, f->height);
+    if (window) {
+        window_regs(&regs[n], window);
+        n += WINDOW_REGS;
+    }
+    memcpy(&regs[n], flips, sizeof(flips));
+    s_flips[0][i] = &regs[n];
+    regs[n + FLIP_REGS] = (ov5647_reginfo_t) {.reg = OV5647_REGS_END};
     memcpy(isp, f->isp_info, sizeof(*isp));
-    s_isp_info[i] = isp;
+    isp->isp_v1_info.bayer_type = OV5647_BAYER;
     f->regs = regs;
+    f->regs_size = n + FLIP_REGS + 1;
     f->isp_info = isp;
     own_fixed_format(i);
-}
-
-/* The driver always reports GBRG. That is right while both checkboxes are off. Mirroring swaps the columns,
- * flipping swaps the rows, and the colors start from another pixel. */
-static esp_cam_sensor_bayer_pattern_t bayer_order(bool vflip, bool hmirror)
-{
-    if (vflip) {
-        return hmirror ? ESP_CAM_SENSOR_BAYER_GRBG : ESP_CAM_SENSOR_BAYER_RGGB;
-    }
-    return hmirror ? ESP_CAM_SENSOR_BAYER_BGGR : ESP_CAM_SENSOR_BAYER_GBRG;
 }
 
 static void enum_modes(uint16_t sensor_pid)
@@ -558,14 +565,12 @@ static esp_err_t queue_buffer(int index)
 static esp_err_t stream_start(int mode, const cam_settings_t *s)
 {
     int type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
+    const bool fixed = s->fixed_color && !s_auto_exposure;
 
-    if (s_isp_info[mode]) {
-        s_isp_info[mode]->isp_v1_info.bayer_type = s->fixed_color ? FIXED_BAYER : bayer_order(s->vflip, s->hmirror);
-    }
-    if (set_isp(mode, s->fixed_color) != ESP_OK) {
+    if (set_isp(mode, fixed) != ESP_OK) {
         return ESP_FAIL;
     }
-    if (ioctl(s_fd, VIDIOC_S_SENSOR_FMT, s->fixed_color ? fixed_format(mode, s->vflip, s->hmirror) : &s_sensor_fmts[mode]) != 0) {
+    if (ioctl(s_fd, VIDIOC_S_SENSOR_FMT, sensor_format(mode, s, fixed)) != 0) {
         ESP_LOGE(TAG, "S_SENSOR_FMT %s failed, errno %d", s_modes[mode].name, errno);
         return ESP_FAIL;
     }
@@ -596,7 +601,8 @@ static esp_err_t stream_start(int mode, const cam_settings_t *s)
         ESP_LOGE(TAG, "STREAMON failed");
         return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "stream %s, RGB565%s", s_modes[mode].name, s->fixed_color ? ", fixed colors" : "");
+    s_fixed = fixed;
+    ESP_LOGI(TAG, "stream %s, RGB565%s", s_modes[mode].name, fixed ? ", fixed colors" : "");
     return ESP_OK;
 }
 
@@ -635,10 +641,10 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
         s.fixed_color = false;   /* no measuring mode for this sensor mode, the normal one stays */
     }
 
-    /* Flip and mirror need a restart too: the ISP takes the color order only when the stream starts.
+    /* Flip and mirror need a restart too: they are in the sensor table, see sensor_format().
      * The measuring mode is a different sensor table. */
     bool restart = force_restart || s.width != s_cur.width || s.height != s_cur.height || s.fps != s_cur.fps ||
-                   s.vflip != s_cur.vflip || s.hmirror != s_cur.hmirror || s.fixed_color != s_cur.fixed_color;
+                   s.vflip != s_cur.vflip || s.hmirror != s_cur.hmirror || (s.fixed_color && !s_auto_exposure) != s_fixed;
     if (restart) {
         stream_stop();
         if (stream_start(mode, &s) != ESP_OK) {
@@ -663,7 +669,7 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
             *v = CAM_CTRL_UNSET;
             continue;
         }
-        if (s.fixed_color) {
+        if (s_fixed) {
             /* the controls would spoil the tuned colors: they have no effect here, the camera only remembers them */
             if (restart) {
                 set_user_ctrl(s_isp_fd, s_ctrl_cid[i], s_ctrls[i].def);
@@ -689,6 +695,7 @@ static esp_err_t apply_settings(const cam_settings_t *want, bool force_restart)
     s_stats.width = s.width;
     s_stats.height = s.height;
     s_stats.fps = s.fps;
+    s_stats.fixed_color = s_fixed;
     if (restart) {
         s_latest = -1;  /* old frames, of another size or from before the flip, are not served any more */
         s_skip_frames = SKIP_AFTER_MODE_CHANGE;
@@ -846,6 +853,7 @@ static void capture_task(void *arg)
                 vTaskDelay(1); /* the stream starts anew with all the buffers, nobody may be reading one */
             }
             take_back();
+            s_auto_exposure = req->auto_exposure;
             req->result = apply_settings(&req->s, false);
             xSemaphoreGive(s_apply_done);
         }
@@ -952,6 +960,7 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
         }
     }
 
+    s_apply_turn = xSemaphoreCreateMutex();
     xTaskCreatePinnedToCore(capture_task, "capture", 6144, NULL, 6, NULL, 1);
     return ESP_OK;
 }
@@ -982,17 +991,10 @@ void camera_get_settings(cam_settings_t *out)
     xSemaphoreGive(s_lock);
 }
 
-esp_err_t camera_apply(const cam_settings_t *s)
+/* s_apply_turn is taken. */
+static esp_err_t apply_and_wait(const cam_settings_t *s, bool auto_exposure)
 {
-    if (!s_lock) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    static SemaphoreHandle_t one_at_a_time;
-    if (!one_at_a_time) {
-        one_at_a_time = xSemaphoreCreateMutex();
-    }
-    xSemaphoreTake(one_at_a_time, portMAX_DELAY);
-    apply_req_t req = {.s = *s, .result = ESP_ERR_TIMEOUT};
+    apply_req_t req = {.s = *s, .auto_exposure = auto_exposure, .result = ESP_ERR_TIMEOUT};
     apply_req_t *p = &req;
     xQueueSend(s_apply_q, &p, portMAX_DELAY);
     if (xSemaphoreTake(s_apply_done, pdMS_TO_TICKS(5000)) != pdTRUE) {
@@ -1000,8 +1002,32 @@ esp_err_t camera_apply(const cam_settings_t *s)
         /* the capture task will handle the request anyway; wait so that req does not leave the stack before that */
         xSemaphoreTake(s_apply_done, portMAX_DELAY);
     }
-    xSemaphoreGive(one_at_a_time);
     return req.result;
+}
+
+esp_err_t camera_apply(const cam_settings_t *s)
+{
+    if (!s_apply_turn) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    xSemaphoreTake(s_apply_turn, portMAX_DELAY);
+    esp_err_t err = apply_and_wait(s, s_auto_exposure);
+    xSemaphoreGive(s_apply_turn);
+    return err;
+}
+
+esp_err_t camera_auto_exposure(bool on)
+{
+    if (!s_apply_turn) {
+        s_auto_exposure = on; /* for camera_start */
+        return ESP_OK;
+    }
+    xSemaphoreTake(s_apply_turn, portMAX_DELAY);
+    cam_settings_t now;
+    camera_get_settings(&now);
+    esp_err_t err = on == s_auto_exposure ? ESP_OK : apply_and_wait(&now, on);
+    xSemaphoreGive(s_apply_turn);
+    return err;
 }
 
 bool camera_frame_get(uint32_t after_seq, TickType_t wait, cam_frame_t *f)

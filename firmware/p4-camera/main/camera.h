@@ -66,6 +66,7 @@ typedef struct {
     uint16_t height;
     uint8_t fps;
     uint16_t sensor_pid;
+    bool fixed_color;   /* the measuring mode works right now, see camera_auto_exposure */
 } cam_stats_t;
 
 /* The camera's I2C bus is already created, and the OV5647 has answered on it. */
@@ -77,6 +78,10 @@ void camera_get_settings(cam_settings_t *out);
 
 /* Applies the settings in the capture task and waits for the result. A sensor mode change restarts the stream. */
 esp_err_t camera_apply(const cam_settings_t *s);
+
+/* true: the camera picks the exposure and the colors by the light, whatever fixed_color of the settings says. This is not
+ * a setting and is not saved. It may be called before camera_start, then the stream starts right away as it must. */
+esp_err_t camera_auto_exposure(bool on);
 
 /* Waits for a frame newer than after_seq (0: any ready one). true if a frame was taken; return it with camera_frame_put. */
 bool camera_frame_get(uint32_t after_seq, TickType_t wait, cam_frame_t *f);

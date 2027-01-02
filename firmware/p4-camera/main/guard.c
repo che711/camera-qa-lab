@@ -201,8 +201,7 @@ bool guard_next_entry(uint32_t n, guard_entry_t *out)
 static bool same_view(const cam_settings_t *a, const cam_settings_t *b)
 {
     return a->width == b->width && a->height == b->height && a->fps == b->fps && a->vflip == b->vflip &&
-           a->hmirror == b->hmirror && a->fixed_color == b->fixed_color && a->brightness == b->brightness &&
-           a->contrast == b->contrast;
+           a->hmirror == b->hmirror && a->brightness == b->brightness && a->contrast == b->contrast;
 }
 
 static void watch_task(void *arg)
@@ -554,10 +553,26 @@ static esp_err_t start(void)
     return ESP_OK;
 }
 
+/* A fixed exposure fits one light only. The guard must see in any room, by day and in the evening. */
+static void auto_exposure(bool on)
+{
+    esp_err_t err = camera_auto_exposure(on);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "automatic exposure %s: %s", on ? "on" : "off", esp_err_to_name(err));
+    }
+}
+
 esp_err_t guard_start(void)
 {
     xSemaphoreTake(s_turn, portMAX_DELAY);
-    esp_err_t err = s_on ? ESP_OK : start();
+    esp_err_t err = ESP_OK;
+    if (!s_on) {
+        auto_exposure(true);
+        err = start();
+        if (err != ESP_OK) {
+            auto_exposure(false);
+        }
+    }
     xSemaphoreGive(s_turn);
     return err;
 }
@@ -582,6 +597,7 @@ void guard_stop(void)
             model_give();
         }
         free_memory();
+        auto_exposure(false);
         ESP_LOGI(TAG, "off");
     }
     xSemaphoreGive(s_turn);

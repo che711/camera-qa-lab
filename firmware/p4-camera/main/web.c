@@ -7,7 +7,8 @@
  *   GET  /api/status    state: stream, network, memory, core load, chip temperature
  *   GET  /api/settings  the settings and what can be changed (modes, ranges)
  *   POST /api/settings  JSON with any fields from GET; applied right away and saved in NVS;
- *                       {"fixed_color":false} turns off the measuring mode (fixed exposure and colors, see camera.c)
+ *                       {"fixed_color":false} turns off the measuring mode (fixed exposure and colors, see camera.c).
+ *                       On guard the exposure is always automatic, "exposure" tells what it is right now
  *   POST /api/defaults  default settings
  *   POST /api/restart   restart
  *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password. Refused with 409 while the
@@ -182,6 +183,9 @@ static cJSON *settings_json(void)
     cJSON_AddBoolToObject(root, "vflip", s.vflip);
     cJSON_AddBoolToObject(root, "hmirror", s.hmirror);
     cJSON_AddBoolToObject(root, "fixed_color", s.fixed_color);
+    cam_stats_t st;
+    camera_get_stats(&st);
+    cJSON_AddStringToObject(root, "exposure", st.fixed_color ? "fixed" : "auto");
 
     cJSON *ctrls = cJSON_AddObjectToObject(root, "controls");
     for (int i = 0; i < CAM_CTRL_COUNT; i++) {
