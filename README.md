@@ -24,7 +24,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
 | v0.7 | make the camera ready for production, its firmware gets [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
 
-Later: H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
+Later: MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-after-v06), H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
 ### When a release is ready
 
@@ -52,7 +52,7 @@ The camera already looks for people by itself and can sound an alarm and record 
 For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
 
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
-- **The motion sensor** is a part of the firmware, its model is not chosen yet: its output goes to GPIO22 of the camera, and a setting says whether there is a sensor. The camera gets a new front part with the sensor next to the lens.
+- **The motion sensor** is an HC-SR501 in a case of its own, away from Wi-Fi: a transmitter next to it causes false alarms. A wire goes from it to GPIO22 of the camera, and a setting says whether there is a sensor. The camera sounds the siren by itself, without a network. MQTT and wireless sensors in other rooms are [a separate step after v0.6](#the-plan-for-wireless-motion-sensors-after-v06).
 - **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 - **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
 
@@ -62,8 +62,8 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
 | 3. The camera firmware: motion, the sensor, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
-| 5. Live, with the real sensor, in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
-| 6. The new front part of the case | later |
+| 5. Live, with the real sensor: first whether Wi-Fi disturbs it, then in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
+| 6. The case of the sensor, and a way out for its cable in the case of the camera | later |
 
 ### The plan for v0.7: a repository for the camera
 
@@ -73,6 +73,30 @@ With the guard the camera becomes a product, and this repository stays the stand
 - **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
 - **The stand** stays here and checks the firmware. How exactly is not decided yet.
 - **Ready for the move:** the stand has its own copy of the small test model, [selftest.espdl](stand/common/models/), and the tests do not look for it in `firmware/p4-camera` any more.
+
+### The plan for wireless motion sensors, after v0.6
+
+In v0.6 the sensor is on a wire and guards the room with the camera. Wireless sensors add other rooms, and MQTT also sends the alarm to a phone or to Home Assistant. MQTT passes short messages over the network through a **broker**, a program that works like a post office. The release for this is not chosen yet, there is no code yet.
+
+```text
+HC-SR501 ─▶ ESP32-C3 ──Wi-Fi──▶ router ─▶ broker ─▶ camera ─▶ siren, recording, journal
+```
+
+- **The sensor** is an HC-SR501, an ESP32-C3 board and 5 V from USB in one case.
+- **Its Wi-Fi is on only to send,** because a transmitter next to an HC-SR501 causes false alarms. For example, somebody comes into the kitchen at night: the board turns Wi-Fi on, sends "kitchen: motion", turns it off and does not listen to the sensor for about 10 seconds. The camera sounds the siren and writes "kitchen: motion" in the journal.
+- **A sign of life.** Every 10 minutes the board says that it works. After 30 minutes of silence the camera writes in the journal that the sensor is lost.
+- **The camera** gets new settings: the broker with its password, the list of sensors, and for each of them whether it is in the same room. The camera does not see another room, so there the sensor alone starts the alarm, by day too.
+- **Without the router or the broker** the wireless sensors are silent. The sensor on the wire and the camera itself stay on guard.
+
+The times are a first guess, they are measured and chosen in step 3.
+
+| Step | State |
+|---|---|
+| 1. The camera takes the signals of the sensors and sends the alarm through the broker; the computer plays the sensor | later |
+| 2. The stand: how many signals are lost and how late they come, for every network profile | later |
+| 3. The firmware of the sensor: whether its own Wi-Fi causes false alarms, how long it takes to send | later |
+| 4. Live, in at least three different rooms, by day and by night, with the same settings | later |
+| 5. The case of the sensor | later |
 
 ## How it works
 
