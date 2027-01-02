@@ -28,5 +28,8 @@
       Spoil the model on purpose in several ways: CI must reject every spoiled one and accept the good one 10 times out of 10.
       Done 2026-12-29: `.venv/bin/python -m stand.detection.spoil`, in CI the workflow "Spoiled models". All six spoiled ones got BLOCK, the good one got PASS 10 times out of 10.
 - [ ] Add tests for checking microSD card
+- [ ] Find out why the camera crashed on 2 January 2027 at about 09:11:52, firmware 1.7.0. It started again by itself, `reset` in `/api/status` was `crash`.
+      It had worked for 67 minutes. The stand was recording rooms for the guard (`stand.guard.record tune`, room 298396) and had just asked for one more frame, most likely with `POST /api/detect/capture?cores=2`.
+      The reason was not kept: saving a core dump is off in `sdkconfig`. Turn it on, or keep the log of the serial port, and repeat the same recording.
 - [ ] Add ai reviewer and destroyer 
 - [ ] 
