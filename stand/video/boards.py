@@ -77,6 +77,37 @@ def settings_kept(camera: Camera) -> Iterator[None]:
 
 
 @contextmanager
+def guard_off(camera: Camera) -> Iterator[None]:
+    """Inside ``with`` the camera is not on guard, afterwards the guard is as before.
+
+    A restart turns the guard on: after it, call ``camera.guard(False)`` again.
+    """
+    before = camera.on_guard()
+    try:
+        camera.guard(False)
+        yield
+    finally:
+        if before is not None:
+            _restore_guard(camera, before)
+
+
+def _restore_guard(camera: Camera, on: bool) -> None:
+    for attempt in range(ATTEMPTS):
+        try:
+            camera.guard(on)
+        except (OSError, HTTPException, ValueError, RuntimeError):
+            time.sleep(attempt + 1)
+        else:
+            log.info("the guard is %s, as before", "on" if on else "off")
+            return
+    # Not an error, as with the settings.
+    command = f"curl -d '{json.dumps({'on': on})}' {camera.url}/api/guard"
+    text = f"the guard was not put back, do it yourself: {command}"
+    print(f"WARNING: {text}")
+    log.warning(text)
+
+
+@contextmanager
 def prepared(camera: str, testcard: str, wanted: Mapping[str, Any]) -> Iterator[None]:
     """Inside ``with`` the camera has the ``wanted`` settings and the TestCard shows Measure."""
     now = _settings(camera)

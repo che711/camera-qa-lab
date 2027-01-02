@@ -8,7 +8,7 @@ from pathlib import Path
 import allure
 import pytest
 
-from stand.video.boards import only_run, settings_kept
+from stand.video.boards import guard_off, only_run, settings_kept
 from stand.video.camera import Camera, update_password
 from stand.video.pattern.testcard import open_measure
 from stand.video.report import ALLURE_DIR, ROOT, copy_allure, without_private
@@ -36,10 +36,10 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 
 
 @pytest.fixture(scope="session")
-@allure.title("No other run uses the camera")
+@allure.title("No other run uses the camera, the guard is off")
 def camera_url(request: pytest.FixtureRequest) -> Iterator[str]:
     url = resolve(request.config.getoption("--camera"))[1]
-    with only_run(url):
+    with only_run(url), guard_off(Camera(url)):
         yield url
 
 
@@ -55,6 +55,7 @@ def free_camera(camera_url: str) -> Camera:
 @pytest.fixture
 @allure.title("Camera settings are put back after the test")
 def camera(free_camera: Camera) -> Iterator[Camera]:
+    free_camera.guard(False)  # the test before this one could restart the camera
     with settings_kept(free_camera):
         yield free_camera
 
