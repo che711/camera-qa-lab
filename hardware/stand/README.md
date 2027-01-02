@@ -122,6 +122,4 @@ Open the camera picture: <http://p4cam.local/>. The center of the TestCard scree
 - **Above 100** the top of the camera adapter sticks out over the upright, that is normal.
 - **The cases are held only by magnets.** Do not carry the stand by the camera or the TestCard.
 
-The sources `qa_stand_rail.sc` and `stand_assembly.sc` are kept only on the author's computer: `*.sc` files are not in git.
-
 License: [CC BY-SA 4.0](../LICENSE).

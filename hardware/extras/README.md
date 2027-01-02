@@ -71,8 +71,4 @@ Set the TestCard brightness to 100 %. At a lower brightness the backlight blinks
 
 Take the clip off after the measurement: it covers a corner of the screen and gets in the way of the ordinary tests.
 
-## More
-
-The sources `photodiode_holder.sc` and `wall_pad_v3.sc` are kept only on the author's computer: `*.sc` files are not in git.
-
 License: [CC BY-SA 4.0](../LICENSE).
