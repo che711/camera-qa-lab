@@ -24,7 +24,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
 | v0.7 | make the camera ready for production, its firmware gets [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
 
-Later: MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-after-v06), H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
+Later: a battery camera, and with it the HC-SR501 motion sensor; MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-after-v06), H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
 ### When a release is ready
 
@@ -37,46 +37,46 @@ Later: MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
-| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live, with the motion sensor, in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | later |
+| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | later |
 | **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
 
 ### The plan for v0.6: the camera on guard
 
-The camera already looks for people by itself and can sound an alarm and record to a card. What is missing is finding motion, a motion sensor and the rule that puts it all together:
+The camera already looks for people by itself and can sound an alarm and record to a card. What is missing is finding motion and the rule that puts it all together:
 
 | When | What starts the alarm | Why |
 |---|---|---|
 | it is light | motion **inside the box** of a person, a car or an animal | the model alone is sometimes wrong: in the tests it took a jacket for a person. A jacket does not move by itself |
-| it is dark | the motion sensor alone | the camera sees nothing in the dark, and the sensor feels warm bodies that move. Who it is stays unknown |
+| it is dark | nothing, there is no alarm | the camera sees nothing in the dark. It notices that it got dark and is on guard again when there is light |
 
 For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
 
+- **The guard is only in the camera.** The camera finds objects and sounds the alarm by itself, without the stand, the TestCard or a computer. The stand only checks the finished firmware.
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
-- **The motion sensor** is an HC-SR501 in a case of its own, away from Wi-Fi: a transmitter next to it causes false alarms. A wire goes from it to GPIO22 of the camera, and a setting says whether there is a sensor. The camera sounds the siren by itself, without a network. MQTT and wireless sensors in other rooms are [a separate step after v0.6](#the-plan-for-wireless-motion-sensors-after-v06).
-- **The stand plays both.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. A person on a screen is not warm, so the TestCard also gives the signal of the sensor, from its pin GPIO4. The Guard screen of the TestCard does it all without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
+- **No motion sensor.** The HC-SR501 comes into the project when a battery camera is developed, v0.6 does without it.
+- **The stand plays the visitors.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. The Guard screen of the TestCard does it without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 - **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
 
 | Step | State |
 |---|---|
-| 1. The TestCard: a moving figure, the signal of the sensor, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too; the wire to the camera is not connected yet |
+| 1. The TestCard: a moving figure, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too |
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
-| 3. The camera firmware: motion, the sensor, the alarm, settings | later |
+| 3. The camera firmware: motion, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
-| 5. Live, with the real sensor: first whether Wi-Fi disturbs it, then in at least three different rooms, by day and by night, with the same firmware and settings: who was noticed, how many false alarms | later |
-| 6. The case of the sensor, and a way out for its cable in the case of the camera | later |
+| 5. Live, in at least three different rooms, in daylight and with the lamps on, with the same firmware and settings: who was noticed, how many false alarms | later |
 
 ### The plan for v0.7: a repository for the camera
 
 With the guard the camera becomes a product, and this repository stays the stand that checks it:
 
-- **The camera firmware** and the case with the motion sensor move to a repository of their own. There is one firmware, the guard is a setting in it.
+- **The camera firmware** and the case of the camera move to a repository of their own. There is one firmware, the guard is a setting in it.
 - **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
-- **The stand** stays here and checks the firmware. How exactly is not decided yet.
+- **The stand** stays here and checks the production version of the firmware, the same one that runs on an ordinary camera. How it will get this firmware is not decided yet.
 - **Ready for the move:** the stand has its own copy of the small test model, [selftest.espdl](stand/common/models/), and the tests do not look for it in `firmware/p4-camera` any more.
 
 ### The plan for wireless motion sensors, after v0.6
 
-In v0.6 the sensor is on a wire and guards the room with the camera. Wireless sensors add other rooms, and MQTT also sends the alarm to a phone or to Home Assistant. MQTT passes short messages over the network through a **broker**, a program that works like a post office. The release for this is not chosen yet, there is no code yet.
+They are made of the HC-SR501, so they do not come before the battery camera. In v0.6 the camera guards only the room it sees. Wireless sensors add other rooms, and MQTT also sends the alarm to a phone or to Home Assistant. MQTT passes short messages over the network through a **broker**, a program that works like a post office. The release for this is not chosen yet, there is no code yet.
 
 ```text
 HC-SR501 ─▶ ESP32-C3 ──Wi-Fi──▶ router ─▶ broker ─▶ camera ─▶ siren, recording, journal
@@ -86,7 +86,7 @@ HC-SR501 ─▶ ESP32-C3 ──Wi-Fi──▶ router ─▶ broker ─▶ camera
 - **Its Wi-Fi is on only to send,** because a transmitter next to an HC-SR501 causes false alarms. For example, somebody comes into the kitchen at night: the board turns Wi-Fi on, sends "kitchen: motion", turns it off and does not listen to the sensor for about 10 seconds. The camera sounds the siren and writes "kitchen: motion" in the journal.
 - **A sign of life.** Every 10 minutes the board says that it works. After 30 minutes of silence the camera writes in the journal that the sensor is lost.
 - **The camera** gets new settings: the broker with its password, the list of sensors, and for each of them whether it is in the same room. The camera does not see another room, so there the sensor alone starts the alarm, by day too.
-- **Without the router or the broker** the wireless sensors are silent. The sensor on the wire and the camera itself stay on guard.
+- **Without the router or the broker** the wireless sensors are silent, the camera itself stays on guard.
 
 The times are a first guess, they are measured and chosen in step 3.
 
@@ -590,7 +590,7 @@ curl http://tcard.local/api/live                                                
 curl -X POST "http://tcard.local/api/signal?ms=3000"                            # 3.3 V on GPIO4 for 3 seconds
 ```
 
-`x` and `y` are the left top corner of the figure, in pixels of the part of the screen that the camera sees, 320×368. Without `from_x` and `from_y` the figure goes on from where it stands. For the signal connect GPIO4 of the TestCard to GPIO22 of the camera and GND to GND, and disconnect the real sensor. The camera firmware does not read GPIO22 yet.
+`x` and `y` are the left top corner of the figure, in pixels of the part of the screen that the camera sees, 320×368. Without `from_x` and `from_y` the figure goes on from where it stands. The signal is for the battery camera: GPIO4 of the TestCard goes to GPIO22 of the camera and GND to GND. The camera firmware does not read GPIO22 yet.
 
 **Camera**, needs ESP-IDF v6.1.1. Plug the cable into the "USB TO UART" connector.
 
