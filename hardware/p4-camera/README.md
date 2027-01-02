@@ -10,7 +10,7 @@ The assembled case is 91.9 × 62.6 × 35.1 mm.
 
 ## What to print
 
-All three parts are on plate 6 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) for the Bambu Lab A1 mini. A plate is one print job.
+All three parts are on plate 6 of the project [`stand.3mf`](../stand/stand.3mf) for the Bambu Lab A1 mini. A plate is one print job.
 
 | Part | Quantity | How to print |
 |---|---|---|

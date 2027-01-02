@@ -13,7 +13,7 @@ This folder holds two independent things. The ordinary assembly of the [stand](.
 
 A plate of 32 × 73 × 6 mm with six pockets for magnets. It fits both the [camera case](../p4-camera/README.md) and the [TestCard case](../testcard/README.md).
 
-**Print:** one `wall_pad_v3` per device, flat side on the bed, without supports. One is already on plate 2 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf).
+**Print:** one `wall_pad_v3` per device, flat side on the bed, without supports. One is already on plate 2 of the project [`stand.3mf`](../stand/stand.3mf).
 
 **Buy:** 12 magnets 6 × 2 mm, two countersunk wood screws of about 4 mm and wall plugs for them.
 
@@ -31,7 +31,7 @@ A photodiode is a sensor that gives a current when light falls on it. One looks 
 
 ### What to print
 
-Plate 7 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf), in black plastic, without supports.
+Plate 7 of the project [`stand.3mf`](../stand/stand.3mf), in black plastic, without supports.
 
 | Part | Quantity | What it is |
 |---|---|---|

@@ -5,7 +5,7 @@ The enclosure shields the stand from the light of the room: inside, the camera a
 - the **tray**: a bottom of three sections, with the rail and the devices screwed to it and a handle at each end;
 - the **hood**: walls, end panels and a roof screwed together. It goes onto the tray from above and is held by magnets in the corners.
 
-Outside it is 318 × 110 × 173 mm without the pads; with the handles it is 366 mm long. **The enclosure has not been printed yet:** the fits have been checked only in the 3D model.
+Outside it is 318 × 110 × 173 mm without the pads; with the handles it is 366 mm long. The enclosure is printed and in use.
 
 ![Parts of the enclosure apart from each other: three tray sections at the bottom, two walls of three panels, light baffles, end panels, two handles and three roofs](../../images/camera_lab_exploded.png)
 
@@ -33,7 +33,7 @@ Print the enclosure, the baffles and the comb in matte black plastic: a light on
 
 Print the handle on its side, as it lies in the file, or with its flat top on the bed. Print the tray sections with the bottom on the bed, as they lie in the files; the handle of the tray bends up at 45°. No supports are needed.
 
-**From `../stand/full_stand_v5.3mf`**: plates 1 (rail and end stops), 2 (carriages and knobs), 3 (uprights), 5 (TestCard case) and 6 (camera case). The feet and the v5 enclosure are not needed.
+**From `../stand/stand.3mf`**: plates 1 (rail and end stops), 2 (carriages and knobs), 3 (uprights), 5 (TestCard case) and 6 (camera case). The feet are not needed.
 
 > Plate 2 has old adapters with the same names. They do not fit here. Remove them from the plate before printing, or label the new ones.
 
@@ -137,7 +137,6 @@ The handles on the end panels are only for the hood. Carry the whole enclosure b
 - **USB-C plug**: straight, up to 28 mm including the strain relief. If it is longer, use an angled one.
 - **Ethernet cable**: soft, without a long boot: there are about 36 mm under the camera.
 - **The distance between the devices** is 5 mm less than the difference between the readings at the marks, because the new camera adapter is thicker.
-- **Check the light and the heat** in the same way as for the [large enclosure](../enclosure-v5/README.md#checks-and-limits).
 
 The rail, the carriages and the uprights are described in the [README of the stand](../stand/README.md).
 

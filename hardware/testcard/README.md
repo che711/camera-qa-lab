@@ -8,7 +8,7 @@ The TestCard is the screen that the camera films. Inside the case are a 3.5" ILI
 
 ## What to print
 
-Everything is on plate 5 of the project [`full_stand_v5.3mf`](../stand/full_stand_v5.3mf) for the Bambu Lab A1 mini. A plate is one print job.
+Everything is on plate 5 of the project [`stand.3mf`](../stand/stand.3mf) for the Bambu Lab A1 mini. A plate is one print job.
 
 | Part | Quantity | What it is |
 |---|---|---|

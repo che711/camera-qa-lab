@@ -15,14 +15,13 @@ The camera and the TestCard screen face each other on a printed rail 300 mm long
 | Variant | Feet `rail_foot` | Adapters | Height on the scale of the upright |
 |---|---|---|---|
 | Open stand on a table | needed | from this folder | 83–120, start with 85 |
-| [Large enclosure v5](../enclosure-v5/README.md) | not needed | from this folder | 83–85 |
 | [Narrow Camera Lab enclosure](../enclosure-camera-lab/README.md) | not needed | **different ones**, from the folder of the enclosure | 100 |
 
 Without an enclosure the light in the room must be the same from run to run.
 
 ## What to print
 
-[`full_stand_v5.3mf`](full_stand_v5.3mf) is a Bambu Studio project for the A1 mini. It holds the whole stand, the v5 enclosure and both cases on 26 plates. A plate is one print job.
+[`stand.3mf`](stand.3mf) is a Bambu Studio project for the A1 mini. It holds the stand and both cases on 7 plates. A plate is one print job.
 
 | Plate | What is on it |
 |---|---|
@@ -33,7 +32,6 @@ Without an enclosure the light in the room must be the same from run to run.
 | 5 | [TestCard case](../testcard/README.md) |
 | 6 | [camera case](../p4-camera/README.md) |
 | 7 | [photodiode holder](../extras/README.md) |
-| 8–26 | [v5 enclosure](../enclosure-v5/README.md) |
 
 For this folder you need plates 1–4. No supports are needed.
 
