@@ -16,6 +16,8 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "ff.h" /* before diskio_sdmmc.h, which does not work without it */
+#include "diskio_sdmmc.h"
 #include "driver/gpio.h"
 #include "driver/sdmmc_host.h"
 #include "esp_heap_caps.h"
@@ -122,6 +124,25 @@ esp_err_t sdcard_remount(void)
     esp_err_t err = mount_locked();
     xSemaphoreGive(s_lock);
     return err;
+}
+
+bool sdcard_hold(int *drive)
+{
+    if (!s_lock) {
+        return false;
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (!s_card) {
+        xSemaphoreGive(s_lock);
+        return false;
+    }
+    *drive = ff_diskio_get_pdrv_card(s_card);
+    return true;
+}
+
+void sdcard_release(void)
+{
+    xSemaphoreGive(s_lock);
 }
 
 void sdcard_get_info(sdcard_info_t *info)

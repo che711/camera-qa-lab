@@ -6,11 +6,11 @@
 /* Finds motion: gets frames one after another and says where the picture has changed.
  *
  * Only arithmetic: no camera, no ESP-IDF, no tasks, no memory of its own. A frame, its size and its time come as
- * parameters. So tests/guard builds this file on the computer and checks the same code on recorded frames.
+ * parameters. So this file is built on a computer too, and the same code is checked there on recorded frames.
  *
  * Nothing here is tuned to one room. How much the picture trembles when nothing moves is measured in every place of the
  * frame, and a thing that was moved becomes a part of the room after a while. The limits were chosen on 60 rooms and
- * checked on 100 others: stand/guard/motion.py. */
+ * checked on 145 others. */
 
 #define MOTION_SIDE  200 /* the frame is made smaller, to this many pixels at most on a side */
 #define MOTION_CELL  5   /* a cell is a square of so many small pixels: 20 pixels of an 800x800 frame */

@@ -113,6 +113,13 @@ static void wifi_task(void *arg)
     s_wifi_netif = esp_netif_create_default_wifi_sta();
     esp_netif_set_hostname(s_wifi_netif, NET_HOSTNAME);
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+    /* CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP is for the P4. It also changes these defaults, but they are for the C6, which has
+     * no PSRAM: there the frames are allocated as they come, 32 at most. */
+    cfg.tx_buf_type = 1;
+    cfg.static_tx_buf_num = 0;
+    cfg.dynamic_tx_buf_num = 32;
+    cfg.cache_tx_buf_num = 0;
+    cfg.feature_caps &= ~(uint64_t)WIFI_ENABLE_CACHE_TX_BUFFER;
     esp_err_t err = esp_wifi_init(&cfg);
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "wifi init (ESP32-C6): %s", esp_err_to_name(err));

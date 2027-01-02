@@ -11,6 +11,7 @@
 #include "model.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <memory>
@@ -69,14 +70,15 @@ struct Loaded {
 struct Job {
     void (*run)(void *arg);
     void *arg;
-    TaskHandle_t caller;
 };
 
 } // namespace
 
 static bool s_ok;
 static std::unique_ptr<Loaded> s_loaded;
-static SemaphoreHandle_t s_busy; /* protects s_loaded; created by model_self_test */
+static SemaphoreHandle_t s_busy; /* protects s_loaded and s_job; created by model_self_test */
+static Job s_job;
+static SemaphoreHandle_t s_job_ready, s_job_done;
 static model_state_t s_state;
 static portMUX_TYPE s_state_lock = portMUX_INITIALIZER_UNLOCKED;
 
@@ -88,6 +90,8 @@ static float ms_since(int64_t t0)
 bool model_self_test(void)
 {
     s_busy = xSemaphoreCreateMutex();
+    s_job_ready = xSemaphoreCreateBinary();
+    s_job_done = xSemaphoreCreateBinary();
     int64_t t0 = esp_timer_get_time();
     dl::Model model((const char *)selftest_espdl, fbs::MODEL_LOCATION_IN_FLASH_RODATA);
     s_ok = model.test() == ESP_OK;
@@ -97,6 +101,18 @@ bool model_self_test(void)
         ESP_LOGE(TAG, "CHECK ESP-DL: FAIL, the answer of the test model is wrong");
     }
     return s_ok;
+}
+
+static std::atomic_bool s_taken;
+
+bool model_take(void)
+{
+    return !s_taken.exchange(true);
+}
+
+void model_give(void)
+{
+    s_taken = false;
 }
 
 bool model_self_test_ok(void)
@@ -115,21 +131,33 @@ void model_get_state(model_state_t *out)
 
 static void job_task(void *arg)
 {
-    Job *job = static_cast<Job *>(arg);
-    job->run(job->arg);
-    ESP_LOGD(TAG, "stack left: %u", (unsigned)uxTaskGetStackHighWaterMark(NULL));
-    xTaskNotifyGive(job->caller);
-    vTaskDelete(NULL);
+    for (;;) {
+        xSemaphoreTake(s_job_ready, portMAX_DELAY);
+        s_job.run(s_job.arg);
+        ESP_LOGD(TAG, "stack left: %u", (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        xSemaphoreGive(s_job_done);
+    }
 }
 
-/* Runs fn in a task with the right core, priority and stack, and waits for it. */
+/* The task stays for good, and so does its stack. ESP-DL reads the stack by 128 bits at once. Not every internal memory
+ * can do that: from the LP RAM such a read gives zeros, and the camera crashes. An ordinary task gets its stack there
+ * when the rest of the internal memory runs out, with three viewers for example. MALLOC_CAP_SIMD: only where it works. */
+static bool start_task(void)
+{
+    static TaskHandle_t task;
+    return task || xTaskCreatePinnedToCoreWithCaps(job_task, "model", TASK_STACK, NULL, TASK_PRIORITY, &task, TASK_CORE,
+                                                   MALLOC_CAP_INTERNAL | MALLOC_CAP_SIMD) == pdPASS;
+}
+
+/* Runs fn in a task with the right core, priority and stack, and waits for it. s_busy is taken. */
 static bool run_in_task(void (*fn)(void *), void *arg)
 {
-    Job job = {fn, arg, xTaskGetCurrentTaskHandle()};
-    if (xTaskCreatePinnedToCore(job_task, "model", TASK_STACK, &job, TASK_PRIORITY, NULL, TASK_CORE) != pdPASS) {
+    if (!start_task()) {
         return false;
     }
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    s_job = {fn, arg};
+    xSemaphoreGive(s_job_ready);
+    xSemaphoreTake(s_job_done, portMAX_DELAY);
     return true;
 }
 

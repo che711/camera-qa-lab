@@ -36,6 +36,13 @@ CONFIG_SLAVE_IDF_TARGET_ESP32C6=y
 CONFIG_LWIP_LOCAL_HOSTNAME="p4cam"
 CONFIG_LWIP_MAX_SOCKETS=16
 CONFIG_LWIP_TCP_SND_BUF_DEFAULT=65535
+# Video that is not sent yet waits in PSRAM, up to 76 KB for a viewer. Three viewers would take all the internal memory,
+# and the Wi-Fi driver restarts the camera when it does not get a buffer.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+# The line above changes the defaults of these three, and nobody needs that.
+CONFIG_LWIP_TCP_OOSEQ_MAX_PBUFS=4
+CONFIG_WIFI_RMT_STATIC_RX_BUFFER_NUM=10
+CONFIG_WIFI_RMT_RX_BA_WIN=6
 # The receive window must fit into the lwIP receive queue, that is 6 packets. With 65535 the queue overflowed while
 # the camera was writing to flash, packets were lost, and the network update failed. The window does not affect sending video.
 CONFIG_LWIP_TCP_WND_DEFAULT=5760

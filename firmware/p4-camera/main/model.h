@@ -72,6 +72,11 @@ esp_err_t model_load(const char *partition, const char *reference, const char **
 
 void model_get_state(model_state_t *out);
 
+/* One user of the model at a time: a picture, a change of the model, the search for people, the guard. Each needs
+ * megabytes, together they may not fit. false: it is taken. Whoever took it gives it back. */
+bool model_take(void);
+void model_give(void);
+
 /* Finds objects in a picture. The part for the model lies inside the picture, its sides are from MODEL_SIDE_MIN to
  * MODEL_SIDE_MAX. cores: 1 or 2. */
 esp_err_t model_detect(const model_picture_t *picture, int cores, bool raw, model_answer_t *out, const char **msg);

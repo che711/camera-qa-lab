@@ -10,7 +10,8 @@
  *                       {"fixed_color":false} turns off the measuring mode (fixed exposure and colors, see camera.c)
  *   POST /api/defaults  default settings
  *   POST /api/restart   restart
- *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password
+ *   POST /api/ota       firmware update: the body is p4-camera.bin, the header X-OTA-Password. Refused with 409 while the
+ *                       camera records; if it is an event of the guard, ?confirm=1 ends its video and updates
  *
  * ML models (model_slots.c), they are apart from the firmware:
  *   GET  /api/model                  both slots, which one is active and whether it runs, the self-test of ESP-DL
@@ -38,6 +39,19 @@
  *                                    After a break ask again with the number of the last event. Another "session": the
  *                                    camera has restarted and counts from 1 again, ask with after=0. &wait=0: only what
  *                                    is in the journal, and the answer ends
+ *
+ * The guard (guard.c). It is on after every restart. While it is on the model is taken: the other requests to it and
+ * /api/detect are refused with 409:
+ *   GET  /api/guard           the state: motion, the alarm, the siren, what does not work, how long a frame takes
+ *   POST /api/guard           {"on":false} turns it off until the next restart, {"on":true} back on.
+ *                             {"siren_for":["person","vehicle","animal"]}: for whom the siren sounds, {"siren_volume":80};
+ *                             these two are saved
+ *   GET  /api/guard/journal?after=N   all motion and all alarms after line N, 256 are kept. "going": not over yet.
+ *                             Another "session": the camera has restarted and counts from 1 again
+ *   POST /api/siren           {"on":true} or {"on":false}. Off during an alarm: silence until the next one
+ *   GET  /api/events          videos of the events, the newest first
+ *   DELETE /api/events?name=X delete one of them
+ *   GET  /sd/events/<name>, /play/events/<name>   download and play, as with the other files below
  *
  * Testing the peripherals in the case:
  *   POST /api/test/tone   {"freq":1000,"ms":1000,"volume":60} or a sweep {"freq":200,"freq_to":8000,"ms":4000}
@@ -77,8 +91,10 @@
 #include "esp_log.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "events.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "guard.h"
 #include "lwip/sockets.h"
 #include "model.h"
 #include "model_slots.h"
@@ -312,6 +328,7 @@ static cJSON *record_json(void)
     recorder_get_state(&r);
     cJSON *o = cJSON_CreateObject();
     cJSON_AddBoolToObject(o, "recording", r.recording);
+    cJSON_AddBoolToObject(o, "event", r.event);
     cJSON_AddStringToObject(o, "file", r.file);
     cJSON_AddNumberToObject(o, "frames", r.frames);
     cJSON_AddNumberToObject(o, "bytes", (double)r.bytes);
@@ -320,6 +337,18 @@ static cJSON *record_json(void)
     cJSON_AddStringToObject(o, "error", r.error);
     cJSON_AddNumberToObject(o, "recoveries", r.recoveries);
     return o;
+}
+
+/* ["person","animal"] */
+static cJSON *types_json(unsigned kinds)
+{
+    cJSON *list = cJSON_CreateArray();
+    for (int k = 0; k < ALARM_KINDS; k++) {
+        if (kinds >> k & 1) {
+            cJSON_AddItemToArray(list, cJSON_CreateString(alarm_kind_name(k)));
+        }
+    }
+    return list;
 }
 
 /* ---------- API ---------- */
@@ -417,6 +446,19 @@ static esp_err_t status_handler(httpd_req_t *req)
     cJSON_AddBoolToObject(model, "searching", search_on());
 
     cJSON_AddItemToObject(root, "record", record_json());
+
+    guard_state_t g;
+    guard_get_state(&g);
+    cJSON *guard = cJSON_AddObjectToObject(root, "guard");
+    cJSON_AddBoolToObject(guard, "on", g.on);
+    cJSON_AddStringToObject(guard, "state", g.state);
+    cJSON_AddStringToObject(guard, "problem", g.problem);
+    cJSON_AddBoolToObject(guard, "motion", g.motion);
+    cJSON_AddBoolToObject(guard, "alarm", g.alarm);
+    cJSON_AddItemToObject(guard, "types", types_json(g.who));
+    cJSON_AddStringToObject(guard, "event", g.file);
+    cJSON_AddBoolToObject(guard, "siren", g.siren);
+    cJSON_AddNumberToObject(guard, "last", g.last);
 
     cJSON *mem = cJSON_AddObjectToObject(root, "mem");
     cJSON_AddNumberToObject(mem, "internal_total", heap_caps_get_total_size(MALLOC_CAP_INTERNAL));
@@ -763,6 +805,13 @@ static esp_err_t record_post_handler(httpd_req_t *req)
     }
     bool start = cJSON_IsTrue(on);
     cJSON_Delete(j);
+    recorder_state_t r;
+    recorder_get_state(&r);
+    if (r.recording && r.event) {
+        httpd_resp_set_status(req, "409 Conflict");
+        httpd_resp_set_type(req, "application/json");
+        return httpd_resp_sendstr(req, "{\"error\":\"an event of the guard is being recorded\"}");
+    }
     esp_err_t err = start ? recorder_start() : recorder_stop();
     if (err == ESP_ERR_NOT_FOUND) {
         return send_err(req, err, "record (no card, not FAT32 or it cannot be read)");
@@ -790,6 +839,25 @@ static bool valid_name(const char *n)
             return false;
         }
     }
+    return true;
+}
+
+/* What follows /sd/ or /play/: a file in the root of the card or events/<an event>. */
+static bool card_path(const char *uri, char *path, size_t size)
+{
+    char name[sizeof(EVENTS_DIR) + EVENTS_NAME + 16];
+    size_t n = strcspn(uri, "?");
+    if (n >= sizeof(name)) {
+        return false;
+    }
+    memcpy(name, uri, n);
+    name[n] = 0;
+    const size_t folder = strlen(EVENTS_DIR "/");
+    bool event = !strncmp(name, EVENTS_DIR "/", folder) && events_is_name(name + folder);
+    if (!event && !valid_name(name)) {
+        return false;
+    }
+    snprintf(path, size, SDCARD_MOUNT "/%s", name);
     return true;
 }
 
@@ -852,19 +920,11 @@ static esp_err_t files_delete_handler(httpd_req_t *req)
 /* A download runs in its own task: a big file takes minutes over Wi-Fi. */
 static esp_err_t download_job(httpd_req_t *req, cJSON *body)
 {
-    const char *name = req->uri + strlen("/sd/");
-    char clean[72];
-    size_t n = strcspn(name, "?");
-    if (n >= sizeof(clean)) {
-        return bad_request(req, "bad name");
-    }
-    memcpy(clean, name, n);
-    clean[n] = 0;
-    if (!valid_name(clean)) {
-        return bad_request(req, "bad name");
-    }
     char path[96];
-    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", clean);
+    if (!card_path(req->uri + strlen("/sd/"), path, sizeof(path))) {
+        return bad_request(req, "bad name");
+    }
+    const char *clean = strrchr(path, '/') + 1;
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         httpd_resp_set_status(req, "404 Not Found");
@@ -902,19 +962,11 @@ static esp_err_t download_handler(httpd_req_t *req)
  * keeps its length, just with fewer frames. */
 static esp_err_t play_job(httpd_req_t *req, cJSON *body)
 {
-    const char *name = req->uri + strlen("/play/");
-    char clean[72];
-    size_t n = strcspn(name, "?");
-    if (n >= sizeof(clean)) {
-        return bad_request(req, "bad name");
-    }
-    memcpy(clean, name, n);
-    clean[n] = 0;
-    if (!valid_name(clean)) {
-        return bad_request(req, "bad name");
-    }
     char path[96];
-    snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", clean);
+    if (!card_path(req->uri + strlen("/play/"), path, sizeof(path))) {
+        return bad_request(req, "bad name");
+    }
+    const char *clean = strrchr(path, '/') + 1;
     int fd = open(path, O_RDONLY);
     if (fd < 0) {
         httpd_resp_set_status(req, "404 Not Found");
@@ -1022,7 +1074,15 @@ static const char *error_status(esp_err_t err)
                                           : "500 Internal Server Error";
 }
 
-/* May this client write to flash now? true: s_updating is taken, release it at the end. false: already refused. */
+/* After upload_begin, if the camera does not restart. */
+static void upload_end(void)
+{
+    guard_hold_recording(false);
+    atomic_store(&s_updating, false);
+}
+
+/* May this client write to flash now? true: s_updating is taken and no event will be recorded, call upload_end at the
+ * end. false: already refused. */
 static bool upload_begin(httpd_req_t *req)
 {
     if (!ota_enabled()) {
@@ -1038,10 +1098,21 @@ static bool upload_begin(httpd_req_t *req)
     if (!ota_password_ok(password)) {
         vTaskDelay(pdMS_TO_TICKS(1000));  /* at most one attempt per second: s_updating is still taken */
         upload_refuse(req, "403 Forbidden", "wrong password");
-    } else if (recorder_active()) {
-        upload_refuse(req, "409 Conflict", "recording to the card, stop it first");
     } else {
-        return true;
+        recorder_state_t r;
+        recorder_get_state(&r);
+        char query[64], confirm[4] = "";
+        if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK) {
+            httpd_query_key_value(query, "confirm", confirm, sizeof(confirm));
+        }
+        if (r.recording && !r.event) {
+            upload_refuse(req, "409 Conflict", "recording to the card, stop it first");
+        } else if (r.recording && strcmp(confirm, "1")) {
+            upload_refuse(req, "409 Conflict", "an event is being recorded, the update ends its video: confirm it with ?confirm=1");
+        } else {
+            guard_hold_recording(true);
+            return true;
+        }
     }
     atomic_store(&s_updating, false);
     return false;
@@ -1057,7 +1128,7 @@ static esp_err_t ota_job(httpd_req_t *req, cJSON *body)
     esp_err_t err = ota_receive(req, version, sizeof(version), &msg);
     if (err != ESP_OK) {
         upload_refuse(req, error_status(err), msg);
-        atomic_store(&s_updating, false);
+        upload_end();
         return err;
     }
     cJSON *root = cJSON_CreateObject();
@@ -1164,7 +1235,7 @@ static esp_err_t model_job(httpd_req_t *req, cJSON *body)
     } else {
         upload_refuse(req, error_status(err), msg);
     }
-    atomic_store(&s_updating, false);
+    upload_end();
     return err;
 }
 
@@ -1173,16 +1244,15 @@ static esp_err_t model_post_handler(httpd_req_t *req)
     return run_slow(req, model_job);
 }
 
-/* One picture or one change of the model at a time: each needs megabytes, together they may not fit. */
-static atomic_bool s_model_busy;
 #define MODEL_BUSY "the model is busy: another picture is being processed or sent, or the model is being changed"
 
 static const char *model_busy(void)
 {
-    return search_on() ? "the camera is looking for people by itself, stop it first: on = false to /api/detect" : MODEL_BUSY;
+    return guard_on() ? "the camera is on guard, turn the guard off first: on = false to /api/guard"
+           : search_on() ? "the camera is looking for people by itself, stop it first: on = false to /api/detect" : MODEL_BUSY;
 }
 
-/* The frame of the last /api/detect/capture, data is NULL if there is none. Belongs to the one who took s_model_busy. */
+/* The frame of the last /api/detect/capture, data is NULL if there is none. Belongs to the one who took the model. */
 static cam_raw_t s_frame;
 
 static void forget_frame(void)
@@ -1197,14 +1267,14 @@ static esp_err_t activate_job(httpd_req_t *req, cJSON *body)
     if (atomic_exchange(&s_updating, true)) {
         return upload_refuse(req, "409 Conflict", "an update is already running");
     }
-    if (atomic_exchange(&s_model_busy, true)) {
+    if (!model_take()) {
         atomic_store(&s_updating, false);
         return upload_refuse(req, "409 Conflict", model_busy());
     }
     forget_frame(); /* loading needs its memory */
     const char *msg = NULL;
     esp_err_t err = model_activate(query_slot(req), &msg);
-    atomic_store(&s_model_busy, false);
+    model_give();
     atomic_store(&s_updating, false);
     return err == ESP_OK ? send_json(req, models_json()) : upload_refuse(req, error_status(err), msg);
 }
@@ -1333,12 +1403,12 @@ static esp_err_t detect_picture(httpd_req_t *req)
 
 static esp_err_t detect_job(httpd_req_t *req, cJSON *body)
 {
-    if (atomic_exchange(&s_model_busy, true)) {
+    if (!model_take()) {
         return upload_refuse(req, "409 Conflict", model_busy());
     }
     forget_frame(); /* a big picture needs its memory */
     esp_err_t err = detect_picture(req);
-    atomic_store(&s_model_busy, false);
+    model_give();
     return err;
 }
 
@@ -1389,11 +1459,11 @@ static esp_err_t detect_frame(httpd_req_t *req)
 
 static esp_err_t detect_capture_job(httpd_req_t *req, cJSON *body)
 {
-    if (atomic_exchange(&s_model_busy, true)) {
+    if (!model_take()) {
         return upload_refuse(req, "409 Conflict", model_busy());
     }
     esp_err_t err = detect_frame(req);
-    atomic_store(&s_model_busy, false);
+    model_give();
     return err;
 }
 
@@ -1405,7 +1475,7 @@ static esp_err_t detect_capture_handler(httpd_req_t *req)
 /* A frame takes a second or more over Wi-Fi. */
 static esp_err_t frame_job(httpd_req_t *req, cJSON *body)
 {
-    if (atomic_exchange(&s_model_busy, true)) {
+    if (!model_take()) {
         return upload_refuse(req, "409 Conflict", model_busy());
     }
     char id[16];
@@ -1418,7 +1488,7 @@ static esp_err_t frame_job(httpd_req_t *req, cJSON *body)
         httpd_resp_set_hdr(req, "Cache-Control", "no-store");
         err = httpd_resp_send(req, (const char *)s_frame.data, s_frame.len);
     }
-    atomic_store(&s_model_busy, false);
+    model_give();
     return err;
 }
 
@@ -1454,7 +1524,7 @@ static esp_err_t search_get_handler(httpd_req_t *req)
     return send_json(req, search_json());
 }
 
-/* The search keeps s_model_busy from its start to its stop. */
+/* The search keeps the model from its start to its stop. */
 static esp_err_t search_job(httpd_req_t *req, cJSON *body)
 {
     cJSON *on = cJSON_GetObjectItem(body, "on");
@@ -1463,15 +1533,15 @@ static esp_err_t search_job(httpd_req_t *req, cJSON *body)
     }
     if (cJSON_IsFalse(on)) {
         if (search_stop()) {
-            atomic_store(&s_model_busy, false);
+            model_give();
         }
         return send_json(req, search_json());
     }
     if (search_on()) {
         return send_json(req, search_json());
     }
-    if (atomic_exchange(&s_model_busy, true)) {
-        return upload_refuse(req, "409 Conflict", MODEL_BUSY);
+    if (!model_take()) {
+        return upload_refuse(req, "409 Conflict", model_busy());
     }
     model_state_t st;
     model_get_state(&st);
@@ -1481,7 +1551,7 @@ static esp_err_t search_job(httpd_req_t *req, cJSON *body)
         err = search_start();
     }
     if (err != ESP_OK) {
-        atomic_store(&s_model_busy, false);
+        model_give();
         return upload_refuse(req, error_status(err), err == ESP_ERR_INVALID_STATE
                              ? "no model that finds objects is running, see /api/model" : "out of memory");
     }
@@ -1574,10 +1644,252 @@ static esp_err_t events_handler(httpd_req_t *req)
     return run_slow(req, events_job);
 }
 
+/* ---------- the guard ---------- */
+
+static cJSON *guard_json(void)
+{
+    guard_state_t g;
+    guard_get_state(&g);
+    const int64_t now = esp_timer_get_time();
+    cJSON *root = cJSON_CreateObject();
+    cJSON_AddBoolToObject(root, "on", g.on);
+    cJSON_AddStringToObject(root, "state", g.state);
+    cJSON_AddStringToObject(root, "problem", g.problem);
+    cJSON_AddBoolToObject(root, "motion", g.motion);
+    cJSON *alarm = cJSON_AddObjectToObject(root, "alarm");
+    cJSON_AddBoolToObject(alarm, "on", g.alarm);
+    cJSON_AddItemToObject(alarm, "types", types_json(g.who));
+    cJSON_AddNumberToObject(alarm, "seconds", g.alarm ? tenths((now - g.alarm_us) / 1e6f) : 0);
+    cJSON_AddNumberToObject(alarm, "quiet_s", g.alarm ? tenths((now - g.quiet_us) / 1e6f) : 0);
+    cJSON_AddStringToObject(alarm, "event", g.file);
+    cJSON_AddBoolToObject(root, "siren", g.siren);
+    cJSON_AddItemToObject(root, "siren_for", types_json(g.settings.loud));
+    cJSON_AddNumberToObject(root, "siren_volume", g.settings.volume);
+    cJSON *rule = cJSON_AddObjectToObject(root, "rule");
+    cJSON_AddNumberToObject(rule, "score", ALARM_SCORE);
+    cJSON_AddNumberToObject(rule, "cells", ALARM_INSIDE);
+    cJSON_AddNumberToObject(rule, "quiet_s", ALARM_QUIET_US / 1000000);
+    cJSON_AddNumberToObject(root, "frames", g.frames);
+    cJSON_AddNumberToObject(root, "looks", g.looks);
+    cJSON_AddNumberToObject(root, "errors", g.errors);
+    cJSON_AddNumberToObject(root, "motion_ms", tenths(g.motion_ms));
+    cJSON_AddNumberToObject(root, "look_ms", tenths(g.look_ms));
+    cJSON_AddNumberToObject(root, "period_ms", tenths(g.period_ms));
+    cJSON_AddNumberToObject(root, "session", g.session);
+    cJSON_AddNumberToObject(root, "last", g.last);
+    return root;
+}
+
+static esp_err_t guard_get_handler(httpd_req_t *req)
+{
+    return send_json(req, guard_json());
+}
+
+/* A set of kinds from ["person","dog"]: false, there is no such kind. */
+static bool read_types(const cJSON *list, unsigned *kinds)
+{
+    *kinds = 0;
+    const cJSON *it;
+    cJSON_ArrayForEach(it, list) {
+        int k = 0;
+        while (k < ALARM_KINDS && !(cJSON_IsString(it) && !strcmp(it->valuestring, alarm_kind_name(k)))) {
+            k++;
+        }
+        if (k == ALARM_KINDS) {
+            return false;
+        }
+        *kinds |= 1u << k;
+    }
+    return true;
+}
+
+static esp_err_t guard_job(httpd_req_t *req, cJSON *body)
+{
+    const cJSON *on = cJSON_GetObjectItem(body, "on"), *types = cJSON_GetObjectItem(body, "siren_for");
+    const cJSON *volume = cJSON_GetObjectItem(body, "siren_volume");
+    guard_settings_t s;
+    guard_get_settings(&s);
+    /* Everything is checked before anything changes. */
+    if ((on && !cJSON_IsBool(on)) || (!on && !types && !volume)) {
+        return bad_request(req, "need on: true or false, siren_for or siren_volume");
+    }
+    if (types && (!cJSON_IsArray(types) || !read_types(types, &s.loud))) {
+        return bad_request(req, "siren_for: a list of person, vehicle, animal");
+    }
+    if (volume && (!cJSON_IsNumber(volume) || volume->valuedouble < 0 || volume->valuedouble > 100)) {
+        return bad_request(req, "siren_volume: from 0 to 100");
+    }
+    if (volume) {
+        s.volume = volume->valueint;
+    }
+    if ((types || volume) && guard_set_settings(&s) != ESP_OK) {
+        return upload_refuse(req, error_status(ESP_FAIL), "the settings could not be saved");
+    }
+    if (cJSON_IsFalse(on)) {
+        guard_stop();
+    } else if (cJSON_IsTrue(on) && !guard_on()) {
+        if (!model_take()) {
+            return upload_refuse(req, "409 Conflict", model_busy());
+        }
+        forget_frame(); /* the guard needs its memory */
+        model_give();
+        if (guard_start() != ESP_OK) {
+            return upload_refuse(req, error_status(ESP_ERR_NO_MEM), "out of memory");
+        }
+    }
+    return send_json(req, guard_json());
+}
+
+static esp_err_t guard_post_handler(httpd_req_t *req)
+{
+    return run_slow(req, guard_job);
+}
+
+/* Piece by piece: all the lines together would take too much of the internal memory. */
+static esp_err_t journal_job(httpd_req_t *req, cJSON *body)
+{
+    int after = query_number(req, "after");
+    guard_state_t g;
+    guard_get_state(&g);
+    char text[320];
+    snprintf(text, sizeof(text), "{\"session\":%" PRIu32 ",\"last\":%" PRIu32 ",\"uptime_s\":%.1f,\"entries\":[", g.session,
+             g.last, esp_timer_get_time() / 1e6);
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t err = httpd_resp_sendstr_chunk(req, text);
+    guard_entry_t e;
+    const char *comma = "";
+    for (uint32_t n = MAX(after, 0); err == ESP_OK && n < g.last && guard_next_entry(n, &e); n = e.n) {
+        int len = snprintf(text, sizeof(text), "%s\n{\"n\":%" PRIu32 ",\"what\":\"%s\",\"start_s\":%.1f,\"seconds\":%.1f,\"going\":%s",
+                           comma, e.n, e.what == GUARD_ALARM ? "alarm" : "motion", e.start_us / 1e6,
+                           (e.end_us - e.start_us) / 1e6, e.going ? "true" : "false");
+        if (e.what == GUARD_ALARM) {
+            cJSON *types = types_json(e.who);
+            char *list = cJSON_PrintUnformatted(types);
+            snprintf(text + len, sizeof(text) - len, ",\"types\":%s,\"event\":\"%s\"}", list ? list : "[]", e.file);
+            cJSON_free(list);
+            cJSON_Delete(types);
+        } else {
+            snprintf(text + len, sizeof(text) - len, ",\"box\":[%d,%d,%d,%d],\"frame\":[%u,%u]}", e.box[0], e.box[1],
+                     e.box[2], e.box[3], e.width, e.height);
+        }
+        comma = ",";
+        err = httpd_resp_sendstr_chunk(req, text);
+    }
+    if (err == ESP_OK) {
+        err = httpd_resp_sendstr_chunk(req, "]}");
+    }
+    return err == ESP_OK ? httpd_resp_sendstr_chunk(req, NULL) : err;
+}
+
+static esp_err_t journal_handler(httpd_req_t *req)
+{
+    return run_slow(req, journal_job);
+}
+
+static esp_err_t siren_handler(httpd_req_t *req)
+{
+    cJSON *j = recv_json(req);
+    cJSON *on = j ? cJSON_GetObjectItem(j, "on") : NULL;
+    bool known = cJSON_IsBool(on), start = cJSON_IsTrue(on);
+    cJSON_Delete(j);
+    if (!known) {
+        return bad_request(req, "on: true or false");
+    }
+    guard_siren(start);
+    return send_json(req, guard_json());
+}
+
+typedef struct {
+    event_file_t *list; /* in the external memory: there may be a thousand of them */
+    size_t count, room;
+} found_events_t;
+
+static bool add_event_file(const event_file_t *e, void *arg)
+{
+    found_events_t *f = arg;
+    if (f->count == f->room) {
+        size_t room = f->room ? 2 * f->room : 64;
+        event_file_t *more = heap_caps_realloc(f->list, room * sizeof(*more), MALLOC_CAP_SPIRAM);
+        if (!more) {
+            return false;
+        }
+        f->list = more;
+        f->room = room;
+    }
+    f->list[f->count++] = *e;
+    return true;
+}
+
+static int newest_first(const void *a, const void *b)
+{
+    uint32_t x = ((const event_file_t *)a)->n, y = ((const event_file_t *)b)->n;
+    return x < y ? 1 : x > y ? -1 : 0;
+}
+
+static esp_err_t events_list_job(httpd_req_t *req, cJSON *body)
+{
+    sdcard_info_t info;
+    sdcard_get_info(&info);
+    guard_state_t g;
+    guard_get_state(&g);
+    found_events_t f = {0};
+    events_list(add_event_file, &f);
+    if (f.count) {
+        qsort(f.list, f.count, sizeof(*f.list), newest_first);
+    }
+    char text[256];
+    snprintf(text, sizeof(text), "{\"mounted\":%s,\"free_mb\":%llu,\"size_mb\":%llu,\"min_free_mb\":%llu,\"events\":[",
+             info.mounted ? "true" : "false", info.free_bytes >> 20, info.size_bytes >> 20, EVENTS_MIN_FREE >> 20);
+    httpd_resp_set_type(req, "application/json");
+    esp_err_t err = httpd_resp_sendstr_chunk(req, text);
+    for (size_t i = 0; i < f.count && err == ESP_OK; i++) {
+        const event_file_t *e = &f.list[i];
+        unsigned kinds = 0;
+        for (int k = 0; k < ALARM_KINDS; k++) {
+            kinds |= (unsigned)(strstr(e->name, alarm_kind_name(k)) != NULL) << k;
+        }
+        cJSON *types = types_json(kinds);
+        char *list = cJSON_PrintUnformatted(types);
+        snprintf(text, sizeof(text), "%s\n{\"n\":%" PRIu32 ",\"name\":\"%s\",\"types\":%s,\"bytes\":%llu,\"recording\":%s}",
+                 i ? "," : "", e->n, e->name, list ? list : "[]", e->bytes, strcmp(e->name, g.file) ? "false" : "true");
+        cJSON_free(list);
+        cJSON_Delete(types);
+        err = httpd_resp_sendstr_chunk(req, text);
+    }
+    free(f.list);
+    if (err == ESP_OK) {
+        err = httpd_resp_sendstr_chunk(req, "]}");
+    }
+    return err == ESP_OK ? httpd_resp_sendstr_chunk(req, NULL) : err;
+}
+
+static esp_err_t events_get_handler(httpd_req_t *req)
+{
+    return run_slow(req, events_list_job);
+}
+
+static esp_err_t events_delete_handler(httpd_req_t *req)
+{
+    char name[EVENTS_NAME];
+    query_field(req, "name", name, sizeof(name));
+    if (!events_is_name(name)) {
+        return bad_request(req, "need ?name=EVENT");
+    }
+    guard_state_t g;
+    guard_get_state(&g);
+    if (!strcmp(g.file, name)) {
+        return upload_refuse(req, "409 Conflict", "this event is being recorded");
+    }
+    if (events_delete(name) != ESP_OK) {
+        return upload_refuse(req, "404 Not Found", "no such event");
+    }
+    return events_get_handler(req);
+}
+
 esp_err_t web_start(void)
 {
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
-    cfg.max_uri_handlers = 32;
+    cfg.max_uri_handlers = 40;
     cfg.uri_match_fn = httpd_uri_match_wildcard; /* for downloads from the card: /sd/<name> */
     cfg.max_open_sockets = 10;
     cfg.lru_purge_enable = true;
@@ -1609,6 +1921,12 @@ esp_err_t web_start(void)
         {.uri = "/api/detect", .method = HTTP_GET, .handler = search_get_handler},
         {.uri = "/api/detect", .method = HTTP_POST, .handler = search_post_handler},
         {.uri = "/api/detect/events", .method = HTTP_GET, .handler = events_handler},
+        {.uri = "/api/guard", .method = HTTP_GET, .handler = guard_get_handler},
+        {.uri = "/api/guard", .method = HTTP_POST, .handler = guard_post_handler},
+        {.uri = "/api/guard/journal", .method = HTTP_GET, .handler = journal_handler},
+        {.uri = "/api/siren", .method = HTTP_POST, .handler = siren_handler},
+        {.uri = "/api/events", .method = HTTP_GET, .handler = events_get_handler},
+        {.uri = "/api/events", .method = HTTP_DELETE, .handler = events_delete_handler},
         {.uri = "/api/test/tone", .method = HTTP_POST, .handler = tone_handler},
         {.uri = "/api/test/mic", .method = HTTP_POST, .handler = mic_handler},
         {.uri = "/api/test/stop", .method = HTTP_POST, .handler = stop_handler},

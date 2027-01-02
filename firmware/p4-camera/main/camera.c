@@ -4,7 +4,8 @@
  * A single capture task owns /dev/video0: it takes the frames, encodes them to JPEG and puts them into
  * a ring of JPEG_SLOTS buffers. Viewers (the HTTP stream, a snapshot) take the latest frame by reference
  * count, so a frame is encoded once for all of them. Encoding runs only while somebody is watching.
- * The model takes a frame before the encoding, camera_raw_get: a copy is made for it.
+ * The model takes a frame before the encoding, camera_raw_get: a copy is made for it. The guard looks at many frames a
+ * second and borrows them, camera_raw_borrow.
  */
 #include "camera.h"
 
@@ -99,6 +100,13 @@ static SemaphoreHandle_t s_apply_done;
 static raw_req_t *s_raw_req;          /* who waits for a raw frame; protected by s_lock */
 static SemaphoreHandle_t s_raw_done;
 static SemaphoreHandle_t s_raw_turn;  /* one raw frame at a time */
+
+/* The loan of a frame, camera_raw_borrow. Only the capture task gives a buffer out and puts it back into the queue. */
+typedef enum { LOAN_NONE, LOAN_ASKED, LOAN_OUT, LOAN_BACK } loan_t;
+static loan_t s_loan;                 /* this and the next two are protected by s_lock */
+static int s_loan_buf;
+static cam_raw_t s_loan_frame;
+static SemaphoreHandle_t s_loan_ready;
 
 static slot_t s_slots[JPEG_SLOTS];
 static int s_latest = -1;
@@ -778,6 +786,50 @@ static void copy_raw(const uint8_t *src, int64_t ts)
     xSemaphoreGive(s_raw_done);
 }
 
+/* ---------- a loan of a frame ---------- */
+
+/* true: the buffer is given out, it must not go back into the queue yet. */
+static bool lend(int buf, int64_t ts)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool asked = s_loan == LOAN_ASKED;
+    if (asked) {
+        s_loan = LOAN_OUT;
+        s_loan_buf = buf;
+        s_loan_frame = (cam_raw_t) {
+            .data = s_cap_buf[buf],
+            .len = s_cur.width * s_cur.height * 2,
+            .id = s_stats.frames,
+            .ts_us = ts,
+            .width = s_cur.width,
+            .height = s_cur.height,
+        };
+    }
+    xSemaphoreGive(s_lock);
+    if (asked) {
+        xSemaphoreGive(s_loan_ready);
+    }
+    return asked;
+}
+
+static bool loan_is(loan_t state)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    bool is = s_loan == state;
+    xSemaphoreGive(s_lock);
+    return is;
+}
+
+static void take_back(void)
+{
+    if (loan_is(LOAN_BACK)) {
+        queue_buffer(s_loan_buf);
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        s_loan = LOAN_NONE;
+        xSemaphoreGive(s_lock);
+    }
+}
+
 /* ---------- capture task ---------- */
 
 static void capture_task(void *arg)
@@ -788,7 +840,12 @@ static void capture_task(void *arg)
 
     for (;;) {
         apply_req_t *req;
+        take_back();
         if (xQueueReceive(s_apply_q, &req, 0) == pdTRUE) {
+            while (loan_is(LOAN_OUT)) {
+                vTaskDelay(1); /* the stream starts anew with all the buffers, nobody may be reading one */
+            }
+            take_back();
             req->result = apply_settings(&req->s, false);
             xSemaphoreGive(s_apply_done);
         }
@@ -798,6 +855,7 @@ static void capture_task(void *arg)
             continue;  /* 1 s timeout: a chance to check the settings queue */
         }
         int64_t now = esp_timer_get_time();
+        bool lent = false;
         if (b.flags & V4L2_BUF_FLAG_ERROR) {
             s_stats.errors++;
         } else {
@@ -811,9 +869,12 @@ static void capture_task(void *arg)
                     encode_frame(s_cap_buf[b.index], b.bytesused, now);
                     win_enc++;
                 }
+                lent = lend(b.index, now);
             }
         }
-        queue_buffer(b.index);
+        if (!lent) {
+            queue_buffer(b.index);
+        }
 
         if (now - win_t0 >= 1000000) {
             float sec = (now - win_t0) / 1e6f;
@@ -872,6 +933,7 @@ esp_err_t camera_start(i2c_master_bus_handle_t bus, uint16_t sensor_pid, const c
     s_apply_done = xSemaphoreCreateBinary();
     s_raw_done = xSemaphoreCreateBinary();
     s_raw_turn = xSemaphoreCreateMutex();
+    s_loan_ready = xSemaphoreCreateBinary();
     s_stats.sensor_pid = sensor_pid;
 
     /* First start: settings from NVS; if the mode does not fit, the default mode. */
@@ -1007,6 +1069,47 @@ esp_err_t camera_raw_get(TickType_t wait, cam_raw_t *f)
     xSemaphoreGive(s_raw_turn);
     *f = req.frame;
     return req.result;
+}
+
+esp_err_t camera_raw_borrow(TickType_t wait, cam_raw_t *f)
+{
+    if (!s_lock) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    /* The buffer of the last loan may still be on its way back: the capture task takes it before the next frame. */
+    TickType_t start = xTaskGetTickCount();
+    while (!loan_is(LOAN_NONE)) {
+        if (xTaskGetTickCount() - start >= wait) {
+            return ESP_ERR_TIMEOUT;
+        }
+        vTaskDelay(1);
+    }
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_loan = LOAN_ASKED;
+    xSemaphoreGive(s_lock);
+    if (xSemaphoreTake(s_loan_ready, wait) != pdTRUE) {
+        xSemaphoreTake(s_lock, portMAX_DELAY);
+        bool asked = s_loan == LOAN_ASKED;
+        if (asked) {
+            s_loan = LOAN_NONE;
+        }
+        xSemaphoreGive(s_lock);
+        if (asked) {
+            return ESP_ERR_TIMEOUT;
+        }
+        xSemaphoreTake(s_loan_ready, portMAX_DELAY); /* it has come at the last moment */
+    }
+    *f = s_loan_frame;
+    return ESP_OK;
+}
+
+void camera_raw_return(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_loan == LOAN_OUT) {
+        s_loan = LOAN_BACK;
+    }
+    xSemaphoreGive(s_lock);
 }
 
 void camera_get_stats(cam_stats_t *st)
