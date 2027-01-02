@@ -31,6 +31,7 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
+from stand.common import login
 from stand.common.results import METRICS_FILE, new_run_id
 from stand.detection import camera as lens
 from stand.detection import chip, gate, history, model, page
@@ -40,8 +41,6 @@ from stand.video.camera import TEST_MODEL, Camera, model_path, update_password
 RUNS = Path("out/hil")
 CHIP, CAMERA = "chip", "camera"
 SCENARIOS = {CHIP: chip.SCENARIO, CAMERA: lens.ON_CHIP}
-
-FIRMWARE = Path("../esp32p4-guard-camera")
 
 
 @dataclass(frozen=True)
@@ -175,9 +174,9 @@ def connected(way: str, camera: str, testcard: str, firmware: Path) -> Iterator[
     # Here, not at the top: these modules bring the whole video part of the stand with them.
     from stand.video.boards import guard_off, only_run
     from stand.video.pattern.testcard import open_measure
-    from stand.video.run import resolve, wait_no_viewers
+    from stand.video.run import find_camera, resolve, wait_no_viewers
 
-    password, url = update_password(firmware), resolve(camera)[1]
+    password, url = update_password(firmware), find_camera(camera, firmware)
     screen = resolve(testcard)[1] if way == CAMERA else None
     with only_run(url), guard_off(Camera(url)):
         wait_no_viewers(url)
@@ -193,7 +192,7 @@ def add_boards(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--camera", default="http://p4cam.local", help="camera address")
     parser.add_argument("--testcard", default="http://tcard.local", help="TestCard address")
     parser.add_argument(
-        "--firmware", type=Path, default=FIRMWARE, help="its main/secrets.h has the password"
+        "--firmware", type=Path, default=login.PROJECT, help="its main/secrets.h has the passwords"
     )
 
 

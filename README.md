@@ -467,11 +467,11 @@ Run the camera over a bad network (about 8 minutes, only the camera's traffic is
 sudo -v && .venv/bin/python -m stand.video.run
 ```
 
-Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 10 minutes):
+Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 12 minutes):
 
 ```bash
-make hil          # everything
-make hil-camera   # settings, update, restart, the ML model and the events: no sudo, about 5 minutes
+make hil          # build the firmware, put it on the camera, run all the tests
+make hil-camera   # only the tests, without the bad network, on the firmware that is on the camera: no sudo, about 5 minutes
 ```
 
 | Test | What it checks |
@@ -485,7 +485,9 @@ make hil-camera   # settings, update, restart, the ML model and the events: no s
 | bad network | the longest pause at 2 % packet loss |
 | events during an outage | the connection is cut off for 5 s around every person: every event arrives, not later than 5 s after the network is back |
 
-The update test uploads the firmware that is already on the camera, `build/p4-camera.bin` from [the firmware project](#how-the-stand-gets-the-camera-firmware), so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
+`make hil` starts with the firmware. It builds [the firmware project](#how-the-stand-gets-the-camera-firmware) as it is now, with the changes that are not committed too, uploads the file if the camera runs another build, and waits until the camera has confirmed it. If the build fails, or the camera goes back to the old firmware, the tests do not start.
+
+The update test uploads the firmware that is already on the camera, so the version does not change. If `build/p4-camera.bin` is from another build, the tests that install it are skipped. This can happen in `make hil-camera` and in Jenkins. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
 
 The camera may stay on guard: `make hil`, `make hil-camera`, `make model-chip` and `make model-camera` turn [the guard](#the-camera-on-guard) off by themselves, `make hil` also after every restart in the tests, and at the end put it back as it was.
 
@@ -535,7 +537,7 @@ make report RUN=results/video/<run>      # the same for an older run that has an
 
 `make hil` makes the clip itself, with `ffmpeg`. Without `ffmpeg` the test works as usual, only the report has no clip.
 
-Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. Every test there opens to its log: the requests to the camera, its answers and the steps of the test. The same log is in the HTML report. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
+Jenkins on the computer of the stand runs `make hil` from `develop` every day at 8 in the morning and keeps the reports of the last 30 builds. It has no source code of the firmware, so it tests the one that is on the camera; your `make hil` gives it the same built file. Every test there opens to its log: the requests to the camera, its answers and the steps of the test. The same log is in the HTML report. The job is in [Jenkinsfile](Jenkinsfile). It never asks for a password: [jenkins/sudoers](jenkins/sudoers) allows the `jenkins` user only the network commands of the test.
 
 The runs in `results/` are on the site: **[che711.github.io/camera-qa-lab](https://che711.github.io/camera-qa-lab/)**. It has every `make hil`, the events over a bad network, the four measurements of the model and the chosen checks of a new model. Every `make hil` and every check has its own report. GitHub Actions updates it when a run gets into `develop`. To look at the same site on your computer:
 
@@ -686,6 +688,8 @@ idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 
 After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
 
+Since 1.9.0 the camera also asks for the password of its page, `WEB_PASSWORD` from the same file. The stand takes it from there by itself. In the `curl` commands below add it by hand: `curl -u camera:<password> …`. An upload needs both passwords.
+
 **An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. In `../esp32p4-guard-camera`:
 
 ```bash
@@ -755,7 +759,7 @@ The camera firmware is a separate project, [esp32p4-guard-camera](https://github
 | What | Where from |
 |---|---|
 | the source code: the stand builds `motion.c` to check [the search for motion](#finding-motion-in-any-room) | `firmware/p4-camera`, a **submodule**: this repository keeps only the number of one commit of the firmware, and git downloads that commit into the folder |
-| the built file `build/p4-camera.bin` and the password for updates from `main/secrets.h`, for `make hil`, `make model-chip` and `make model-camera` | `../esp32p4-guard-camera`, the folder next to this one, where the firmware is built. Another folder: `make hil FIRMWARE=<folder>` |
+| the built file `build/p4-camera.bin` for `make hil`, and the passwords from `main/secrets.h` for everything that talks to the camera | `../esp32p4-guard-camera`, the folder next to this one. `make hil` builds the firmware there with ESP-IDF v6.1.1 from `~/esp/esp-idf-v6.1.1`. Other folders: `make hil FIRMWARE=<folder> IDF=<folder>` |
 
 The folder `firmware/p4-camera` is empty after `git clone`, and it can be out of date after `git pull` or a change of the branch. This downloads the right commit:
 

@@ -13,6 +13,7 @@ from http.client import HTTPException
 from stand.video.analyze.check import check_against_log
 from stand.video.analyze.tags import read_jpeg
 from stand.video.pattern.testcard import read_log
+from stand.video.run import find_camera
 from stand.video.viewer.mjpeg import record
 
 
@@ -55,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seconds", type=float, default=10, help="how long to record")
     args = parser.parse_args(argv)
     try:
-        return run(args.camera.rstrip("/"), args.testcard.rstrip("/"), args.seconds)
+        return run(find_camera(args.camera), args.testcard.rstrip("/"), args.seconds)
     except (OSError, HTTPException, RuntimeError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

@@ -6,7 +6,16 @@ from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
-from fake_camera import DEFAULTS, PASSWORD, WIFI, fake_camera, make_firmware, slot
+from fake_camera import (
+    BASIC,
+    DEFAULTS,
+    PAGE_PASSWORD,
+    PASSWORD,
+    WIFI,
+    fake_camera,
+    make_firmware,
+    slot,
+)
 
 from stand.video.report import ROOT
 
@@ -20,12 +29,21 @@ FILES = (
 )
 
 
-def hil(camera, out: Path, *options: str, firmware: bytes | None = None) -> tuple[dict, str]:
+def hil(
+    camera,
+    out: Path,
+    *options: str,
+    firmware: bytes | None = None,
+    page_password: str = PAGE_PASSWORD,
+) -> tuple[dict, str]:
     """The answers of the hardware tests, ``{test: passed | failed | skipped | error}``."""
     (out / "build").mkdir()
     (out / "main").mkdir()
     (out / "build" / "p4-camera.bin").write_bytes(firmware or make_firmware())
-    (out / "main" / "secrets.h").write_text(f'#define OTA_PASSWORD "{PASSWORD}" // for updates\n')
+    (out / "main" / "secrets.h").write_text(
+        f'#define WEB_PASSWORD "{page_password}"\n'
+        f'#define OTA_PASSWORD "{PASSWORD}" // for updates\n'
+    )
     command = [sys.executable, "-m", "pytest", "-q", "-s", "-p", "no:cacheprovider"]
     command += ["--camera", camera.url, "--testcard", camera.url, "--firmware", str(out)]
     command += ["--junitxml", str(out / "junit.xml"), *options]
@@ -43,12 +61,14 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
     with fake_camera() as camera:
         camera.settings["quality"] = 77
         camera.guards = True  # and again after every restart
+        camera.locked = True
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
         assert camera.guards
     assert set(answers.values()) == {"passed"}, text
     assert len(answers) == 59
-    assert PASSWORD not in text
+    secrets = (PASSWORD, PAGE_PASSWORD, BASIC.removeprefix("Basic "))
+    assert not [x for x in secrets if x in text]
     report = (tmp_path / "junit.xml").read_text(encoding="utf-8")
     logs = {
         case.get("name"): case.findtext("system-out", "")
@@ -58,7 +78,7 @@ def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
     log = logs["test_wrong_values[quality 101]"]
     assert 'POST /api/settings {"quality": 101} → 400 {"error": "value out of range"}' in log
     # The report is committed to a public repository.
-    assert not [x for x in (PASSWORD, WIFI, "192.168.1.50") if x in report]
+    assert not [x for x in (*secrets, WIFI, "192.168.1.50") if x in report]
 
 
 @pytest.mark.parametrize(
@@ -125,6 +145,16 @@ def test_does_not_erase_a_real_model(tmp_path):
         answers, text = hil(camera, tmp_path, "-k", "test_model_switch")
         assert camera.models == before
     assert answers == {"test_model_switch": "skipped"}, text
+
+
+@pytest.mark.parametrize("given", ["another-password", ""])
+def test_wrong_password_of_the_page(tmp_path, given):
+    with fake_camera() as camera:
+        camera.locked = True
+        answers, text = hil(camera, tmp_path, "-k", "test_model_library", page_password=given)
+    assert answers == {"test_model_library": "error"}, text
+    assert f"WEB_PASSWORD in {tmp_path}/main/secrets.h must be the one" in text
+    assert not given or given not in text
 
 
 def test_guard_that_was_off_stays_off(tmp_path):

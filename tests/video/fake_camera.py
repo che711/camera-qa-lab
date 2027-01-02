@@ -5,6 +5,7 @@ The hardware tests are run against it to see that they pass a good camera and ca
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import threading
@@ -26,6 +27,9 @@ from stand.video.test_search import LISTENERS, NOBODY, PERSON
 CHIP = model.read()[model.CURRENT].chip
 TINY = TEST_MODEL.read_bytes()
 PASSWORD, WIFI = "secret-password", "home-wifi"
+PAGE_PASSWORD = "page:password"
+BASIC = "Basic " + base64.b64encode(f"camera:{PAGE_PASSWORD}".encode()).decode()
+TESTCARD = ("/api/screen", "/api/show", "/api/images", "/api/frames")  # it has no password
 DOWN_S, CONFIRM_S = 0.3, 1.5
 DRAW_S = 0.06
 MODES = [(800, 640, 50), (800, 800, 50), (1280, 960, 45)]
@@ -57,6 +61,8 @@ class FakeCamera(ThreadingHTTPServer):
         self.settings = json.loads(json.dumps(DEFAULTS))
         self.shot = self.settings  # what the sensor really gives
         self.slot, self.trial, self.recording = "ota_0", False, False
+        self.builds = {"ota_0": "08.12.2026 07:48"}  # when the firmware in each slot was built
+        self.locked = False  # the page has a password, since 1.9.0
         self.guards: bool | None = None  # None: the firmware has no guard, as before 1.8.0
         self.reset, self.booted = "power_on", time.monotonic() - 100
         real = slot("yolo", b"EDL2 a real model")
@@ -297,10 +303,20 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def stranger(self) -> bool:
+        """Refuses a request without the password."""
+        known = self.headers["Authorization"] == BASIC or self.path.startswith(TESTCARD)
+        if known or not self.server.locked:
+            return False
+        self.answer({"error": "the password of the camera page is needed"}, 401)
+        return True
+
     def do_GET(self) -> None:
         camera = self.server
         if time.monotonic() < camera.booted:
             return  # it is restarting: the connection closes without an answer
+        if self.stranger():
+            return
         if self.path == "/capture":
             self.answer(camera.jpeg())
         elif self.path == "/api/settings":
@@ -324,7 +340,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path.startswith("/api/frames"):
             self.answer({"running": True})
         else:
-            fw = {"version": "1.2.1", "built": "08.12.2026 07:48", "slot": camera.slot}
+            if camera.fault == "crashes on trial" and camera.on_trial():
+                camera.restart()
+            fw = {"version": "1.2.1", "built": camera.builds[camera.slot], "slot": camera.slot}
             self.answer(
                 {
                     "uptime_s": int(time.monotonic() - camera.booted),
@@ -400,6 +418,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         length = int(self.headers["Content-Length"])
         body = self.rfile.read(length)
+        if self.stranger():
+            return
         path, query = urlsplit(self.path).path, dict(parse_qsl(urlsplit(self.path).query))
         if path == "/api/model":
             if self.headers["X-OTA-Password"] != PASSWORD:
@@ -468,6 +488,7 @@ class Handler(BaseHTTPRequestHandler):
             self.answer({"error": "the file is damaged"}, 500)
         else:
             self.answer({"version": "1.2.1", "restarting": True})
+            camera.builds[other(camera.slot)] = "08.12.2026 07:48"
             camera.restart(other(camera.slot))
 
 

@@ -34,7 +34,6 @@ import json
 import shutil
 import sys
 import time
-import urllib.request
 from collections.abc import Callable, Iterator
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
@@ -47,6 +46,7 @@ from typing import Any
 import cv2
 import numpy as np
 
+from stand.common import login
 from stand.common.results import new_run_id, stand_commit
 from stand.detection import camera as lens
 from stand.detection import chip, coco, screen
@@ -263,7 +263,7 @@ class Shooter:
 
 def video(camera: str) -> Iterator[tuple[bytes, dict[str, Any]]]:
     """The frames of /stream: JPEG, its number and the time when the camera took it."""
-    with urllib.request.urlopen(f"{camera}/stream", timeout=10) as response:
+    with login.urlopen(f"{camera}/stream") as response:
         while True:
             head: dict[str, str] = {}
             while (line := response.readline().strip()) or not head:
@@ -419,13 +419,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     # Here, not at the top: these modules bring the whole video part of the stand with them.
     from stand.video.boards import only_run
-    from stand.video.run import resolve
+    from stand.video.run import find_camera, resolve
 
     visits = [v for v in rooms.read() if v.group == args.group][: args.first]
     if args.live:
         visits = some(visits, args.live)
     try:
-        camera, board = resolve(args.camera)[1], Board(resolve(args.testcard)[1])
+        camera, board = find_camera(args.camera), Board(resolve(args.testcard)[1])
         with only_run(camera), kept(camera, board) as before:
             run_id = new_run_id()
             name = f"{run_id.replace(':', '-')}_{args.group}{'_live' if args.live else ''}"

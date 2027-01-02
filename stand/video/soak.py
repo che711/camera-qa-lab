@@ -45,7 +45,7 @@ from stand.video.analyze.tags import read_jpeg
 from stand.video.boards import only_run, prepared
 from stand.video.camera import Camera
 from stand.video.pattern.testcard import read_log
-from stand.video.run import resolve, wait_no_viewers
+from stand.video.run import find_camera, resolve, wait_no_viewers
 from stand.video.viewer.mjpeg import Recorder, StreamFrame, drop_stale
 
 RUNS = Path("out/soak")
@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
     for number in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(number, lambda *_: sys.exit(1))
     try:
-        camera, testcard = resolve(args.camera)[1], resolve(args.testcard)[1]
+        camera, testcard = find_camera(args.camera), resolve(args.testcard)[1]
         with only_run(camera):
             status = wait_no_viewers(camera)
             if status["record"]["recording"]:
