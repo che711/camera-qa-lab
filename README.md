@@ -134,7 +134,7 @@ a person on the TestCard ──filmed by──▶ P4 camera with the model ─�
 - **Bad network.** It is simulated by `netem`, a part of the Linux kernel: it delays and drops packets. Only the camera's traffic is impaired, the rest of the computer's network works as usual. The profiles are in [scenarios/network/profiles.yaml](scenarios/network/profiles.yaml).
 - **Model.** Both models look at the same photos, in the size the TestCard shows them, and the boxes are made from their answers the same way as on the board. The rules of the release are in [scenarios/detection/gate.yaml](scenarios/detection/gate.yaml), not in the code.
 
-**Hardware, the same from v0.1 to v0.4.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer connected to it by cable. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
+**Hardware, the same from v0.1 to v0.4.1:** a Waveshare ESP32-P4-WIFI6-DEV-KIT board with an OV5647 camera, a TestCard on an ESP32-S3 N16R8 with a 3.5" ILI9488 screen, a router, and a Linux computer on its 5 GHz Wi-Fi. How to assemble the cases and mounts is in the READMEs of the [hardware/](hardware/) folders.
 
 **Why it is done this way:**
 
@@ -461,12 +461,6 @@ curl -X POST "http://tcard.local/api/screen?name=measure"
 .venv/bin/python -m stand.video.analyze --seconds 10
 ```
 
-Run the camera over a bad network (about 8 minutes, only the camera's traffic is impaired):
-
-```bash
-sudo -v && .venv/bin/python -m stand.video.run
-```
-
 Check whether the camera firmware is good enough: the tests themselves say whether it passed (about 12 minutes):
 
 ```bash
@@ -493,19 +487,10 @@ The camera may stay on guard: `make hil`, `make hil-camera`, `make model-chip` a
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
-See how the events of the camera get through every network profile, without and with a viewer of the video, about 1 h 45 min and up to 4 GB of video in `out/events/`. Then give the same video to the model on the computer, 6 minutes, the boards are not needed:
+Give the video of a run from `out/events/` to the model on the computer, 6 minutes, the boards are not needed:
 
 ```bash
-sudo -v && .venv/bin/python -m stand.events.run all --viewer both
 .venv/bin/python -m stand.events.computer
-```
-
-Without arguments `stand.events.run` takes only the clean network, 5 minutes and no `sudo`.
-
-Compare the model on the camera with the same model on the computer, 50 photos, about a minute. It needs the photos from `make model-data` and the [model on the camera](#firmware):
-
-```bash
-.venv/bin/python -m stand.detection.chip --dataset smoke-v1
 ```
 
 Decide on the camera itself whether the new model may be released. The answers are the same as in `make model-pc`:
@@ -520,12 +505,6 @@ Both need the photos from `make model-data`, the current model on the camera and
 ```bash
 .venv/bin/python -m stand.detection.hil chip --candidate new.espdl --onnx new.onnx
 .venv/bin/python -m stand.detection.spoil_chip chip      # about 70 minutes
-```
-
-Watch the camera for an hour on a good network, without `sudo`. Slow memory leaks and rare hangs do not show up in 5 minutes. The run fails if the camera restarted, the video broke off or more than 20 KB of memory was lost per hour:
-
-```bash
-.venv/bin/python -m stand.video.soak
 ```
 
 Make an HTML report of the last `make hil`: the firmware version, the three pauses next to the limit, a chart and a clip of about 10 seconds around the longest pause: no loss on the left, 2 % loss on the right. It is one file, `out/report/index.html`, and opens in the browser without a server. Needs Java 8 or newer; the first time the command downloads [Allure](https://github.com/allure-framework/allure2), 30 MB:
@@ -575,11 +554,9 @@ Move a person, a car or an animal over a photo of a room, so that only the figur
 .venv/bin/python -m stand.guard.scene --signal 3         # only the signal of the motion sensor, 3 seconds
 ```
 
-Find motion with the code of the camera before it gets into the camera. The TestCard shows a room where something happens, the camera shoots it, and the computer plays the frames through `motion.c`. Needs both boards and `make data`; the recording changes the exposure of the camera and the brightness of the TestCard and puts them back at the end:
+Find motion with the code of the camera before it gets into the camera: the computer plays the frames of a recording from `out/guard/` through `motion.c`. The boards are not needed:
 
 ```bash
-.venv/bin/python -m stand.guard.record tune                      # 60 rooms, about an hour; check: 100 rooms, an hour and a half
-.venv/bin/python -m stand.guard.record check --live 20           # 20 visits in real time, 6 minutes
 .venv/bin/python -m stand.guard.motion out/guard/<run>           # the table, without the boards
 .venv/bin/python -m stand.guard.motion out/guard/<run> --failed  # in which rooms it was wrong
 ```
@@ -592,17 +569,10 @@ make guard
 
 The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each scene is quiet for 10 seconds, then somebody crosses the screen in 6 seconds. Since 1.16.0 the buttons on the page choose one scene or all in turn, and a pause from 1 to 10 seconds; on the display a touch on the right or left turns the scenes. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera needs firmware 1.8.0 or newer.
 
-Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
-
-```bash
-.venv/bin/python -m stand.detection.camera                        # --dataset smoke-v1: 50 photos, to see that it works
-```
-
-The run does not count if the screen moved by more than 2 pixels of the frame, if the frame shows another photo or if somebody changed the settings of the boards. Then put the four measurements side by side and see where the quality is lost. With the folders of two runs in a row the stand is checked too: their recall may differ by 2 points at most:
+Put the four measurements side by side and see where the quality is lost: a photo from a file or through the lens, the model on the computer or on the camera. With the folders of two runs in a row the stand is checked too: their recall may differ by 2 points at most:
 
 ```bash
 .venv/bin/python -m stand.detection.run --dataset hil-v1          # A: a photo from a file, the computer
-.venv/bin/python -m stand.detection.chip --dataset hil-v1         # B: a photo from a file, the camera
 .venv/bin/python -m stand.detection.losses out/detection/<run A> out/detection/<run B> out/detection/<run 1>_camera_{pc,chip} out/detection/<run 2>_camera_{pc,chip}
 ```
 
@@ -690,6 +660,8 @@ After that the camera can be updated over the network, on its page. For this, se
 
 Since 1.9.0 the camera also asks for the password of its page, `WEB_PASSWORD` from the same file. The stand takes it from there by itself. In the `curl` commands below add it by hand: `curl -u camera:<password> …`. An upload needs both passwords.
 
+To change a password, write the new one into `secrets.h` and run `make hil`. The camera asks for the old one until it gets the new firmware, so `make hil` takes the old one from the copy of `secrets.h` for Jenkins. Without Jenkins there is no copy: upload the new build once on the page of the camera, with the old passwords.
+
 **An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. In `../esp32p4-guard-camera`:
 
 ```bash
@@ -741,7 +713,7 @@ The slots appeared in firmware 1.4.0 together with a new partition table, and th
 idf.py -p /dev/ttyACM0 partition-table-flash
 ```
 
-CI builds both firmwares on every pull request and every push to `develop`.
+CI builds the TestCard firmware on every pull request and every push to `develop`. The camera firmware is built in [its own repository](https://github.com/che711/esp32p4-guard-camera).
 
 | Board | Page | State for scripts |
 |---|---|---|
@@ -767,12 +739,11 @@ The folder `firmware/p4-camera` is empty after `git clone`, and it can be out of
 git submodule update --init
 ```
 
-Change the firmware only in `../esp32p4-guard-camera`. When a new version is on GitHub, move the stand to it:
+Change the firmware only in `../esp32p4-guard-camera`. `make hil` downloads the last commit of its `develop` branch from GitHub into `firmware/p4-camera` by itself. Without the internet the folder stays as it was, and the tests go on. If `git status` then shows `firmware/p4-camera` as changed, move the stand to the new version:
 
 ```bash
-git submodule update --remote firmware/p4-camera
 git add firmware/p4-camera
-git commit -m "Camera firmware 1.8.1"
+git commit -m "Camera firmware 1.9.0"
 ```
 
 ### The camera on guard

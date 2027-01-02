@@ -1,5 +1,6 @@
 """``make hil`` puts the new firmware on the camera before the tests."""
 
+import base64
 import json
 import subprocess
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 import pytest
 from fake_camera import PAGE_PASSWORD, PASSWORD, fake_camera, make_firmware
 
+from stand.common import login
 from stand.video import flash
 
 OLD = "08.12.2026 06:00"
@@ -95,6 +97,44 @@ def test_camera_with_another_password_keeps_the_firmware(project, capsys):
         assert start(camera, folder) == 1
         assert camera.reset == "power_on"
     assert "did not accept the password of its page" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("page", "updates"),
+    [("new-page", PASSWORD), (PAGE_PASSWORD, "new-updates"), ("new-page", "new-updates")],
+)
+def test_new_passwords_get_to_the_camera(project, monkeypatch, capsys, page, updates):
+    """The camera lets in only with the old ones until it has the new firmware."""
+    folder, done = project
+    secrets = folder / "main" / "secrets.h"
+    old, run = secrets.read_text(), flash.subprocess.run
+    secrets.write_text(f'#define WEB_PASSWORD "{page}"\n#define OTA_PASSWORD "{updates}"\n')
+
+    def run_with_copy(command, **options):
+        result = run(command, **options)
+        if "cat" in command:
+            result.stdout = old
+        return result
+
+    monkeypatch.setattr(flash.subprocess, "run", run_with_copy)
+    new = "Basic " + base64.b64encode(f"camera:{page}".encode()).decode()
+    with fake_camera() as camera:
+        camera.builds["ota_0"], camera.guards, camera.locked = OLD, False, True
+        restart = camera.restart
+
+        def restart_with_new_firmware(slot):
+            monkeypatch.setattr("fake_camera.BASIC", new)
+            restart(slot)
+
+        monkeypatch.setattr(camera, "restart", restart_with_new_firmware)
+        assert start(camera, folder) == 0
+        assert (camera.slot, camera.trial, camera.guards) == ("ota_1", False, False)
+        assert login.headers(camera.url) == {"Authorization": new}
+    assert done[-1][-2:] == [str(secrets), str(flash.JENKINS / "main" / "secrets.h")]
+    captured = capsys.readouterr()
+    assert "the camera still has the old password" in captured.out
+    for password in (page, updates, PAGE_PASSWORD, PASSWORD):
+        assert password not in captured.out + captured.err + json.dumps(done)
 
 
 def test_failed_build_is_not_uploaded(project, monkeypatch, capsys):

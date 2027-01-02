@@ -71,6 +71,9 @@ CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video
 hil: install  ## build the camera firmware, put it on the camera, run all the tests: about 12 minutes
 	@# No terminal: there is nobody to type the password. Jenkins has a rule for sudo instead, jenkins/sudoers
 	@[ ! -t 0 ] || sudo -v
+	@# The source code for make test, the last commit of develop on GitHub. Jenkins has no firmware project and skips it
+	@[ ! -f $(FIRMWARE)/CMakeLists.txt ] || GIT_TERMINAL_PROMPT=0 git submodule update --init --remote firmware/p4-camera \
+		|| echo "WARNING: firmware/p4-camera was not updated, the tests go on"
 	@# Jenkins has no source code: there the camera keeps its firmware
 	@$(BIN)/python -m stand.video.flash --firmware $(FIRMWARE) --idf $(IDF)
 	$(HIL) $(CAMERA_TESTS) stand/video/test_loss_only.py stand/video/test_events_network.py
