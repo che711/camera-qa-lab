@@ -369,15 +369,19 @@ And an **alarm**, that is motion inside the box of a person, a car or an animal:
 
 **On the camera itself,** firmware 1.8.0, 2 January 2027. The guard works at every resolution: a person who walks across the screen starts the alarm, and the video goes to the card.
 
+With the automatic exposure, in 24 different rooms on the screen and with the same settings everywhere, 19 of the 24 who came in started the right alarm: all 8 people, 7 of 9 animals, 4 of 7 cars. The other 5 were noticed, but the model did not recognize them. 25 things slid by, and there was no false alarm.
+
 | Mode | One frame, nothing moves | One frame, somebody moves | The model | From one frame to the next |
 |---|---|---|---|---|
-| 800×640 | 41 ms | 171 ms | 548 ms | 99–226 ms |
-| 800×800 | 52 ms | 192 ms | 552 ms | 99–234 ms |
-| 800×1280 | 45 ms | 62 ms | 513 ms | 130–150 ms |
-| 1280×960 | 59 ms | 169 ms | 608 ms | 100–210 ms |
-| 1920×1080 | 85 ms | 162 ms | 589 ms | 139–222 ms |
+| 800×640 | 41 ms | 162 ms | 548 ms | 99–218 ms |
+| 800×800 | 52 ms | 204 ms | 562 ms | 100–242 ms |
+| 800×1280 | 44 ms | 130 ms | 519 ms | 130–215 ms |
+| 1280×960 | 59 ms | 178 ms | 625 ms | 100–218 ms |
+| 1920×1080 | 85 ms | 160 ms | 598 ms | 139–209 ms |
 
-"One frame" is the time of `motion.c`. It takes longer when somebody moves, because the model and the recording work at the same time. So the camera looks for motion 4 to 10 times a second and asks the model who it is up to twice a second, only while something moves.
+The times were measured with the fixed exposure. "One frame" is the time of `motion.c`. It takes longer when somebody moves, because the model and the recording work at the same time. So the camera looks for motion 4 to 10 times a second and asks the model who it is up to twice a second, only while something moves.
+
+In 15 minutes on guard a person, a dog and a cat crossed the screen 57 times: 56 alarms, no errors, no restarts. With three viewers, an alarm and a recording at the same time at least 229 KB of the internal memory stay free; the model is then 2 to 3 times slower. The bad network test has not run on 1.8.0 yet, because `make hil` cannot turn the guard off.
 
 ### What the stand does not check
 
@@ -758,7 +762,7 @@ curl -O http://p4cam.local/sd/events/00012-person.avi                # download 
 curl -X DELETE "http://p4cam.local/api/events?name=00012-person.avi"
 ```
 
-- **In a real room turn the automatic exposure on:** `curl -d '{"fixed_color":false}' http://p4cam.local/api/settings`. The fixed one is only for the dark case of the stand.
+- **Nothing to set for a new room.** On guard the camera always picks the exposure and the colors by the light. The fixed exposure for the stand, `fixed_color` in `/api/settings`, works only while the guard is off. Which one works now: `exposure` in the same answer.
 - **Quiet** means that no person, vehicle or animal moves. A curtain that goes on swaying is written in the journal and does not keep the alarm on.
 - **The video** is in the folder `events` of the card, with a number and who was there: `00012-person-animal.avi`. The camera has no clock, so the page shows the time only for the events since the last restart. 10 frames a second, about 1.9 MB a second at 800×800: a 32 GB card holds about 4 and a half hours. After 5 minutes and after a change of the resolution the event goes on in the next file.
 - **When the card is almost full,** with less than 500 MB free, the oldest events are deleted. Other recordings are never touched.
