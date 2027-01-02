@@ -51,19 +51,31 @@ The camera already looks for people by itself and can sound an alarm and record 
 
 For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
 
-- **The guard is only in the camera.** The camera finds objects and sounds the alarm by itself, without the stand, the TestCard or a computer. The stand only checks the finished firmware.
+- **The guard is only in the camera.** The camera finds objects and sounds the alarm by itself, without the stand, the TestCard or a computer. The camera and the TestCard are two separate products, their firmwares have nothing to do with each other.
+- **All motion.** The camera finds motion in the whole frame and writes every one in the journal. This works at every resolution of the camera, and so does the alarm.
+- **A recording of the event.** When the alarm starts, the camera records a video to a folder of its own on the card, marked with who was found: a person, a car or an animal.
+- **The siren** is on the page of the camera: whether it sounds, and a button that turns it on and off. The API does the same.
+- **After a restart** the camera is on guard again.
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on some rooms and checked on others.
 - **No motion sensor.** The HC-SR501 comes into the project when a battery camera is developed, v0.6 does without it.
-- **The stand plays the visitors.** The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. The Guard screen of the TestCard does it without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
-- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. The moving figure of the TestCard is [already tested this way](tests/guard/).
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI.
+
+The firmware of the camera:
+
+| Step | State |
+|---|---|
+| 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
+| 3. The camera firmware: motion, the alarm, the recording of the event, the siren with its button, settings, all at every resolution | later |
+| 5. Live, in at least three different rooms, in daylight and with the lamps on, with the same firmware and settings: who was noticed, how many false alarms | later |
+
+The check on the stand is separate work, the firmware knows nothing about it:
 
 | Step | State |
 |---|---|
 | 1. The TestCard: a moving figure, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too |
-| 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | later |
-| 3. The camera firmware: motion, the alarm, settings | later |
 | 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
-| 5. Live, in at least three different rooms, in daylight and with the lamps on, with the same firmware and settings: who was noticed, how many false alarms | later |
+
+The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. The Guard screen of the TestCard does it without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 
 ### The plan for v0.7: a repository for the camera
 
