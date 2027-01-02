@@ -39,7 +39,7 @@ POLL_S = 0.1
 
 
 @cache
-def _annotations() -> dict[str, Any]:
+def annotations() -> dict[str, Any]:
     path = dataset.ROOT / dataset.ANNOTATIONS
     if not path.exists():
         raise RuntimeError(f"no {path}: run make data")
@@ -49,10 +49,10 @@ def _annotations() -> dict[str, Any]:
 
 def outline(photo: int) -> tuple[str, list[np.ndarray]]:
     """What the biggest person, car, cat or dog of the photo is, and its outline."""
-    names = {c["id"]: c["name"] for c in _annotations()["categories"]}
+    names = {c["id"]: c["name"] for c in annotations()["categories"]}
     found = [
         a
-        for a in _annotations()["annotations"]
+        for a in annotations()["annotations"]
         if a["image_id"] == photo and not a["iscrowd"] and names[a["category_id"]] in KINDS
     ]
     if not found:
