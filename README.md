@@ -73,7 +73,7 @@ The check on the stand is separate work, the firmware knows nothing about it:
 | Step | State |
 |---|---|
 | 1. The TestCard: a moving figure, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too |
-| 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness. `make hil` learns to turn the guard off | later |
+| 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later; `make hil` already turns the guard off by itself |
 
 The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. The Guard screen of the TestCard does it without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 
@@ -81,6 +81,7 @@ The TestCard moves a cut-out person, car or animal over a photo of a room and sa
 
 With the guard the camera becomes a product, and this repository stays the stand that checks it:
 
+- **The camera is open source.** Anyone who wants to can build one: the firmware is built from the source code, the case is printed from the files in the same repository.
 - **The camera firmware** and the case of the camera moved to [esp32p4-guard-camera](https://github.com/che711/esp32p4-guard-camera) on 2 January 2027, with the history of their commits. There is one firmware, the guard is a setting in it.
 - **The passwords** for Wi-Fi and for updates will be set in the settings of the camera, they will be neither in the firmware nor in the repository. This is not done yet.
 - **The stand** stays here and checks the production version of the firmware, the same one that runs on an ordinary camera. [How it gets the firmware](#how-the-stand-gets-the-camera-firmware).
@@ -379,7 +380,7 @@ With the automatic exposure, in 24 different rooms on the screen and with the sa
 
 The times were measured with the fixed exposure. "One frame" is the time of `motion.c`. It takes longer when somebody moves, because the model and the recording work at the same time. So the camera looks for motion 4 to 10 times a second and asks the model who it is up to twice a second, only while something moves.
 
-In 15 minutes on guard a person, a dog and a cat crossed the screen 57 times: 56 alarms, no errors, no restarts. With three viewers, an alarm and a recording at the same time at least 229 KB of the internal memory stay free; the model is then 2 to 3 times slower. The bad network test has not run on 1.8.0 yet, because `make hil` cannot turn the guard off.
+In 15 minutes on guard a person, a dog and a cat crossed the screen 57 times: 56 alarms, no errors, no restarts. With three viewers, an alarm and a recording at the same time at least 229 KB of the internal memory stay free; the model is then 2 to 3 times slower. The bad network test passed on 1.8.0 with the guard on: the middle one of the three longest pauses is 0.78 s, allowed are 1.5 s.
 
 ### What the stand does not check
 
@@ -485,6 +486,8 @@ make hil-camera   # settings, update, restart, the ML model and the events: no s
 | events during an outage | the connection is cut off for 5 s around every person: every event arrives, not later than 5 s after the network is back |
 
 The update test uploads the firmware that is already on the camera, `build/p4-camera.bin` from [the firmware project](#how-the-stand-gets-the-camera-firmware), so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
+
+The camera may stay on guard: `make hil`, `make hil-camera`, `make model-chip` and `make model-camera` turn [the guard](#the-camera-on-guard) off by themselves, `make hil` also after every restart in the tests, and at the end put it back as it was.
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
@@ -791,7 +794,7 @@ curl -X DELETE "http://p4cam.local/api/events?name=00012-person.avi"
 - **A recording started by hand** ends when an event begins, and its file is kept.
 - **The journal** keeps 256 lines and is empty after a restart. The settings of the siren are saved.
 - **A firmware update** while an event is recorded is refused. The page asks first, and after you agree the video ends and the update starts. In the terminal the same is `/api/ota?confirm=1`. While you record by hand there is no update at all.
-- **`make hil` does not know the guard yet,** that is step 4 of [the plan](#the-plan-for-v06-the-camera-on-guard). Until then put firmware 1.7.0 on the camera for the stand.
+- **The `make` commands of the stand** that need the model turn the guard off by themselves and put it back at the end.
 
 ## Licenses
 

@@ -57,6 +57,7 @@ class FakeCamera(ThreadingHTTPServer):
         self.settings = json.loads(json.dumps(DEFAULTS))
         self.shot = self.settings  # what the sensor really gives
         self.slot, self.trial, self.recording = "ota_0", False, False
+        self.guards: bool | None = None  # None: the firmware has no guard, as before 1.8.0
         self.reset, self.booted = "power_on", time.monotonic() - 100
         real = slot("yolo", b"EDL2 a real model")
         self.models = [real | {"sha256": CHIP.sha256, "answer": CHIP.answer}, None]
@@ -85,6 +86,7 @@ class FakeCamera(ThreadingHTTPServer):
         self.reset, self.booted = "restart", time.monotonic() + DOWN_S
         self.session, self.events = self.session + 1, []
         self.searches = self.searches and self.fault == "searches after a restart"
+        self.guards = None if self.guards is None else True
 
     def on_trial(self) -> bool:
         confirmed = time.monotonic() - self.booted > CONFIRM_S and self.fault != "never confirms"
@@ -333,6 +335,7 @@ class Handler(BaseHTTPRequestHandler):
                     "record": {"recording": camera.recording},
                     "net": {"wifi": {"ssid": WIFI, "ip": "192.168.1.50"}},
                 }
+                | ({} if camera.guards is None else {"guard": {"on": camera.guards}})
             )
 
     def with_numbers(self, value: dict, numbers: bytes, code: int, raw: object) -> None:
@@ -406,7 +409,13 @@ class Handler(BaseHTTPRequestHandler):
             return
         if len(body) < length:
             return  # the upload broke off
-        if self.path == "/api/restart":
+        if camera.guards and path.startswith(("/api/detect", "/api/model/activate")):
+            self.answer({"error": "the camera is on guard, turn the guard off first"}, 409)
+        elif self.path == "/api/guard" and camera.guards is not None:
+            if camera.fault != "stays on guard":
+                camera.guards = json.loads(body)["on"]
+            self.answer({"on": camera.guards})
+        elif self.path == "/api/restart":
             self.answer({"restarting": True})
             camera.restart()
         elif self.path == "/api/ota":

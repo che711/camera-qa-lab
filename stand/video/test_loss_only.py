@@ -28,6 +28,7 @@ from stand.video.analyze.limits import (
 )
 from stand.video.analyze.metrics import FREEZE_MS
 from stand.video.boards import prepared
+from stand.video.camera import Camera
 from stand.video.clip import CLIP_FILE, write_clip
 from stand.video.conftest import RUN_DIR
 from stand.video.report import pauses_svg, step
@@ -71,6 +72,7 @@ def run_dir(request: pytest.FixtureRequest) -> Path:
     args = make_parser().parse_args(["--name", f"{PROFILE}_test"])
     args.camera = request.getfixturevalue("camera_url")
     args.testcard = request.config.getoption("--testcard")
+    Camera(args.camera).guard(False)  # the test before this one could restart the camera
     runs: dict[str, ProfileRun] = {}
     with prepared(args.camera, resolve(args.testcard)[1], SETTINGS):
         path, wrong = run_all(

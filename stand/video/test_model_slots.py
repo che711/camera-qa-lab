@@ -43,6 +43,7 @@ def spare(camera: Camera) -> Iterator[int]:
         pytest.skip(f"slot {slot} holds the model {kept['name']}, the test would erase it")
     yield slot
     if camera.models()["active"] != now["active"]:
+        camera.guard(False)
         camera.activate(now["active"])
 
 
@@ -130,6 +131,7 @@ def test_model_switch(camera: Camera, spare: int, model: bytes, password: str) -
         assert answer["active"] == before["active"]
     assert camera.activate(spare)[0] == 200
     camera.wait_boot(camera.restart())
+    camera.guard(False)
     after = camera.models()
     with step("after the restart the new model is active, both files are whole"):
         assert after["active"] == spare

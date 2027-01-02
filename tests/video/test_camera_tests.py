@@ -42,8 +42,10 @@ def hil(camera, out: Path, *options: str, firmware: bytes | None = None) -> tupl
 def test_good_camera_passes_and_is_left_as_it_was(tmp_path):
     with fake_camera() as camera:
         camera.settings["quality"] = 77
+        camera.guards = True  # and again after every restart
         answers, text = hil(camera, tmp_path)
         assert camera.settings == DEFAULTS | {"quality": 77}
+        assert camera.guards
     assert set(answers.values()) == {"passed"}, text
     assert len(answers) == 59
     assert PASSWORD not in text
@@ -123,6 +125,23 @@ def test_does_not_erase_a_real_model(tmp_path):
         answers, text = hil(camera, tmp_path, "-k", "test_model_switch")
         assert camera.models == before
     assert answers == {"test_model_switch": "skipped"}, text
+
+
+def test_guard_that_was_off_stays_off(tmp_path):
+    with fake_camera() as camera:
+        camera.guards = False
+        answers, text = hil(camera, tmp_path, "-k", "test_search_after_restart")
+        assert camera.session == 2  # it did restart, and that turned the guard on
+        assert camera.guards is False
+    assert answers == {"test_search_after_restart": "passed"}, text
+
+
+def test_guard_that_does_not_turn_off(tmp_path):
+    with fake_camera("stays on guard") as camera:
+        camera.guards = True
+        answers, text = hil(camera, tmp_path, "-k", "test_finds_an_object")
+    assert answers == {"test_finds_an_object": "error"}, text
+    assert "the guard did not turn off" in text
 
 
 def test_does_not_break_a_recording(tmp_path):

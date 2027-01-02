@@ -65,6 +65,7 @@ def same_build(camera: Camera, build: Build) -> Build:
 
 def install(camera: Camera, build: Build) -> dict[str, Any]:
     """Uploads the firmware and waits until the camera starts from the other slot."""
+    camera.guard(False)  # while it records an alarm, the camera takes no update
     old = camera.status()["fw"]["slot"]
     started = time.monotonic()
     code, answer = camera.upload(build.firmware, build.password)

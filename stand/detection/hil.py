@@ -171,15 +171,15 @@ def compare(way: str, boards: Boards, rules: Sequence[Rule], candidate: File, fo
 
 @contextmanager
 def connected(way: str, camera: str, testcard: str, firmware: Path) -> Iterator[Boards]:
-    """Both boards, and nobody else uses the camera."""
+    """Both boards, nobody else uses the camera, and its guard is off."""
     # Here, not at the top: these modules bring the whole video part of the stand with them.
-    from stand.video.boards import only_run
+    from stand.video.boards import guard_off, only_run
     from stand.video.pattern.testcard import open_measure
     from stand.video.run import resolve, wait_no_viewers
 
     password, url = update_password(firmware), resolve(camera)[1]
     screen = resolve(testcard)[1] if way == CAMERA else None
-    with only_run(url):
+    with only_run(url), guard_off(Camera(url)):
         wait_no_viewers(url)
         try:
             yield Boards(Camera(url), password, screen)

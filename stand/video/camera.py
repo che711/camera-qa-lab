@@ -28,6 +28,7 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 10
 UPLOAD_TIMEOUT_S = 60
+GUARD_TIMEOUT_S = 30  # the guard first ends its video
 SETTLE_S = 0.3  # frames taken before the change are still on their way
 BOOT_S = 60  # usually 14 s
 
@@ -168,6 +169,18 @@ class Camera:
         height, width = self.picture().shape[:2]
         log.info("the picture is %d×%d", width, height)
         return width, height
+
+    def on_guard(self) -> bool | None:
+        """None: the firmware has no guard, it is older than 1.8.0."""
+        return self.status().get("guard", {}).get("on")
+
+    def guard(self, on: bool) -> None:
+        """The guard keeps the model busy. After every restart it is on again."""
+        if self.on_guard() in (None, on):
+            return
+        code, answer = self.call("/api/guard", {"on": on}, timeout=GUARD_TIMEOUT_S)
+        if (code, answer.get("on")) != (200, on):
+            raise RuntimeError(f"the guard did not turn {'on' if on else 'off'}: {code}, {answer}")
 
     def restart(self) -> float:
         """Asks for a restart. Returns the time of the request for :meth:`wait_boot`."""
