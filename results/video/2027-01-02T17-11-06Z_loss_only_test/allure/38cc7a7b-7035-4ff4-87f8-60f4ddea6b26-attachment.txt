@@ -1,0 +1,22 @@
+18:11:06.046 GET /api/status → 200 {"uptime_s": 14, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:11:06.058 camera for the time of the test: {"quality": 90} → {"quality": 40}
+18:11:06.151 the TestCard shows the Measure screen
+18:11:06.257 p4-camera-1.9.0, 800×800 MJPEG, recordings: 5
+18:11:06.361 clean: no impairment, recording 30 s
+18:11:39.445 clean: 32.6 fps, longest pause 0.45 s, frozen 6 % of the time, lost tags 4 %
+18:11:39.449 loss_only_run1: 50 ms, loss 2%, recording 30 s
+18:12:10.071 loss_only_run1: 4.9 fps, longest pause 1.43 s, frozen 62 % of the time, lost tags 62 %
+18:12:10.080 loss_only_run2: 50 ms, loss 2%, recording 30 s
+18:12:40.713 loss_only_run2: 4.7 fps, longest pause 1.34 s, frozen 63 % of the time, lost tags 65 %
+18:12:40.714 loss_only_run3: 50 ms, loss 2%, recording 30 s
+18:13:11.361 loss_only_run3: 4.7 fps, longest pause 0.86 s, frozen 65 % of the time, lost tags 65 %
+18:13:11.362 clean_after: no impairment, recording 30 s
+18:13:44.166 clean_after: 34.3 fps, longest pause 0.00 s, frozen 0 % of the time, lost tags 0 %
+18:13:44.375 camera settings restored: {"quality": 90}
+18:13:46.414 the clip is ready: no loss on the left, 2 % loss, repeat 1 on the right
+18:13:46.423 step: before, no loss: 0.45 s
+18:13:46.423 step: repeat 1, 2 % loss: 1.43 s
+18:13:46.424 step: repeat 2, 2 % loss, middle: 1.34 s
+18:13:46.424 step: repeat 3, 2 % loss: 0.86 s
+18:13:46.424 step: after, no loss: 0.00 s
+18:13:46.424 step: the middle one of 3: 1.34 s, limit 1.50 s

@@ -1,0 +1,6 @@
+18:09:22.623 GET /api/status → 200 {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:09:23.365 POST /api/guard {"on": false} → 200 {"on": false, "state": "off", "problem": "", "motion": false, "alarm": {"on": false, "types": [], "seconds": 0, "quiet_s": 0, "event": ""}, "siren": false, "siren_for": ["person", "vehicle"], "siren_volume": 0, "rule": {"score": 0.5, "cells": 4, "quiet_s": 30}, "frames": 51, "looks": 2, "errors": 0, "motion_ms": 110.6, "look_ms": 585.5, "period_ms": 192.1, "session": 1353616655, "last": 1}
+18:09:23.447 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:09:23.449 step: the answer is the same as the one inside the model
+18:09:23.541 GET /api/status → 200 {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:09:23.591 camera settings restored

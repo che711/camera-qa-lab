@@ -1,0 +1,56 @@
+{
+ "name": "A broken upload changes nothing, and the next one is possible",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the firmware is the same, the camera did not restart",
+   "status": "passed",
+   "start": 1798909598373,
+   "stop": 1798909598417
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "49e78d5e-be11-4629-a6d8-abd80928033b-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909596385,
+ "stop": 1798909598417,
+ "uuid": "04b66837-de1f-4e3f-b584-e0d91042e992",
+ "historyId": "b94a4bdce8ec83d638de1216dc517359",
+ "testCaseId": "b94a4bdce8ec83d638de1216dc517359",
+ "fullName": "stand.video.test_ota#test_broken_upload",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera update over the network"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_ota"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_ota"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_ota.py"
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "name": "The model on the camera is the one from models.yaml, and it counts right",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the file is the same",
+   "status": "passed",
+   "start": 1798909802751,
+   "stop": 1798909802751
+  },
+  {
+   "name": "the answer to the test picture is the reference, number for number",
+   "status": "passed",
+   "start": 1798909802751,
+   "stop": 1798909802751
+  },
+  {
+   "name": "the camera compares it by itself at every start",
+   "status": "passed",
+   "start": 1798909802751,
+   "stop": 1798909802751
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "8a3539ae-8e22-4aeb-aa9b-77e76980d0a6-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909802693,
+ "stop": 1798909802751,
+ "uuid": "f94d9c14-62f9-4bf2-956e-72a36ace0f3b",
+ "historyId": "646949a0b923e81163103ef6afaaef79",
+ "testCaseId": "646949a0b923e81163103ef6afaaef79",
+ "fullName": "stand.video.test_detect#test_active_model",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

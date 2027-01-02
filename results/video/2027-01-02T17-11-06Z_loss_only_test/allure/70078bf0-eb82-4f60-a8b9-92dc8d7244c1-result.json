@@ -1,0 +1,76 @@
+{
+ "name": "Refuses not JSON",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'on: true or false'}",
+   "status": "passed",
+   "start": 1798909865570,
+   "stop": 1798909865570
+  },
+  {
+   "name": "the search is off, as it was",
+   "status": "passed",
+   "start": 1798909865570,
+   "stop": 1798909865615
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "7a21a8b3-1dd0-4b06-9312-ecf612636814-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'not JSON'"
+  },
+  {
+   "name": "path",
+   "value": "'/api/detect'"
+  },
+  {
+   "name": "body",
+   "value": "<class 'bytes'>"
+  }
+ ],
+ "start": 1798909865553,
+ "stop": 1798909865615,
+ "uuid": "ffaca112-f5b3-4564-aa91-7d520c9dcd35",
+ "historyId": "003f82094960b8b397725c3418e77336",
+ "testCaseId": "7f30e382e926ff97f8ee254bdcc6fd62",
+ "fullName": "stand.video.test_search#test_refuses_search",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "name": "A switch to another model survives a restart, and the way back works",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the upload alone does not switch the model",
+   "status": "passed",
+   "start": 1798909768573,
+   "stop": 1798909768573
+  },
+  {
+   "name": "after the restart the new model is active, both files are whole",
+   "status": "passed",
+   "start": 1798909784434,
+   "stop": 1798909784434
+  },
+  {
+   "name": "back to the previous model",
+   "status": "passed",
+   "start": 1798909785487,
+   "stop": 1798909785487
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "a43cafe3-62a5-485a-97ec-5aad70333a2e-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909768403,
+ "stop": 1798909785488,
+ "uuid": "70d433db-bd9a-46fa-9310-0754b4d49dbb",
+ "historyId": "4476708827a573d5e6502157507661b2",
+ "testCaseId": "4476708827a573d5e6502157507661b2",
+ "fullName": "stand.video.test_model_slots#test_model_switch",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_model_slots"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_model_slots"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_model_slots.py"
+ ]
+}

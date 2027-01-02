@@ -1,0 +1,22 @@
+{
+ "uuid": "12bee6da-5281-4af0-9a1f-97bfcdfdd91b",
+ "children": [
+  "3ae2dab8-ddce-4a8e-a472-21914b9a9e79"
+ ],
+ "befores": [
+  {
+   "name": "The camera runs a model that finds objects",
+   "status": "passed",
+   "start": 1798909848672,
+   "stop": 1798909848682
+  }
+ ],
+ "afters": [
+  {
+   "name": "The camera runs a model that finds objects::<lambda>",
+   "start": 1798909863823
+  }
+ ],
+ "start": 1798909848672,
+ "stop": 1798909863823
+}

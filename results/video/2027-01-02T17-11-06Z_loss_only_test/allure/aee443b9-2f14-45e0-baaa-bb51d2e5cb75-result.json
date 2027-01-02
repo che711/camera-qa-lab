@@ -1,0 +1,62 @@
+{
+ "name": "A new listener takes the place of the oldest one",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the answer to the oldest one has ended",
+   "status": "passed",
+   "start": 1798909843042,
+   "stop": 1798909843042
+  },
+  {
+   "name": "the others hear that the camera is alive",
+   "status": "passed",
+   "start": 1798909843042,
+   "stop": 1798909848050
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "87c28f33-f215-45ec-8b0c-d3e50f363f5c-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909843012,
+ "stop": 1798909848050,
+ "uuid": "96d01d97-a154-4680-8be1-08d51cfd41ee",
+ "historyId": "c51f4ad5ba828e6f398f190ad3410e84",
+ "testCaseId": "c51f4ad5ba828e6f398f190ad3410e84",
+ "fullName": "stand.video.test_search#test_newer_listener",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

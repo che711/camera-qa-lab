@@ -1,0 +1,56 @@
+{
+ "name": "The search goes on after a change of the camera mode",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "3 frames, 0 errors",
+   "status": "passed",
+   "start": 1798909842080,
+   "stop": 1798909842080
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "681eccb0-79b4-4dd4-8a1a-62b252b00f13-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909839593,
+ "stop": 1798909842080,
+ "uuid": "544532ef-33e8-4378-abcf-73c2bcf7d0ba",
+ "historyId": "57f0ccace2dacaf2cb415b2e8bdb11a3",
+ "testCaseId": "57f0ccace2dacaf2cb415b2e8bdb11a3",
+ "fullName": "stand.video.test_search#test_search_after_mode_change",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

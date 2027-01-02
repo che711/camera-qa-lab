@@ -1,0 +1,56 @@
+{
+ "name": "Lower JPEG quality gives a smaller file",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "quality 90: 169 KB, quality 20: 27 KB",
+   "status": "passed",
+   "start": 1798909584349,
+   "stop": 1798909584349
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "d17fa9db-f4bb-4402-9442-2d5d0bdc6c5b-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909583566,
+ "stop": 1798909584349,
+ "uuid": "619ae8ea-c17d-4dc9-8ebe-bc22e2da6c32",
+ "historyId": "cdf693b3d36c60be497b2f3a9ee43d75",
+ "testCaseId": "cdf693b3d36c60be497b2f3a9ee43d75",
+ "fullName": "stand.video.test_settings#test_quality",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}

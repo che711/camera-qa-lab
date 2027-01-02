@@ -1,0 +1,56 @@
+{
+ "name": "After a restart the search is off and the journal is new",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "now: {\"on\": false, \"rule\": {\"class\": \"person\", \"score\": 0.5, \"gone_after\": 2}, \"person\": false, \"frames\": 0, \"errors\": 0, \"period_ms\": 0, \"session\": 2606702712, \"first\": 0, \"last\": 0}",
+   "status": "passed",
+   "start": 1798909863821,
+   "stop": 1798909863821
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "d0b741aa-a9f9-4209-bac6-ce442b9defbb-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909848684,
+ "stop": 1798909863822,
+ "uuid": "3ae2dab8-ddce-4a8e-a472-21914b9a9e79",
+ "historyId": "d2c450759f4c74ec2003e08cd19aa00f",
+ "testCaseId": "d2c450759f4c74ec2003e08cd19aa00f",
+ "fullName": "stand.video.test_search#test_search_after_restart",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

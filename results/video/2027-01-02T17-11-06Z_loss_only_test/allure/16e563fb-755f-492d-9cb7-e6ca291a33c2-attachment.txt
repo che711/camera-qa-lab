@@ -1,0 +1,15 @@
+18:06:38.497 GET /api/status → 200 {"uptime_s": 181, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:38.509 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:38.551 GET /api/status → 200 {"uptime_s": 181, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:38.603 GET /api/status → 200 {"uptime_s": 181, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:38.645 GET /api/status → 200 {"uptime_s": 182, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:38.692 GET /api/status → 200 {"uptime_s": 182, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:07:25.910 POST /api/ota <3813600 bytes> → 200 {"version": "1.9.0", "restarting": true}
+18:07:25.910 waiting until the camera comes back
+18:07:40.944 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": true, "ota": true, "password": true}}
+18:07:40.945 step: uploaded in 47 s, came back after 15 s
+18:07:40.964 POST /api/restart → 200 {"restarting": true}
+18:07:40.964 waiting until the camera comes back
+18:07:56.876 came back after 15.0 s: {"uptime_s": 13, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:07:56.876 step: after the restart: ota_0, before the update: ota_0
+18:07:56.960 camera settings restored

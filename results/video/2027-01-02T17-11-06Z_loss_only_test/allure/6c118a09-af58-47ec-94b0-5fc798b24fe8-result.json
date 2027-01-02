@@ -1,0 +1,66 @@
+{
+ "name": "Refuses a part that begins outside",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'x, y, w and h: a part of the frame, 800x800, with sides from 32'}",
+   "status": "passed",
+   "start": 1798909822910,
+   "stop": 1798909822910
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "b8d1dc7c-54cb-45db-8152-d696bb62e7a5-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a part that begins outside'"
+  },
+  {
+   "name": "query",
+   "value": "'x=-1&y=0&w=300&h=300'"
+  }
+ ],
+ "start": 1798909822462,
+ "stop": 1798909822910,
+ "uuid": "4d5df7c1-050a-4077-b473-da938fc7b47f",
+ "historyId": "18468c527336cf505870819e2d0e459f",
+ "testCaseId": "df788f79bcf0e47f6ee32fea9d90c9c7",
+ "fullName": "stand.video.test_detect#test_refuses_part",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}
