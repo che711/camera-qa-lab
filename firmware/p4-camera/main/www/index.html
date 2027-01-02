@@ -148,11 +148,11 @@
   .list > div:first-child { border-top: 0; }
   .list dt { color: var(--muted); }
   .list dd { flex: 1; text-align: right; font-weight: 550; overflow-wrap: anywhere; }
-  #files b { display: block; font-weight: 600; }
-  #files small { color: var(--muted); font-size: 13.5px; }
-  #files .row { flex-wrap: nowrap; margin: 0; }
-  #files .button, #files button { padding: 8px 12px; font-size: 14px; min-height: 40px; flex: none; display: grid; place-items: center; }
-  #volume { grid-template-columns: 8em minmax(0, 1fr) 2.6em; }
+  #files b, #events b { display: block; font-weight: 600; }
+  #files small, #events small { color: var(--muted); font-size: 13.5px; }
+  #files .row, #events .row { flex-wrap: nowrap; margin: 0; }
+  #files .button, #files button, #events .button, #events button { padding: 8px 12px; font-size: 14px; min-height: 40px; flex: none; display: grid; place-items: center; }
+  #volume, #loudness { grid-template-columns: 8em minmax(0, 1fr) 2.6em; }
   #case .row > button { flex: 1 1 auto; padding: 10px 8px; white-space: nowrap; }
   #case .checks { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
   #tStop { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; margin-top: 8px;
@@ -161,6 +161,24 @@
   #tStop svg { width: 12px; height: 12px; fill: currentColor; }
   #testOut { margin-top: 10px; }
   #testOut:empty { display: none; }
+
+  #guardTile { display: grid; gap: 2px; margin-top: 4px; padding: 14px 16px; border-radius: 16px; color: #fff; background: linear-gradient(140deg, #4a5578, #6b6f96); }
+  #guardTile.on { background: linear-gradient(140deg, #12805c, #1f74d4); }
+  #guardTile.wait { background: linear-gradient(140deg, #5b6fe0, #7a4fb5); }
+  #guardTile.bad { background: var(--warm); color: #43240a; }
+  #guardTile.alarm { background: linear-gradient(140deg, #c62f43, #d8486a); }
+  #guardTile b { font-size: 25px; line-height: 1.25; font-weight: 700; letter-spacing: -.02em; }
+  #guardTile small { font-size: 14px; min-height: 1.4em; font-variant-numeric: tabular-nums; }
+  #guard h3 { margin: 16px 0 8px; }
+  #guard > button, #guard .row { margin-top: 8px; }
+  #guard > button { width: 100%; }
+  #btnSiren.on { background: var(--rec); color: #fff; box-shadow: none; }
+  #journal { max-height: 300px; overflow: auto; }
+  #journal dt { font-variant-numeric: tabular-nums; }
+  #journal .alarm dd { color: var(--bad); }
+  .pill.alarm { background: var(--rec); color: #fff; }
+  header .pill.alarm .dot, header .pill.on .dot { background: currentColor; }
+  .pill.alarm .dot { animation: blink 1s steps(1) infinite; }
 
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tiles div { border-radius: 16px; padding: 12px 14px; color: #fff; background: var(--cpu); --bar: #fff; }
@@ -220,7 +238,7 @@
     .command, .command:not(:has(select, input)) { grid-template: "title field code copy" / 15em 12em minmax(0, 1fr) auto; }
   }
   @media (max-width: 899px) {  /* one column: first what is needed next to the video */
-    #picture { order: 1; } #focus { order: 2; } #records { order: 3; } #case { order: 4; } #board { order: 5; } #http { order: 6; } #update { order: 7; }
+    #eventBox { order: 1; } #picture { order: 2; } #focus { order: 3; } #records { order: 4; } #case { order: 5; } #board { order: 6; } #http { order: 7; } #update { order: 8; }
   }
   @media (max-width: 619px) {
     header h1 { flex-basis: calc(100% - 130px); }
@@ -230,9 +248,9 @@
     .main button { padding: 10px 6px; }
     .more { display: grid; grid-template-columns: 1fr 1fr; }
     .slider { grid-template-columns: 7.5em minmax(0, 1fr) 2.3em 36px; gap: 4px 8px; }
-    #volume { grid-template-columns: 7.5em minmax(0, 1fr) 2.3em; }
-    #files .row { width: 100%; }
-    #files .button, #files button { flex: 1; }
+    #volume, #loudness { grid-template-columns: 7.5em minmax(0, 1fr) 2.3em; }
+    #files .row, #events .row { width: 100%; }
+    #files .button, #files button, #events .button, #events button { flex: 1; }
   }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
@@ -243,6 +261,7 @@
     <div class="logo"></div>
     <h1><span>P4 camera</span></h1>
     <div class="pill" id="state"><span class="dot"></span><span id="link">connecting…</span></div>
+    <div class="pill" id="guardPill"><span class="dot"></span><span id="guardPillText">guard —</span></div>
     <div class="pill" id="version">version —</div>
     <button id="theme">
       <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg>
@@ -279,6 +298,13 @@
       <p class="hint keys">Keys: <kbd>space</kbd> start and stop, <kbd>R</kbd> record, <kbd>S</kbd> snapshot, <kbd>F</kbd> full screen, <kbd>G</kbd> grid</p>
     </section>
 
+    <details id="eventBox" open>
+      <summary><h2>Events</h2></summary>
+      <div class="about" style="margin-top:0"><span id="eventsAbout">—</span></div>
+      <div class="list" id="events"></div>
+      <p class="hint">A video for every alarm. The camera has no clock: an event has a number, the time is known only since the last restart. When the card is almost full, the oldest events are deleted.</p>
+    </details>
+
     <details id="records" open>
       <summary><h2>Recordings on microSD</h2></summary>
       <div class="about" style="margin-top:0"><span id="sdFree">—</span></div>
@@ -288,6 +314,19 @@
   </div>
 
   <div class="column">
+    <details id="guard" open>
+      <summary><h2>Guard</h2></summary>
+      <div id="guardTile"><b id="guardState">—</b><small id="guardAbout"></small></div>
+      <button id="btnGuard">—</button>
+      <h3>Siren: <span id="sirenState">—</span></h3>
+      <button id="btnSiren">—</button>
+      <h3>It sounds for</h3>
+      <div class="row" id="loud"></div>
+      <div class="slider" id="loudness"><label for="sirenVolume">Volume</label><input type="range" id="sirenVolume" min="0" max="100" step="5" value="80" autocomplete="off"><output>80</output></div>
+      <h3>Journal since the last restart</h3>
+      <dl class="list" id="journal"></dl>
+    </details>
+
     <details id="picture" open>
       <summary><h2>Picture</h2></summary>
       <label class="field">Mode<select id="mode"></select></label>
@@ -370,6 +409,8 @@
   <details id="http">
     <summary><h2>Commands for the terminal</h2></summary>
     <p class="hint">Copy a command, paste it into the terminal and press Enter. The buttons here only copy: nothing is sent to the camera.</p>
+    <h3>The guard</h3>
+    <div class="commands" id="guarding"></div>
     <h3>Control the camera</h3>
     <div class="commands" id="control"></div>
     <h3>Test the case</h3>
@@ -457,23 +498,23 @@ function show(newMode, src) {
 }
 function startLive() { show('live', '/stream'); }
 function stopLive() { show('stop', '/capture'); }  // the last frame instead of the stream: the connection gets closed
-function playFile(name) {
+function playFile(name, folder = '') {
   replay = name;
-  show('replay', '/play/' + encodeURIComponent(name));
+  show('replay', '/play/' + folder + encodeURIComponent(name));
   scrollTo({top: 0, behavior: 'smooth'});
 }
 function showState() {
-  const r = last && last.record, recording = !!r && r.recording;
+  const r = last && last.record, event = !!r && r.recording && r.event, recording = !!r && r.recording && !event;
   const [kind, text] = !last ? ['', uptime ? 'No connection' : 'connecting…'] : broken ? ['', 'No picture'] : lostPolls ? ['', 'Reconnecting…']
     : {live: ['on', 'Live'], stop: ['', 'Live view stopped'], replay: ['replay', replay]}[mode];
   $('show').className = 'pill ' + kind;
   $('showText').textContent = text;
-  $('rec').className = 'pill' + (recording ? ' rec' : '');
-  $('recText').textContent = recording ? 'Recording ' + clock(r.seconds) : r ? 'Not recording' : 'Recording: no data';
+  $('rec').className = 'pill' + (recording || event ? ' rec' : '');
+  $('recText').textContent = recording || event ? (event ? 'Event ' : 'Recording ') + clock(r.seconds) : r ? 'Not recording' : 'Recording: no data';
   $('osd').textContent = text + (recording ? ', recording ' + clock(r.seconds) : '');
   for (const id of ['screen', 'stage', 'btnRec']) $(id).classList.toggle('rec', recording);
   $('btnRecText').textContent = recording ? 'Stop recording' : 'Record';
-  $('recAbout').textContent = recording ? `${r.file}: ${size(r.bytes)}, ${dec(r.fps)} fps` : '';
+  $('recAbout').textContent = recording || event ? `${r.file}: ${size(r.bytes)}, ${dec(r.fps)} fps` : '';
   $('btnPlay').classList.toggle('on', mode === 'live');
   $('btnStop').classList.toggle('on', mode === 'stop');
 }
@@ -619,7 +660,7 @@ $('btnDefaults').onclick = async () => {
   if (!confirm('Go back to the default picture settings: mode, quality, rotation, brightness and the rest?')) return;
   try { render(await api('defaults', {})); toast('default settings'); } catch (e) { toast(e.message, true); }
 };
-addEventListener('focus', load);  // the settings may have been changed by a command in the terminal
+addEventListener('focus', () => { load(); loadGuard(); });  // the settings may have been changed by a command in the terminal
 
 // ---------------- restart and firmware update ----------------
 // Wait until the camera answers after the restart, then open the page again: it may have been updated.
@@ -641,13 +682,17 @@ $('ota').onsubmit = ev => {
   ev.preventDefault();
   const file = $('otaFile').files[0], button = $('btnOta'), x = new XMLHttpRequest();  // fetch does not show how much has been sent
   if (!file) return toast('choose the file p4-camera.bin', true);
+  const g = last && last.guard, event = !!g && !!g.event;
+  if (g && g.on && !confirm(event
+    ? 'An event is being recorded right now. The update will end this video, and until the camera has restarted it records nothing more. Update anyway?'
+    : 'The camera is on guard. From now on and until it has restarted it will not record events. Update anyway?')) return;
   const done = (text, err) => {
     $('otaOut').textContent = text;
     $('otaMeter').classList.remove('busy');
     toast(text, err);
     button.disabled = !err;
   };
-  x.open('POST', '/api/ota');
+  x.open('POST', '/api/ota' + (event ? '?confirm=1' : ''));
   try { x.setRequestHeader('X-OTA-Password', $('otaPass').value); } catch (e) { return toast('wrong password', true); }
   x.upload.onprogress = e => {
     const percent = Math.round(100 * e.loaded / e.total);
@@ -707,6 +752,116 @@ function showFiles(d) {
         try { showFiles(await api('files?name=' + encodeURIComponent(f.name), undefined, 'DELETE')); toast('deleted'); }
         catch (e) { toast(e.message, true); loadFiles(); }
       }));
+    }
+    row.append(about, actions);
+    return row;
+  }));
+  fillCommands();
+}
+
+// ---------------- guard ----------------
+const WHO = {person: 'Person', vehicle: 'Vehicle', animal: 'Animal'};
+const who = types => types.map(t => WHO[t].toLowerCase()).join(' and ') || 'somebody';
+const STATES = {off: ['', 'The guard is off'], learning: ['wait', 'Learning the room…'], watching: ['on', 'On guard'],
+  dark: ['wait', 'Too dark to see'], problem: ['bad', 'The guard does not work']};
+let guard = null, journal = new Map(), session = 0, seenLine = '';  // guard: the last answer of /api/guard
+function showGuard(g) {
+  const [kind, text] = g.alarm ? ['alarm', 'Alarm: ' + who(g.types)] : STATES[g.state] || ['', g.state];
+  $('guardTile').className = kind;
+  $('guardState').textContent = text;
+  $('guardAbout').textContent = g.problem || (g.alarm ? (g.motion ? 'something moves' : 'nothing moves now, over after 30 s of quiet') + (g.event ? ', recording' : '')
+    : g.state === 'off' ? 'on again after a restart' : g.state === 'dark' ? 'on guard again when there is light' : g.motion ? 'something moves' : g.state === 'watching' ? 'nothing moves' : '');
+  $('guardPill').className = 'pill ' + (g.alarm ? 'alarm' : g.on && !g.problem ? 'on' : '');
+  $('guardPillText').textContent = g.alarm ? 'alarm: ' + who(g.types) : g.state === 'watching' && g.problem ? 'on guard, with a problem' : text.toLowerCase();
+  $('btnGuard').textContent = g.on ? 'Turn the guard off' : 'Turn the guard on';
+  $('sirenState').textContent = g.siren ? 'on' : 'silent';
+  $('sirenState').className = g.siren ? 'bad' : '';
+  $('btnSiren').textContent = g.siren ? 'Turn the siren off' : 'Turn the siren on';
+  $('btnSiren').classList.toggle('on', g.siren);
+  const line = [g.last, g.motion, g.alarm, g.event, g.on].join();
+  if (line !== seenLine) {
+    if (!seenLine || seenLine.split(',')[3] !== g.event) loadEvents();
+    seenLine = line;
+    loadJournal();
+  }
+}
+async function guardCommand(path, body) {
+  commands++;
+  try { takeGuard(await api(path, body)); } catch (e) { toast(e.message, true); }
+  commands++;
+}
+function takeGuard(g) {
+  guard = g;
+  if (last) {
+    Object.assign(last.guard, {on: g.on, state: g.state, problem: g.problem, motion: g.motion, alarm: g.alarm.on, types: g.alarm.types, event: g.alarm.event, siren: g.siren});
+    showGuard(last.guard);
+  }
+  for (const b of $('loud').children) b.ariaPressed = b.classList.toggle('on', g.siren_for.includes(b.dataset.type));
+  const v = $('sirenVolume');
+  if (!timers.siren && !v.matches(':active')) { v.value = g.siren_volume; v.nextElementSibling.textContent = v.value; level(v); }
+}
+async function loadGuard() {
+  try { takeGuard(await api('guard')); } catch (e) { setTimeout(loadGuard, 3000); }
+}
+for (const [type, name] of Object.entries(WHO)) {
+  const b = button(name, 'The video is recorded anyway', () => guard && guardCommand('guard',
+    {siren_for: Object.keys(WHO).filter(t => guard.siren_for.includes(t) !== (t === type))}));
+  b.dataset.type = type;
+  $('loud').append(b);
+}
+$('btnGuard').onclick = () => last && guardCommand('guard', {on: !last.guard.on});
+$('btnSiren').onclick = () => last && guardCommand('siren', {on: !last.guard.siren});
+$('sirenVolume').oninput = e => {
+  const v = e.target;
+  v.nextElementSibling.textContent = v.value;
+  level(v);
+  later('siren', () => guardCommand('guard', {siren_volume: +v.value}));
+};
+// The camera counts seconds since its start, the browser knows what time it is.
+function at(start, now) {
+  const d = new Date(Date.now() - (now - start) * 1000);
+  return (d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString() + ' ') + d.toLocaleTimeString();
+}
+async function loadJournal() {
+  const going = [...journal.values()].filter(e => e.going).map(e => e.n), from = Math.min(...going, Math.max(0, ...journal.keys()) + 1) - 1;
+  let d;
+  try { d = await api('guard/journal?after=' + from); } catch (e) { seenLine = ''; return; }  // once more with the next answer
+  if (d.session !== session) {
+    const first = !session;
+    session = d.session;
+    journal.clear();
+    if (!first) { seenLine = ''; return; }
+  }
+  for (const e of d.entries) journal.set(e.n, {...e, time: at(e.start_s, d.uptime_s)});
+  while (journal.size > 256) journal.delete(journal.keys().next().value);
+  const list = [...journal.values()].sort((a, b) => b.n - a.n).slice(0, 50);
+  rows($('journal'), list.length ? list.map(e => [e.time, (e.what === 'alarm' ? 'Alarm: ' + who(e.types) : 'Motion') + (e.going ? ', now' : ', ' + Math.max(1, Math.round(e.seconds)) + ' s')])
+    : [['Nothing yet', '']]);
+  [...$('journal').children].forEach((row, i) => row.classList.toggle('alarm', !!list[i] && list[i].what === 'alarm'));
+  if (d.entries.some(e => e.what === 'alarm')) loadEvents();
+}
+let eventNames = [];
+async function loadEvents() {
+  let d;
+  try { d = await api('events'); } catch (e) { $('eventsAbout').textContent = 'could not get the list: ' + e.message; return; }
+  eventNames = d.events.map(e => e.name);
+  const times = new Map([...journal.values()].filter(e => e.event).map(e => [e.event, e.time]));
+  $('eventsAbout').textContent = !d.mounted ? 'No card: alarms are not recorded. Insert a FAT32 card'
+    : d.events.length ? `${d.events.length} on the card, ${size(d.events.reduce((sum, e) => sum + e.bytes, 0))}` : 'No events yet';
+  $('events').replaceChildren(...d.events.slice(0, 100).map(e => {
+    const row = document.createElement('div'), about = document.createElement('div'), actions = document.createElement('div');
+    const name = who(e.types), time = times.get(e.name);
+    about.append(Object.assign(document.createElement('b'), {textContent: `${e.n}. ${name[0].toUpperCase()}${name.slice(1)}`}),
+      Object.assign(document.createElement('small'), {textContent: (e.recording ? 'being recorded…' : size(e.bytes)) + (time ? ', ' + time : '')}));
+    actions.className = 'row';
+    if (!e.recording) {
+      actions.append(button('Watch', 'Play in the camera window', () => playFile(e.name, 'events/')),
+        Object.assign(document.createElement('a'), {className: 'button', textContent: 'Download', href: '/sd/events/' + e.name, download: e.name}),
+        button('Delete', '', async () => {
+          if (!confirm(`Delete event ${e.n}?`)) return;
+          try { await api('events?name=' + e.name, undefined, 'DELETE'); toast('deleted'); } catch (x) { toast(x.message, true); }
+          loadEvents();
+        }));
     }
     row.append(about, actions);
     return row;
@@ -777,6 +932,7 @@ function showStatus(s) {
   }
   checkView(s);
   showState();
+  showGuard(s.guard);
   $('about').replaceChildren(Object.assign(document.createElement('b'), {textContent: `${st.width}×${st.height}`}),
     `, ${dec(st.encode_fps || st.capture_fps)} fps` + (st.jpeg_bytes ? `, frame ${size(st.jpeg_bytes)}` : ''));
   if (settings && (st.width !== settings.mode.width || st.height !== settings.mode.height)) load();
@@ -822,6 +978,8 @@ async function poll() {
         last = null;
         $('state').className = 'pill';
         $('link').textContent = 'the camera does not answer';
+        $('guardPill').className = 'pill';
+        $('guardPillText').textContent = 'guard: no data';
         showState();
       }
     }
@@ -863,6 +1021,16 @@ const get = path => `curl "${location.origin}/‹${path}›"`;
 const TESTS = {tone: '"freq":1000,"ms":1000,"volume":60', sweep: '"freq":200,"freq_to":8000,"ms":5000,"volume":60'};
 const number = (min, max, value) => ({min, max, value});
 const COMMANDS = [
+  ['guarding', 'Guard', 'Off: only until the next restart', on => post('guard', `‹"on"›:«${on}»`), [['true', 'On'], ['false', 'Off']]],
+  ['guarding', 'Siren', 'Off during an alarm: silence until the next one', on => post('siren', `‹"on"›:«${on}»`), [['false', 'Off'], ['true', 'On: it sounds right away']]],
+  ['guarding', 'The siren sounds for', 'The video is recorded for everybody', list => post('guard', `‹"siren_for"›:[«${list}»]`),
+    [['"person","vehicle","animal"', 'Everybody'], ['"person"', 'People'], ['"person","vehicle"', 'People and vehicles'], ['', 'Nobody']]],
+  ['guarding', 'Volume of the siren', '0: the siren is silent', v => post('guard', `‹"siren_volume"›:«${v}»`), number(0, 100, 80)],
+  ['guarding', 'State of the guard', 'Motion, the alarm, what does not work', () => get('api/guard')],
+  ['guarding', 'Journal', 'All motion and all alarms since the restart', () => get('api/guard/journal')],
+  ['guarding', 'Events on the card', 'Names, who was there, sizes', () => get('api/events')],
+  ['guarding', 'Download an event', 'Into the current folder', f => `curl -O "${location.origin}/‹sd/events/›«${f}»"`, 'events'],
+  ['guarding', 'Delete an event', 'Without asking', f => `curl -X DELETE "${location.origin}/api/‹events?name=›«${f}»"`, 'events'],
   ['control', 'Record to the card', 'Independent of the live view', on => post('record', `‹"on"›:«${on}»`), [['true', 'Start'], ['false', 'Stop']]],
   ['control', 'Mode', 'Frame size and rate', m => {
     const [w, h, fps] = m.split(/[x@]/);
@@ -951,6 +1119,7 @@ function fillCommands() {
     modes: settings && settings.modes.map(m => [modeKey(m), modeName(m)]),
     controls: settings && Object.keys(settings.controls).filter(k => settings.controls[k].supported).map(k => [k, CONTROLS[k] || k]),
     files: files.length ? files.map(f => [f.name, f.name]) : [['REC00001.AVI', 'no recordings']],
+    events: eventNames.length ? eventNames.map(f => [f, f]) : [['00001-person.avi', 'no events']],
   };
   for (const {inputs, paint} of cards) {
     for (const f of inputs) {
@@ -983,6 +1152,7 @@ async function copy(text) {
 if (document.hidden) asleep = true; else startLive();  // opened in the background: the stream starts when the tab is shown
 load();
 loadFiles();
+loadGuard();
 poll();
 setInterval(sharpness, 250);
 </script>

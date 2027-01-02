@@ -21,6 +21,7 @@
 #include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/param.h>
 #include <unistd.h>
 
 #include "camera.h"
@@ -33,6 +34,7 @@
 #include "sdcard.h"
 
 #define WBUF_BYTES   (64 * 1024)                  /* write to the card in 64 KB blocks */
+#define CACHE_LINE   128                          /* the biggest one of the chip */
 #define MAX_FILE     (2000ULL * 1024 * 1024)
 #define HDR_BYTES    224                          /* everything before the first frame */
 #define MOVI_FOURCC  220                          /* offset of 'movi': idx1 counts from it */
@@ -42,6 +44,7 @@
 static const char *TAG = "recorder";
 
 static SemaphoreHandle_t s_lock;    /* s_st */
+static SemaphoreHandle_t s_turn;    /* one start or stop at a time */
 static recorder_state_t s_st;
 static volatile bool s_stop;
 static TaskHandle_t s_task;
@@ -206,9 +209,10 @@ static void set_error(const char *msg)
 
 static void rec_task(void *arg)
 {
-    char path[48];
+    char path[80];
     xSemaphoreTake(s_lock, portMAX_DELAY);
     snprintf(path, sizeof(path), SDCARD_MOUNT "/%s", s_st.file);
+    const bool event = s_st.event;
     xSemaphoreGive(s_lock);
 
     wbuf_t w = {.fd = -1};
@@ -219,7 +223,8 @@ static void rec_task(void *arg)
         size_t frames;
         uint32_t max_frame;
     } synced = {0};
-    w.buf = heap_caps_malloc(WBUF_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    /* In PSRAM: with three viewers there are no 64 KB of internal memory left. Aligned, so the card takes it directly. */
+    w.buf = heap_caps_aligned_alloc(CACHE_LINE, WBUF_BYTES, MALLOC_CAP_SPIRAM);
     size_t idx_cap = 4096, frames = 0;
     idx_t *idx = heap_caps_malloc(idx_cap * sizeof(idx_t), MALLOC_CAP_SPIRAM);
     size_t fbuf_cap = 512 * 1024;
@@ -240,11 +245,18 @@ static void rec_task(void *arg)
     cam_frame_t f;
     uint32_t seq = 0, max_frame = 0;
     uint64_t movi = 0;
-    int64_t t_first = 0, t_last = 0;
+    int64_t t_first = 0, t_last = 0, t_next = 0;
+    uint16_t width = 0, height = 0;
     int64_t last_sync = esp_timer_get_time();
     int recover_run = 0;
 
     while (!s_stop) {
+        if (event) {
+            int64_t wait = t_next - esp_timer_get_time();
+            if (wait > 0) {
+                vTaskDelay(pdMS_TO_TICKS(wait / 1000) + 1);
+            }
+        }
         if (!camera_frame_get(seq, pdMS_TO_TICKS(1000), &f)) {
             continue;
         }
@@ -255,6 +267,15 @@ static void rec_task(void *arg)
             wb_put(&w, hdr, sizeof(hdr));
             header_done = true;
             t_first = f.ts_us;
+            width = f.width;
+            height = f.height;
+        }
+        if (event) {
+            if (f.width != width || f.height != height || f.ts_us - t_first > RECORDER_EVENT_S * 1000000LL) {
+                camera_frame_put(&f);
+                break;
+            }
+            t_next = MAX(t_next + 1000000 / RECORDER_EVENT_FPS, f.ts_us);
         }
         /* a copy of the frame, so as not to hold the camera's buffer while writing to the card */
         if (f.len > fbuf_cap) {
@@ -320,7 +341,7 @@ static void rec_task(void *arg)
             if (++recover_run > MAX_RECOVER) {
                 sdcard_info_t si;
                 sdcard_get_info(&si);
-                set_error(si.mounted && si.free_bytes < 64ULL * 1024 * 1024 ? "the card is full" : "the card does not answer");
+                set_error(si.mounted && si.free_bytes < RECORDER_MIN_FREE ? "the card is full" : "the card does not answer");
                 break;
             }
             ESP_LOGW(TAG, "write to the card failed, reconnecting (%d), rolling back to %u frames", recover_run,
@@ -403,11 +424,15 @@ out:
     vTaskDelete(NULL);
 }
 
-esp_err_t recorder_start(void)
+void recorder_init(void)
 {
-    if (!s_lock) {
-        s_lock = xSemaphoreCreateMutex();
-    }
+    s_lock = xSemaphoreCreateMutex();
+    s_turn = xSemaphoreCreateMutex();
+}
+
+/* s_turn is taken. event: the name of its file, NULL: a recording started by hand. */
+static esp_err_t start(const char *event)
+{
     if (recorder_active()) {
         return ESP_ERR_INVALID_STATE;
     }
@@ -415,18 +440,23 @@ esp_err_t recorder_start(void)
     if (err != ESP_OK) {
         return ESP_ERR_NOT_FOUND;
     }
-    int num = next_number();
+    int num = event ? 0 : next_number();
     if (num < 0) {
         return ESP_ERR_NOT_FOUND;
     }
     sdcard_info_t si;
     sdcard_get_info(&si);
-    if (si.free_bytes < 64ULL * 1024 * 1024) {
+    if (si.free_bytes < RECORDER_MIN_FREE) {
         return ESP_ERR_NO_MEM;
     }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     memset(&s_st, 0, sizeof(s_st));
-    snprintf(s_st.file, sizeof(s_st.file), "REC%05d.AVI", num);
+    if (event) {
+        strlcpy(s_st.file, event, sizeof(s_st.file));
+    } else {
+        snprintf(s_st.file, sizeof(s_st.file), "REC%05d.AVI", num);
+    }
+    s_st.event = event != NULL;
     s_st.recording = true;
     s_stop = false;
     xSemaphoreGive(s_lock);
@@ -440,24 +470,37 @@ esp_err_t recorder_start(void)
     return ESP_OK;
 }
 
+esp_err_t recorder_start(void)
+{
+    xSemaphoreTake(s_turn, portMAX_DELAY);
+    esp_err_t err = start(NULL);
+    xSemaphoreGive(s_turn);
+    return err;
+}
+
+esp_err_t recorder_start_event(const char *file)
+{
+    xSemaphoreTake(s_turn, portMAX_DELAY);
+    esp_err_t err = start(file);
+    xSemaphoreGive(s_turn);
+    return err;
+}
+
 esp_err_t recorder_stop(void)
 {
-    if (!recorder_active()) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    s_stop = true;
+    xSemaphoreTake(s_turn, portMAX_DELAY);
+    bool active = recorder_active();
+    s_stop = active;
     /* wait until the file is closed: after the answer it can already be downloaded */
     for (int i = 0; i < 100 && recorder_active(); i++) {
         vTaskDelay(pdMS_TO_TICKS(50));
     }
-    return ESP_OK;
+    xSemaphoreGive(s_turn);
+    return active ? ESP_OK : ESP_ERR_INVALID_STATE;
 }
 
 bool recorder_active(void)
 {
-    if (!s_lock) {
-        return false;
-    }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     bool r = s_st.recording;
     xSemaphoreGive(s_lock);
@@ -466,10 +509,6 @@ bool recorder_active(void)
 
 void recorder_get_state(recorder_state_t *st)
 {
-    if (!s_lock) {
-        memset(st, 0, sizeof(*st));
-        return;
-    }
     xSemaphoreTake(s_lock, portMAX_DELAY);
     *st = s_st;
     xSemaphoreGive(s_lock);

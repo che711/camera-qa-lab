@@ -37,19 +37,19 @@ Later: a battery camera, and with it the HC-SR501 motion sensor; MQTT and [wirel
 | **v0.4** Report and release decision | the HTML report has the decision, its reason and the worst pictures; the version history is in MLflow | ready, 31 December 2026: [the reports](https://che711.github.io/camera-qa-lab/) |
 | **v0.4.1** Events over a bad network | the camera reports by itself that it sees a person; for every network profile the stand knows how many of these events arrive and how late | ready, 31 December 2026: [the table](#events-over-a-bad-network) |
 | **v0.5** Camera updates under failures | every failure is repeated 10 times, and the camera always comes back without a cable; the test catches a firmware spoiled on purpose that confirms itself before it is on the network | later |
-| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | later |
+| **v0.6** The camera on guard | on the stand, with backgrounds the camera has not seen before, the alarm goes off for every person, car and animal that comes in and names it correctly; it stays silent for those that do not move, for other moving things and for a change of light; after a power loss the camera is on guard again; the same is checked live in at least three different rooms: everyone who comes in is noticed, the false alarms are counted | the camera firmware is written, 1.8.0; the checks on the stand and in real rooms are ahead |
 | **v0.7** Ready for production | a new camera can be connected to any Wi-Fi without building the firmware; without the password it shows and changes nothing; it refuses firmware that is not signed by its author | later |
 
 ### The plan for v0.6: the camera on guard
 
-The camera already looks for people by itself and can sound an alarm and record to a card. What is missing is finding motion and the rule that puts it all together:
+Since firmware 1.8.0 the camera guards the room by itself. [How to use it](#the-camera-on-guard). The rule of the alarm:
 
 | When | What starts the alarm | Why |
 |---|---|---|
 | it is light | motion **inside the box** of a person, a car or an animal | the model alone is sometimes wrong: in the tests it took a jacket for a person. A jacket does not move by itself |
 | it is dark | nothing, there is no alarm | the camera sees nothing in the dark. It notices that it got dark and is on guard again when there is light |
 
-For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "dog", that is a sound, a recording and an event over the network. 30 seconds of quiet: the alarm is over.
+For example, a door opens: "motion" in the journal, no siren. A dog comes in: the alarm "animal", the siren sounds and a video is recorded. 30 seconds of quiet: the alarm is over.
 
 - **The guard is only in the camera.** The camera finds objects and sounds the alarm by itself, without the stand, the TestCard or a computer. The camera and the TestCard are two separate products, their firmwares have nothing to do with each other.
 - **All motion.** The camera finds motion in the whole frame and writes every one in the journal. This works at every resolution of the camera, and so does the alarm.
@@ -58,14 +58,14 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 - **After any restart** the camera is on guard again, even if the guard was turned off by hand before.
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on 60 rooms and checked on 100 others: [the numbers](#finding-motion-in-any-room).
 - **No motion sensor.** The HC-SR501 comes into the project when a battery camera is developed, v0.6 does without it.
-- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. [motion.c](firmware/p4-camera/main/motion.c) is [tested this way](tests/guard/), it gets into the firmware in step 3.
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. Both the search for motion, [motion.c](firmware/p4-camera/main/motion.c), and the rule of the alarm, [alarm.c](firmware/p4-camera/main/alarm.c), are [tested this way](tests/guard/) at every resolution.
 
 The firmware of the camera:
 
 | Step | State |
 |---|---|
 | 2. A rehearsal on the computer: how to find motion, on some rooms, then on others | done on 2 January 2027, [the numbers](#finding-motion-in-any-room) |
-| 3. The camera firmware: motion, the alarm, the recording of the event, the siren with its button, settings, all at every resolution | later |
+| 3. The camera firmware: motion, the alarm, the recording of the event, the siren with its button, settings, all at every resolution | written on 2 January 2027, firmware 1.8.0, checked on the board in front of the TestCard. Not checked yet: the sound of the siren, a power cut, a real room |
 | 5. Live, in at least three different rooms, in daylight and with the lamps on, with the same firmware and settings: who was noticed, how many false alarms | later |
 
 The check on the stand is separate work, the firmware knows nothing about it:
@@ -73,7 +73,7 @@ The check on the stand is separate work, the firmware knows nothing about it:
 | Step | State |
 |---|---|
 | 1. The TestCard: a moving figure, the Guard screen | works on the board since 1 January 2027, firmware 1.16.1, seen through the camera too |
-| 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness | later |
+| 4. The stand: 100 people, cars and animals come into 100 rooms; still figures, other things, a change of light, darkness. `make hil` learns to turn the guard off | later |
 
 The TestCard moves a cut-out person, car or animal over a photo of a room and says when it came into sight. The Guard screen of the TestCard does it without the computer: an empty room, and after a pause somebody comes in. [How to run it](#quick-start).
 
@@ -336,7 +336,7 @@ From files the camera gave the same answers to all the 600 photos. Through the l
 
 ### Finding motion in any room
 
-The code that will look for motion on the camera, [motion.c](firmware/p4-camera/main/motion.c), is checked on the computer with frames from the camera: the TestCard shows a photo of a room and something happens in it. 2 January 2027, 205 different rooms, about half of them with a fixed exposure, the others with an automatic one. In how many rooms there was **motion**, a change anywhere in the frame:
+The code that looks for motion on the camera, [motion.c](firmware/p4-camera/main/motion.c), is checked on the computer with frames from the camera: the TestCard shows a photo of a room and something happens in it. 2 January 2027, 205 different rooms, about half of them with a fixed exposure, the others with an automatic one. In how many rooms there was **motion**, a change anywhere in the frame:
 
 | Motion | Must be | 60 rooms, tuning | 100 rooms, first count | the same, corrected | 45 new rooms |
 |---|---|---|---|---|---|
@@ -365,7 +365,19 @@ And an **alarm**, that is motion inside the box of a person, a car or an animal:
 - **In real time,** 20 visits in 20 of the 100 rooms: motion in all 20, 0.32 s after the figure came into sight at the latest. The alarm in 16, usually after 1.3 s, 3.2 s at worst; in the other 4 the model saw nobody.
 - **Darkness** begins when the brightest tenth of the frame is below 10 of 255 and ends at 20. Below 10 the model hardly finds anybody.
 
-**How far to trust this.** These are photos on a screen: there are no real curtains, shadows or TV sets in them. Real rooms come in step 5, and the speed of `motion.c` on the camera itself is measured in step 3.
+**How far to trust this.** These are photos on a screen: there are no real curtains, shadows or TV sets in them. Real rooms come in step 5.
+
+**On the camera itself,** firmware 1.8.0, 2 January 2027. The guard works at every resolution: a person who walks across the screen starts the alarm, and the video goes to the card.
+
+| Mode | One frame, nothing moves | One frame, somebody moves | The model | From one frame to the next |
+|---|---|---|---|---|
+| 800×640 | 41 ms | 171 ms | 548 ms | 99–226 ms |
+| 800×800 | 52 ms | 192 ms | 552 ms | 99–234 ms |
+| 800×1280 | 45 ms | 62 ms | 513 ms | 130–150 ms |
+| 1280×960 | 59 ms | 169 ms | 608 ms | 100–210 ms |
+| 1920×1080 | 85 ms | 162 ms | 589 ms | 139–222 ms |
+
+"One frame" is the time of `motion.c`. It takes longer when somebody moves, because the model and the recording work at the same time. So the camera looks for motion 4 to 10 times a second and asks the model who it is up to twice a second, only while something moves.
 
 ### What the stand does not check
 
@@ -571,7 +583,7 @@ Check a camera that is on guard without the computer. Upload the scenes once, 12
 make guard
 ```
 
-The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each scene is quiet for 10 seconds, then somebody crosses the screen in 6 seconds. Since 1.16.0 the buttons on the page choose one scene or all in turn, and a pause from 1 to 10 seconds; on the display a touch on the right or left turns the scenes. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera cannot be armed yet, that is step 3 of [the plan](#the-plan-for-v06-the-camera-on-guard); until then its search for people can be checked this way.
+The screen goes in a circle: an empty bedroom and a person, a kitchen and a dog, a street and a car, then darkness with only the signal of the sensor. Each scene is quiet for 10 seconds, then somebody crosses the screen in 6 seconds. Since 1.16.0 the buttons on the page choose one scene or all in turn, and a pause from 1 to 10 seconds; on the display a touch on the right or left turns the scenes. The camera must keep silent while nobody is there and raise the alarm at every visit. The camera needs firmware 1.8.0 or newer.
 
 Run the model behind the lens: the TestCard shows a photo, the camera shoots it and finds objects, then the computer finds them in the same frame. 600 photos, about 18 minutes. Do not touch the stand and close the camera page:
 
@@ -620,6 +632,17 @@ make history         # here: send all the checks from out/ that are not there ye
 | model `p4-camera-detector` | the versions, each is a pair of files, `.onnx` and `.espdl`, with its last checks. `champion` is the `current` model from [models.yaml](scenarios/detection/models.yaml), `candidate` is the `candidate`. `PASS` moves no alias: you release a model when you edit that file |
 
 A check is not sent twice. If you decide again with `--saved`, the new decision replaces the old one. On the left of the page choose *Model training*: MLflow opens the pages for chat bots first.
+
+### Before a new branch
+
+A commit made after the pull request was merged stays in the old branch, and the new branch does not get its files. So first check that `develop` has everything:
+
+```bash
+git fetch
+git log --oneline origin/develop..stage_11   # the name of the old branch instead of stage_11
+```
+
+No output: go on. If there are lines, these commits are not in `develop`, merge them first.
 
 ## Firmware
 
@@ -672,6 +695,8 @@ curl http://p4cam.local/api/model      # what is in the slots
 
 `answer` is what the model must answer to a test picture that the camera draws itself. The camera compares it before the switch and at every start, so a model that counts wrong is not used. If a model crashes or hangs the camera, the camera restarts once and does not start that model again.
 
+Since 1.8.0 the guard uses the model all the time. Turn it off before the three kinds of requests below, or they are refused: `curl -d '{"on":false}' http://p4cam.local/api/guard`.
+
 Find objects in any photo:
 
 ```bash
@@ -716,6 +741,31 @@ CI builds both firmwares on every pull request and every push to `develop`.
 Both pages have a "Commands for the terminal" block with ready-made `curl` lines.
 
 In VS Code open `camera-qa-lab.code-workspace`: PlatformIO will find the project in `firmware/testcard`.
+
+### The camera on guard
+
+Since firmware 1.8.0 the camera is on guard after every start. For the first 2.5 seconds it learns the room, then it looks for motion. The same is on its page, in the blocks **Guard** and **Events**:
+
+```bash
+curl http://p4cam.local/api/guard                                    # the state: motion, the alarm, the siren
+curl -d '{"on":false}' http://p4cam.local/api/guard                  # off until the next restart; on again: {"on":true}
+curl "http://p4cam.local/api/guard/journal?after=0"                  # all motion and all alarms
+curl -d '{"on":false}' http://p4cam.local/api/siren                  # the siren off, the alarm and the recording go on
+curl -d '{"siren_for":["person"]}' http://p4cam.local/api/guard      # it sounds only for people; also "vehicle", "animal"
+curl -d '{"siren_volume":80}' http://p4cam.local/api/guard           # 0: silent
+curl http://p4cam.local/api/events                                   # the videos of the alarms
+curl -O http://p4cam.local/sd/events/00012-person.avi                # download one
+curl -X DELETE "http://p4cam.local/api/events?name=00012-person.avi"
+```
+
+- **In a real room turn the automatic exposure on:** `curl -d '{"fixed_color":false}' http://p4cam.local/api/settings`. The fixed one is only for the dark case of the stand.
+- **Quiet** means that no person, vehicle or animal moves. A curtain that goes on swaying is written in the journal and does not keep the alarm on.
+- **The video** is in the folder `events` of the card, with a number and who was there: `00012-person-animal.avi`. The camera has no clock, so the page shows the time only for the events since the last restart. 10 frames a second, about 1.9 MB a second at 800×800: a 32 GB card holds about 4 and a half hours. After 5 minutes and after a change of the resolution the event goes on in the next file.
+- **When the card is almost full,** with less than 500 MB free, the oldest events are deleted. Other recordings are never touched.
+- **A recording started by hand** ends when an event begins, and its file is kept.
+- **The journal** keeps 256 lines and is empty after a restart. The settings of the siren are saved.
+- **A firmware update** while an event is recorded is refused. The page asks first, and after you agree the video ends and the update starts. In the terminal the same is `/api/ota?confirm=1`. While you record by hand there is no update at all.
+- **`make hil` does not know the guard yet,** that is step 4 of [the plan](#the-plan-for-v06-the-camera-on-guard). Until then put firmware 1.7.0 on the camera for the stand.
 
 ## Licenses
 

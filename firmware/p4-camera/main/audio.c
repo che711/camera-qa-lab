@@ -39,6 +39,7 @@ static esp_codec_dev_handle_t s_dev;
  * tone_task releases it, a FreeRTOS mutex cannot do that (assert in xTaskPriorityDisinherit). */
 static SemaphoreHandle_t s_lock;
 static atomic_bool s_stop;   /* audio_stop() asks whoever holds s_lock to finish */
+static atomic_bool s_siren;  /* the siren holds s_lock */
 
 typedef struct {
     int freq, freq_to, ms, volume;
@@ -197,11 +198,62 @@ esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume)
 
 bool audio_stop(void)
 {
-    if (!s_dev || uxSemaphoreGetCount(s_lock)) {
+    if (!s_dev || s_siren || uxSemaphoreGetCount(s_lock)) {
         return false;
     }
     s_stop = true;
     return true;
+}
+
+#define SIREN_LOW    700 /* Hz */
+#define SIREN_HIGH   1500
+#define SIREN_PERIOD 1.0f /* seconds, up and down */
+
+esp_err_t audio_siren(int volume, bool (*go_on)(void))
+{
+    enum { CHUNK = AUD_RATE / 50 }; /* 20 ms */
+    if (!s_dev) {
+        return ESP_ERR_NOT_FOUND;
+    }
+    while (xSemaphoreTake(s_lock, pdMS_TO_TICKS(50)) != pdTRUE) {
+        if (!go_on()) {
+            return ESP_OK;
+        }
+        audio_stop();
+    }
+    s_siren = true;
+    int16_t *buf = heap_caps_malloc(CHUNK * sizeof(int16_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA);
+    esp_err_t err = buf ? open_dev(volume) : ESP_ERR_NO_MEM;
+    if (err == ESP_OK) {
+        float phase = 0, time = 0, loud = 0; /* loud: 0 to 1 in 20 ms and back, no clicks */
+        for (bool on = true; on;) {
+            on = go_on();
+            for (int i = 0; i < CHUNK; i++) {
+                float place = time / SIREN_PERIOD;
+                float freq = SIREN_LOW + (SIREN_HIGH - SIREN_LOW) * (1 - fabsf(2 * place - 1));
+                phase += 2 * (float)M_PI * freq / AUD_RATE;
+                phase -= phase > 2 * (float)M_PI ? 2 * (float)M_PI : 0;
+                time += 1.0f / AUD_RATE;
+                time -= time > SIREN_PERIOD ? SIREN_PERIOD : 0;
+                loud = fminf(fmaxf(loud + (on ? 1.0f : -1.0f) / CHUNK, 0), 1);
+                buf[i] = sinf(phase) * loud * 0.9f * 32767;
+            }
+            if (esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t)) != ESP_CODEC_DEV_OK) {
+                err = ESP_FAIL;
+                break;
+            }
+        }
+        /* add silence, so the tail leaves the DMA before the amplifier is turned off */
+        memset(buf, 0, CHUNK * sizeof(int16_t));
+        for (int i = 0; i < 5; i++) {
+            esp_codec_dev_write(s_dev, buf, CHUNK * sizeof(int16_t));
+        }
+        esp_codec_dev_close(s_dev);
+    }
+    free(buf);
+    s_siren = false;
+    xSemaphoreGive(s_lock);
+    return err;
 }
 
 esp_err_t audio_record(int ms, bool playback, int volume, audio_level_t *out)

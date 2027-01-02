@@ -1,11 +1,11 @@
 /*
- * p4-camera: the camera of the stand on an ESP32-P4.
+ * p4-camera: an IP camera on an ESP32-P4 that guards a room by itself.
  *
  * Board: Waveshare ESP32-P4-WIFI6-DEV-KIT, camera: Waveshare RPi Camera (B), OV5647.
  * The camera is in the CSI connector (J4): MIPI CSI-2, 2 lanes; control over I2C, SCL (GPIO8), SDA (GPIO7).
  *
  * It does: a camera check at startup, viewing in the browser (MJPEG) over Ethernet or Wi-Fi, picture
- * settings saved in NVS; tests of the speaker, the microphone, the microSD card and the Wi-Fi antenna
+ * settings saved in NVS; the guard: motion, who moves, the siren and a video of the event (guard.c); tests of the speaker, the microphone, the microSD card and the Wi-Fi antenna
  * via /api/test/... How to build: README.md, "Firmware".
  */
 #include <inttypes.h>
@@ -18,11 +18,13 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "guard.h"
 #include "model.h"
 #include "model_slots.h"
 #include "net.h"
 #include "nvs_flash.h"
 #include "ota.h"
+#include "recorder.h"
 #include "sdcard.h"
 #include "search.h"
 #include "settings.h"
@@ -113,10 +115,17 @@ void app_main(void)
      * /api/status and /api/model. */
     audio_init(bus);
     sdcard_mount();
+    recorder_init();
     model_self_test();
     model_slots_init();
     search_init();
+    guard_init();
     board_start();
+    /* After any restart the camera is on guard, whatever was before it. */
+    err = guard_start();
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "CHECK GUARD: FAIL, %s", esp_err_to_name(err));
+    }
     ESP_ERROR_CHECK(web_start());
 
     for (;;) {

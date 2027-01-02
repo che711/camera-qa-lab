@@ -15,8 +15,13 @@ bool audio_ready(void);
  * (logarithmic). volume 0..100. ESP_ERR_INVALID_STATE: a sound is already playing. */
 esp_err_t audio_play_tone(int freq, int freq_to, int ms, int volume);
 
-/* Stop the sound or the recording that is running now; it falls silent within 0.2 s. false: nothing was running. */
+/* Stop the sound or the recording that is running now; it falls silent within 0.2 s. false: nothing was running. The
+ * siren is not stopped by this, it has its own switch, siren.h. */
 bool audio_stop(void);
+
+/* A siren: a tone that goes up and down, for as long as go_on says so. It stops any other sound. Comes back when the
+ * siren is silent. */
+esp_err_t audio_siren(int volume, bool (*go_on)(void));
 
 typedef struct {
     float rms_dbfs;   /* average level, dB relative to full scale */

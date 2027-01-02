@@ -85,4 +85,9 @@ void camera_frame_put(cam_frame_t *f);
 /* A copy of one frame. All of it was exposed after the call: what was on the screen before is not in it. */
 esp_err_t camera_raw_get(TickType_t wait, cam_raw_t *f);
 
+/* The newest frame itself, without a copy: do not free it and do not write to it. The camera goes on with one buffer less,
+ * so give it back soon, and always. For one task: there is a single loan at a time. */
+esp_err_t camera_raw_borrow(TickType_t wait, cam_raw_t *f);
+void camera_raw_return(void);
+
 void camera_get_stats(cam_stats_t *st);
