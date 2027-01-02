@@ -77,7 +77,7 @@ With the guard the camera becomes a product, and this repository stays the stand
 
 - **There is one firmware.** The guard is a setting in it, so the stand checks exactly what the product runs.
 - **Not earlier,** because until v0.6 is ready the firmware and its checks change together, often in one commit.
-- **The stand takes the firmware from a folder,** `make hil FIRMWARE=<folder>`. The firmware file is not published: it has the Wi-Fi password inside, and the [licenses](#licenses) of some libraries do not allow it.
+- **The stand takes the firmware from a folder,** `make hil FIRMWARE=<folder>`. The built file is not published, for two reasons. It has the passwords from `secrets.h` inside: in v0.7 they move out of the firmware into the memory of the camera. And the [licenses](#licenses) of some libraries do not allow it, this is a separate task of v0.7.
 
 ## How it works
 
