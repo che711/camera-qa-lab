@@ -621,6 +621,17 @@ make history         # here: send all the checks from out/ that are not there ye
 
 A check is not sent twice. If you decide again with `--saved`, the new decision replaces the old one. On the left of the page choose *Model training*: MLflow opens the pages for chat bots first.
 
+### Before a new branch
+
+A commit made after the pull request was merged stays in the old branch, and the new branch does not get its files. So first check that `develop` has everything:
+
+```bash
+git fetch
+git log --oneline origin/develop..stage_11   # the name of the old branch instead of stage_11
+```
+
+No output: go on. If there are lines, these commits are not in `develop`, merge them first.
+
 ## Firmware
 
 The Wi-Fi network is set in `secrets.h`, which is not in git. Copy the template and put in your own data.
