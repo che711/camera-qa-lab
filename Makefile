@@ -58,8 +58,9 @@ $(MEDIAMTX):
 demo: install  ## video to the browser without hardware, about 15 seconds; once before it: make mediamtx
 	@$(BIN)/python -m sim.demo --mediamtx $(MEDIAMTX)
 
-# The update test takes build/p4-camera.bin and main/secrets.h from here. They are not in git, Jenkins has its own copy
-FIRMWARE     ?= firmware/p4-camera
+# The project of the camera firmware, next to this folder. The update test takes build/p4-camera.bin and main/secrets.h
+# from it. They are not in git, so they are not in firmware/p4-camera either. Jenkins has its own copy
+FIRMWARE     ?= ../esp32p4-guard-camera
 HIL          := $(BIN)/pytest -s --tb=short --junitxml=out/junit/hil.xml --alluredir=out/allure-hil --clean-alluredir \
                 --firmware=$(FIRMWARE)
 CAMERA_TESTS := stand/video/test_settings.py stand/video/test_ota.py stand/video/test_restart.py \

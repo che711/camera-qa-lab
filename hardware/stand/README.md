@@ -30,7 +30,7 @@ Without an enclosure the light in the room must be the same from run to run.
 | **3** | two uprights `upright` |
 | **4** | three feet `rail_foot`, only for the open stand |
 | 5 | [TestCard case](../testcard/README.md) |
-| 6 | [camera case](../p4-camera/README.md) |
+| 6 | [camera case](https://github.com/che711/esp32p4-guard-camera/blob/develop/hardware/README.md) |
 | 7 | [photodiode holder](../extras/README.md) |
 
 For this folder you need plates 1–4. No supports are needed.

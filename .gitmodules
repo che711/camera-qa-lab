@@ -1,0 +1,3 @@
+[submodule "firmware/p4-camera"]
+	path = firmware/p4-camera
+	url = https://github.com/che711/esp32p4-guard-camera.git
