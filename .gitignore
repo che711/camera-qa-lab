@@ -20,13 +20,8 @@
 # PlatformIO (testcard, fleet)
 .pio/
 
-# ESP-IDF (p4-camera): sdkconfig.defaults and dependencies.lock are committed
-build/
-managed_components/
-sdkconfig
-sdkconfig.old
-
 # Python (stand, sim, ml)
+build/
 __pycache__/
 *.pyc
 .venv/
@@ -51,9 +46,8 @@ results/**/*_incomplete/
 /datasets/
 ml/data/
 *.onnx
-# Models for the camera; the tiny test model is an exception: one copy for the firmware, one for the stand
+# Models for the camera; the tiny test model is an exception
 *.espdl
-!firmware/p4-camera/main/models/selftest.espdl
 !stand/common/models/selftest.espdl
 *.tflite
 *.pdf

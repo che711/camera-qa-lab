@@ -29,7 +29,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         "--firmware",
         type=Path,
-        default=ROOT / "firmware" / "p4-camera",
+        default=ROOT.parent / "esp32p4-guard-camera",
         metavar="DIR",
         help="firmware project: the update tests take build/p4-camera.bin and the password from it",
     )

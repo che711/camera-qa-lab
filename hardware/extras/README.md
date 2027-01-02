@@ -11,7 +11,7 @@ This folder holds two independent things. The ordinary assembly of the [stand](.
 
 ## Wall pad
 
-A plate of 32 × 73 × 6 mm with six pockets for magnets. It fits both the [camera case](../p4-camera/README.md) and the [TestCard case](../testcard/README.md).
+A plate of 32 × 73 × 6 mm with six pockets for magnets. It fits both the [camera case](https://github.com/che711/esp32p4-guard-camera/blob/develop/hardware/README.md) and the [TestCard case](../testcard/README.md).
 
 **Print:** one `wall_pad_v3` per device, flat side on the bed, without supports. One is already on plate 2 of the project [`stand.3mf`](../stand/stand.3mf).
 

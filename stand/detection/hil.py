@@ -41,7 +41,7 @@ RUNS = Path("out/hil")
 CHIP, CAMERA = "chip", "camera"
 SCENARIOS = {CHIP: chip.SCENARIO, CAMERA: lens.ON_CHIP}
 
-FIRMWARE = Path("firmware/p4-camera")
+FIRMWARE = Path("../esp32p4-guard-camera")
 
 
 @dataclass(frozen=True)

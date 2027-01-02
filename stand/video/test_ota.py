@@ -1,8 +1,8 @@
 """Update of the camera over the network, on hardware.
 
 The firmware on the camera stays the same: the test uploads the file that the camera was flashed
-with, ``firmware/p4-camera/build/p4-camera.bin``. If the file is from another build, the tests that
-install it are skipped.
+with, ``build/p4-camera.bin`` from the firmware project, ``../esp32p4-guard-camera``. If the file is
+from another build, the tests that install it are skipped.
 """
 
 from __future__ import annotations

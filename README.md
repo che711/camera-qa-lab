@@ -22,7 +22,7 @@ The stand also checks ML models: it compares a new version of the model with the
 | v0.4 | make a report: may the new model be released |
 | v0.5 | check that the camera survives failures during an update |
 | v0.6 | the camera guards any room: an alarm when a person, a car or an animal moves |
-| v0.7 | make the camera ready for production, its firmware gets [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
+| v0.7 | make the camera ready for production; its firmware already has [a repository of its own](#the-plan-for-v07-a-repository-for-the-camera) |
 
 Later: a battery camera, and with it the HC-SR501 motion sensor; MQTT and [wireless motion sensors](#the-plan-for-wireless-motion-sensors-after-v06), H.264, camera power, a fleet of ESP32-C3 boards for updates, an AI agent that edits the code, improvements to the video check.
 
@@ -58,7 +58,7 @@ For example, a door opens: "motion" in the journal, no siren. A dog comes in: th
 - **After any restart** the camera is on guard again, even if the guard was turned off by hand before.
 - **Any room.** Nothing is tuned to one flat: after it is armed, the camera measures by itself how much the picture trembles when nothing moves, and it gets used to a chair that was moved. The thresholds are chosen on 60 rooms and checked on 100 others: [the numbers](#finding-motion-in-any-room).
 - **No motion sensor.** The HC-SR501 comes into the project when a battery camera is developed, v0.6 does without it.
-- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. Both the search for motion, [motion.c](firmware/p4-camera/main/motion.c), and the rule of the alarm, [alarm.c](firmware/p4-camera/main/alarm.c), are [tested this way](tests/guard/) at every resolution.
+- **The guard is in files of its own.** The part that looks for motion does not touch the hardware: it gets a frame as an array of numbers and says where the picture changed. So the same code that runs on the camera can be built and tested on the computer, on recorded frames and in CI. Both the search for motion, [motion.c](https://github.com/che711/esp32p4-guard-camera/blob/develop/main/motion.c), and the rule of the alarm, [alarm.c](https://github.com/che711/esp32p4-guard-camera/blob/develop/main/alarm.c), are [tested this way](https://github.com/che711/esp32p4-guard-camera/tree/develop/tests) at every resolution.
 
 The firmware of the camera:
 
@@ -81,10 +81,9 @@ The TestCard moves a cut-out person, car or animal over a photo of a room and sa
 
 With the guard the camera becomes a product, and this repository stays the stand that checks it:
 
-- **The camera firmware** and the case of the camera move to a repository of their own. There is one firmware, the guard is a setting in it.
-- **The passwords** for Wi-Fi and for updates are set in the settings of the camera. They are neither in the firmware nor in the repository.
-- **The stand** stays here and checks the production version of the firmware, the same one that runs on an ordinary camera. How it will get this firmware is not decided yet.
-- **Ready for the move:** the stand has its own copy of the small test model, [selftest.espdl](stand/common/models/), and the tests do not look for it in `firmware/p4-camera` any more.
+- **The camera firmware** and the case of the camera moved to [esp32p4-guard-camera](https://github.com/che711/esp32p4-guard-camera) on 2 January 2027, with the history of their commits. There is one firmware, the guard is a setting in it.
+- **The passwords** for Wi-Fi and for updates will be set in the settings of the camera, they will be neither in the firmware nor in the repository. This is not done yet.
+- **The stand** stays here and checks the production version of the firmware, the same one that runs on an ordinary camera. [How it gets the firmware](#how-the-stand-gets-the-camera-firmware).
 
 ### The plan for wireless motion sensors, after v0.6
 
@@ -149,9 +148,8 @@ a person on the TestCard ──filmed by──▶ P4 camera with the model ─�
 README.md        what this is, the scheme, how to run it, results
 images/          pictures for the README files
 Makefile         make help lists all commands
-firmware/        testcard/, p4-camera/ (moves to a repository of its own in v0.7); later fleet/
+firmware/        testcard/; p4-camera/: the camera firmware, a submodule with a repository of its own; later fleet/
 hardware/        cases and mounts for printing:
-  p4-camera/             case of the ESP32-P4 camera
   testcard/              case of the TestCard screen
   stand/                 rail with end stops, feet, carriages, uprights, adapters; stand.3mf: the stand and the cases as a ready project for printing
   enclosure-camera-lab/  closed enclosure of the stand, with its own project for printing
@@ -336,7 +334,7 @@ From files the camera gave the same answers to all the 600 photos. Through the l
 
 ### Finding motion in any room
 
-The code that looks for motion on the camera, [motion.c](firmware/p4-camera/main/motion.c), is checked on the computer with frames from the camera: the TestCard shows a photo of a room and something happens in it. 2 January 2027, 205 different rooms, about half of them with a fixed exposure, the others with an automatic one. In how many rooms there was **motion**, a change anywhere in the frame:
+The code that looks for motion on the camera, [motion.c](https://github.com/che711/esp32p4-guard-camera/blob/develop/main/motion.c), is checked on the computer with frames from the camera: the TestCard shows a photo of a room and something happens in it. 2 January 2027, 205 different rooms, about half of them with a fixed exposure, the others with an automatic one. In how many rooms there was **motion**, a change anywhere in the frame:
 
 | Motion | Must be | 60 rooms, tuning | 100 rooms, first count | the same, corrected | 45 new rooms |
 |---|---|---|---|---|---|
@@ -486,7 +484,7 @@ make hil-camera   # settings, update, restart, the ML model and the events: no s
 | bad network | the longest pause at 2 % packet loss |
 | events during an outage | the connection is cut off for 5 s around every person: every event arrives, not later than 5 s after the network is back |
 
-The update test uploads the firmware that is already on the camera, `firmware/p4-camera/build/p4-camera.bin`, so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
+The update test uploads the firmware that is already on the camera, `build/p4-camera.bin` from [the firmware project](#how-the-stand-gets-the-camera-firmware), so the version does not change. If the file is from another build, the tests that install it are skipped. The ML model tests write only to the slot that is not active. If it holds a real model, they are skipped and do not erase it. While one run uses the camera, a second one stops with the message `the camera is busy with another run`.
 
 The bad network test runs the profile with 2 % loss three times, finds the longest pause in each run and takes the middle one of the three. More than 1.5 s means that the firmware failed. The test itself sets JPEG quality 40 and opens the Measure screen, and then puts the previous camera settings back. The answer `error` instead of `failed` means that the measurement did not work out: for example, a board does not answer or the camera page is open.
 
@@ -676,7 +674,8 @@ curl -X POST "http://tcard.local/api/signal?ms=3000"                            
 **Camera**, needs ESP-IDF v6.1.1. Plug the cable into the "USB TO UART" connector.
 
 ```bash
-cd firmware/p4-camera
+git clone https://github.com/che711/esp32p4-guard-camera.git ../esp32p4-guard-camera    # once, next to this repository
+cd ../esp32p4-guard-camera
 cp main/secrets.example.h main/secrets.h
 idf.py build
 idf.py -p /dev/ttyACM0 -b 921600 flash monitor
@@ -684,7 +683,7 @@ idf.py -p /dev/ttyACM0 -b 921600 flash monitor
 
 After that the camera can be updated over the network, on its page. For this, set `OTA_PASSWORD` in `secrets.h`. If the new firmware does not come online within 3 minutes, the camera brings back the previous one by itself.
 
-**An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. In `firmware/p4-camera`:
+**An ML model for the camera** is a separate `.espdl` file, not a part of the firmware. The camera has two slots for models, 3.9 MB each: one is active, the other keeps the previous model or takes the next one. In `../esp32p4-guard-camera`:
 
 ```bash
 MODEL=coco_detect_yolo11n_320_s8_v1
@@ -746,6 +745,29 @@ Both pages have a "Commands for the terminal" block with ready-made `curl` lines
 
 In VS Code open `camera-qa-lab.code-workspace`: PlatformIO will find the project in `firmware/testcard`.
 
+### How the stand gets the camera firmware
+
+The camera firmware is a separate project, [esp32p4-guard-camera](https://github.com/che711/esp32p4-guard-camera). The stand uses it in two ways:
+
+| What | Where from |
+|---|---|
+| the source code: the stand builds `motion.c` to check [the search for motion](#finding-motion-in-any-room) | `firmware/p4-camera`, a **submodule**: this repository keeps only the number of one commit of the firmware, and git downloads that commit into the folder |
+| the built file `build/p4-camera.bin` and the password for updates from `main/secrets.h`, for `make hil`, `make model-chip` and `make model-camera` | `../esp32p4-guard-camera`, the folder next to this one, where the firmware is built. Another folder: `make hil FIRMWARE=<folder>` |
+
+The folder `firmware/p4-camera` is empty after `git clone`, and it can be out of date after `git pull` or a change of the branch. This downloads the right commit:
+
+```bash
+git submodule update --init
+```
+
+Change the firmware only in `../esp32p4-guard-camera`. When a new version is on GitHub, move the stand to it:
+
+```bash
+git submodule update --remote firmware/p4-camera
+git add firmware/p4-camera
+git commit -m "Camera firmware 1.8.1"
+```
+
 ### The camera on guard
 
 Since firmware 1.8.0 the camera is on guard after every start. For the first 2.5 seconds it learns the room, then it looks for motion. The same is on its page, in the blocks **Guard** and **Events**:
@@ -779,5 +801,5 @@ Copyright © 2026 che711.
 - The models and the COCO photos are not in the repository, the commands download them. The photos belong to their authors on Flickr: the license and the source of each one are in [photos.csv](scenarios/detection/photos.csv), and the site shows them under every photo.
 - Versions released under MIT earlier stay under MIT.
 - `hardware/`: [CC BY-SA 4.0](hardware/LICENSE). You may use and rework it if you credit the author; reworked versions go under the same license.
-- Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](firmware/p4-camera/main/models/LICENSE); the stand has a copy of it [with the same license](stand/common/models/LICENSE).
+- Third-party libraries and firmware components are under their own licenses. The self-test model of the camera, `selftest.espdl`, was made by Espressif, [MIT](https://github.com/che711/esp32p4-guard-camera/blob/develop/main/models/LICENSE); the stand has a copy of it [with the same license](stand/common/models/LICENSE).
 - **There is no ready firmware file for the camera, only the source code.** The firmware contains two Espressif libraries, `esp_video` and `esp_ipa`, whose license, "ESPRESSIF MIT", allows them only on Espressif products. AGPL-3.0 does not allow such a limit in a program that is passed on. A third library with this license, `esp_new_jpeg`, is downloaded together with ESP-DL, but nothing from it gets into the firmware. You can [build the firmware](#firmware) for your own board: the build downloads the libraries by itself. Do not pass on the built file, it also has your Wi-Fi password and the password for updates inside.
