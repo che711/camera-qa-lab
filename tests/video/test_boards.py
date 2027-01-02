@@ -87,7 +87,7 @@ def test_leaves_ready_camera_alone(server):
 def test_lost_camera_does_not_hide_test_result(server, capsys):
     with prepared(server.url, server.url, WANTED):
         server.broken = True
-    assert """curl -X POST -d '{"quality": 90}'""" in capsys.readouterr().out
+    assert """curl -u camera -d '{"quality": 90}'""" in capsys.readouterr().out
 
 
 def test_second_run_does_not_get_the_camera():

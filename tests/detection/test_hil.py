@@ -215,7 +215,7 @@ def test_camera_that_is_gone_at_the_end_does_not_spoil_the_answers(stand, capsys
     assert hil.main(["chip"]) == 0
     captured = capsys.readouterr()
     assert "WARNING: the models of the camera were not put back" in captured.err
-    assert "/api/model/activate?slot=0" in captured.out
+    assert f"curl -u camera -X POST '{stand.camera.url}/api/model/activate?slot=0'" in captured.out
 
 
 def test_other_model_on_the_camera_is_not_compared(stand, capsys):

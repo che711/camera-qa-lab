@@ -90,7 +90,7 @@ OTA-2 and OTA-3 need a relay that cuts the power of the camera.
 
 ## 6. Firmware code on the computer
 
-These tests need no camera: the code is built with the usual compiler and runs in CI on every pull request. Today CI only builds the firmware.
+These tests need no camera: the code is built with the usual compiler. They belong to the [firmware repository](https://github.com/che711/esp32p4-guard-camera), its CI runs the tests.
 
 | Done | No. | What we check | Example |
 |---|---|---|---|

@@ -21,6 +21,8 @@ log = logging.getLogger(__name__)
 
 TIMEOUT_S = 10
 ATTEMPTS = 3
+# For the commands that the user runs: the password itself must not get into the logs and reports.
+ASKS = "curl asks for WEB_PASSWORD"
 
 
 @contextmanager
@@ -58,8 +60,8 @@ def _restore(camera: str, before: Mapping[str, Any]) -> bool:
         else:
             return True
     # Not an error: the test already has its answer, and it must not be lost.
-    command = f"curl -X POST -d '{json.dumps(before)}' {camera}/api/settings"
-    text = f"the camera settings were not restored, do it yourself: {command}"
+    command = f"curl -u camera -d '{json.dumps(before)}' {camera}/api/settings"
+    text = f"the camera settings were not restored, do it yourself, {ASKS}: {command}"
     print(f"WARNING: {text}")
     log.warning(text)
     return False
@@ -101,8 +103,8 @@ def _restore_guard(camera: Camera, on: bool) -> None:
             log.info("the guard is %s, as before", "on" if on else "off")
             return
     # Not an error, as with the settings.
-    command = f"curl -d '{json.dumps({'on': on})}' {camera.url}/api/guard"
-    text = f"the guard was not put back, do it yourself: {command}"
+    command = f"curl -u camera -d '{json.dumps({'on': on})}' {camera.url}/api/guard"
+    text = f"the guard was not put back, do it yourself, {ASKS}: {command}"
     print(f"WARNING: {text}")
     log.warning(text)
 

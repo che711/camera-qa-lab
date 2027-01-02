@@ -132,7 +132,8 @@ def slots(boards: Boards) -> Iterator[Callable[[File | None], dict[str, Any]]]:
         except (OSError, HTTPException, RuntimeError) as e:
             # Not an error of the run: its answers are saved and must not be lost.
             print(f"WARNING: the models of the camera were not put back: {e}", file=sys.stderr)
-            print(f"do it yourself: curl -X POST {camera.url}/api/model/activate?slot={active}")
+            address = f"{camera.url}/api/model/activate?slot={active}"
+            print(f"do it yourself, curl asks for WEB_PASSWORD: curl -u camera -X POST '{address}'")
 
 
 def measure(way: str, boards: Boards, dataset: str, folder: Path, onnx: Path | None) -> None:

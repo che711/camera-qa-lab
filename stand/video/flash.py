@@ -2,6 +2,10 @@
 
 The tests must check the code that is in the firmware project now, not what was uploaded last time.
 A folder without the source code is the copy of Jenkins: there the camera keeps its firmware.
+
+The passwords are inside the firmware. After a change in ``secrets.h`` the camera asks for the old
+ones until it gets the new firmware, so they are taken from the copy of Jenkins: it was made when
+the last firmware was put on the camera.
 """
 
 from __future__ import annotations
@@ -18,11 +22,13 @@ from http.client import HTTPException
 from pathlib import Path
 from typing import Any
 
+from stand.common import login
 from stand.video.boards import guard_off, only_run
 from stand.video.camera import Camera, update_password
 from stand.video.run import find_camera
 
 FILE = Path("build") / "p4-camera.bin"
+SECRETS = Path("main") / "secrets.h"
 # Places in the file: the description of the app is right after two headers, 24 and 8 bytes.
 VERSION = slice(48, 80)
 CONFIRM_S = 60  # usually 10 s after the camera has come back
@@ -54,6 +60,37 @@ def compile_firmware(project: Path, idf: Path) -> None:
         raise RuntimeError("the firmware was not built, the camera keeps the old one")
 
 
+def old_secrets() -> str:
+    """The text of ``secrets.h`` from the last upload. Empty: there is no copy or no rights."""
+    command = ["sudo", "-n", "cat", str(JENKINS / SECRETS)]
+    return subprocess.run(command, capture_output=True, text=True).stdout or ""
+
+
+def let_in(camera: Camera, password: str) -> str:
+    """Opens the page of the camera, with the old password if needed. ``password`` is the new one
+    for uploads, returns the one to begin with."""
+    try:
+        camera.status()
+    except login.Refused:
+        old = old_secrets()
+        login.log_in_old(camera.url, old)
+        camera.status()  # refused again: there is no old password, or it does not fit either
+        print("the camera still has the old password of its page, the new firmware will change it")
+        return login.find(old, "OTA_PASSWORD") or password
+    return password
+
+
+def upload(camera: Camera, build: Build) -> None:
+    code, answer = camera.upload(build.firmware, build.password)
+    if code == 403:  # only the password for uploads was changed
+        old = login.find(old_secrets(), "OTA_PASSWORD")
+        if old and old != build.password:
+            print("the camera still has the old password for uploads, uploading with it")
+            code, answer = camera.upload(build.firmware, old)
+    if code != 200:
+        raise RuntimeError(f"the camera refused the firmware: {code}, {answer}")
+
+
 def put(camera: Camera, build: Build) -> None:
     """Uploads the firmware, unless the camera runs it already, and waits for the confirmation."""
     fw = camera.status()["fw"]
@@ -61,9 +98,7 @@ def put(camera: Camera, build: Build) -> None:
         print(f"the camera already runs this build: {fw['version']} of {fw['built']}")
     else:
         print(f"the camera runs {fw['version']} of {fw['built']}, uploading {build.version}")
-        code, answer = camera.upload(build.firmware, build.password)
-        if code != 200:
-            raise RuntimeError(f"the camera refused the firmware: {code}, {answer}")
+        upload(camera, build)
         camera.wait_boot(time.monotonic())
     deadline = time.monotonic() + CONFIRM_S
     while True:
@@ -86,7 +121,7 @@ def copy_for_jenkins(project: Path) -> None:
         pwd.getpwnam("jenkins")
     except KeyError:
         return
-    for file in (FILE, Path("main") / "secrets.h"):
+    for file in (FILE, SECRETS):
         command = ["sudo", "-n", "install", "-D", "-o", "jenkins", "-g", "jenkins", "-m", "600"]
         command += [str(project / file), str(JENKINS / file)]
         if subprocess.run(command).returncode:
@@ -109,8 +144,10 @@ def main(argv: list[str] | None = None) -> int:
         password = update_password(project)
         compile_firmware(project, args.idf)
         camera = Camera(find_camera(args.camera, project))
-        with only_run(camera.url), guard_off(camera):
-            put(camera, Build((project / FILE).read_bytes(), password))
+        with only_run(camera.url):
+            password = let_in(camera, password)
+            with guard_off(camera):
+                put(camera, Build((project / FILE).read_bytes(), password))
         copy_for_jenkins(project)
     except (OSError, HTTPException, RuntimeError, AssertionError) as e:
         print(f"failed: {e}", file=sys.stderr)
