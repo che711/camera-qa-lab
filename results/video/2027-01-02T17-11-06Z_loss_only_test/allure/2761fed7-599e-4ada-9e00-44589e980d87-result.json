@@ -1,0 +1,68 @@
+{
+ "name": "The camera finds a stop sign, and twice in the same way",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "one stop sign in its place",
+   "status": "passed",
+   "start": 1798909804639,
+   "stop": 1798909804639
+  },
+  {
+   "name": "the second answer is the same",
+   "status": "passed",
+   "start": 1798909804640,
+   "stop": 1798909804640
+  },
+  {
+   "name": "the time of every step is there",
+   "status": "passed",
+   "start": 1798909804640,
+   "stop": 1798909804640
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "15e72721-5b54-44c3-8879-f1c78cd9297f-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909802896,
+ "stop": 1798909804640,
+ "uuid": "c84a4ba4-c95d-428a-a3da-54d7f0b6614d",
+ "historyId": "d6d5a87e7f8af8a3dde77ea25578df98",
+ "testCaseId": "d6d5a87e7f8af8a3dde77ea25578df98",
+ "fullName": "stand.video.test_detect#test_finds_an_object",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "ML model"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_detect"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_detect"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_detect.py"
+ ]
+}

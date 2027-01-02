@@ -1,0 +1,12 @@
+18:10:18.997 GET /api/status → 200 {"uptime_s": 29, "reset": "crash", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:10:19.008 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:10:19.020 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 956}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+18:10:19.686 POST /api/detect/capture → 200 {"frame_id": 849, "camera_us": 30051368, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.9, "infer": 469.9, "post": 4.1}, "detections": []}
+18:10:20.300 POST /api/detect/capture → 200 {"frame_id": 872, "camera_us": 30721852, "width": 800, "height": 800, "part": [0, 0, 800, 800], "model_sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "ms": {"pre": 10.5, "infer": 470.4, "post": 4.1}, "detections": []}
+18:10:20.300 step: the second frame is later than the first one
+18:10:20.301 step: the model got the whole frame, nothing else was asked for
+18:10:20.301 step: the first frame is gone
+18:10:20.312 GET /api/detect/frame?id=849 → 404 {"error": "no such frame: only the last one is kept"}
+18:10:20.312 step: the second one is there, whole
+18:10:20.687 GET /api/detect/frame?id=872 → 1280000 bytes
+18:10:20.729 camera settings restored

@@ -1,0 +1,76 @@
+{
+ "name": "Refuses a number instead of true",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'on: true or false'}",
+   "status": "passed",
+   "start": 1798909865287,
+   "stop": 1798909865287
+  },
+  {
+   "name": "the search is off, as it was",
+   "status": "passed",
+   "start": 1798909865287,
+   "stop": 1798909865335
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "e32fc2d8-5243-4246-b4e5-9eb4f4e4902b-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a number instead of true'"
+  },
+  {
+   "name": "path",
+   "value": "'/api/detect'"
+  },
+  {
+   "name": "body",
+   "value": "{'on': 1}"
+  }
+ ],
+ "start": 1798909865251,
+ "stop": 1798909865336,
+ "uuid": "350dc15e-97ff-44db-bf8b-72cf7a2406a3",
+ "historyId": "9998e4d479f98b557112e27d3beb4af9",
+ "testCaseId": "7f30e382e926ff97f8ee254bdcc6fd62",
+ "fullName": "stand.video.test_search#test_refuses_search",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

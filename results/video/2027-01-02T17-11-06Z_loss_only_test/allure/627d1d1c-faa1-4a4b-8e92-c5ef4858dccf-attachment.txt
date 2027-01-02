@@ -1,0 +1,9 @@
+18:06:25.447 GET /api/status → 200 {"uptime_s": 168, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:25.459 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:25.864 GET /capture → JPEG, 177110 bytes
+18:06:25.884 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:26.108 POST /api/settings {"hmirror": false} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": false, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:26.121 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": false, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:26.522 GET /capture → JPEG, 176108 bytes
+18:06:26.543 step: likeness to the old picture, turned by each setting: {'vflip': 0.08, 'hmirror': 0.88, 'nothing': 0.43}
+18:06:26.691 camera settings restored

@@ -1,0 +1,12 @@
+18:06:32.397 GET /api/status → 200 {"uptime_s": 175, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:32.410 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:32.440 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:32.451 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:32.762 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:32.855 GET /capture → JPEG, 177721 bytes
+18:06:32.884 POST /api/settings {"vflip": false, "contrast": 256} → 400 {"error": "value out of range or unknown mode"}
+18:06:32.884 step: the settings are the same
+18:06:32.898 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:33.273 GET /capture → JPEG, 178804 bytes
+18:06:33.282 step: likeness to the old picture, turned by each setting: {'vflip': 0.38, 'hmirror': 0.39, 'nothing': 0.77}
+18:06:33.326 camera settings restored

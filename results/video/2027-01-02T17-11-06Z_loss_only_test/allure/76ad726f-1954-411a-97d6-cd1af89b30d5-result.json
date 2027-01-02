@@ -1,0 +1,68 @@
+{
+ "name": "After a restart the settings and the video are the same",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "came back after 15 s",
+   "status": "passed",
+   "start": 1798909762200,
+   "stop": 1798909762201
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798909762201,
+   "stop": 1798909762232
+  },
+  {
+   "name": "the camera gives a picture",
+   "status": "passed",
+   "start": 1798909762232,
+   "stop": 1798909762360
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "db2c9d25-5569-4d6e-b91b-85a562a777c1-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909746647,
+ "stop": 1798909762361,
+ "uuid": "b3ff884e-0345-4447-956e-62291354d8ff",
+ "historyId": "53e61384563aec9de1a40051cb589a0d",
+ "testCaseId": "53e61384563aec9de1a40051cb589a0d",
+ "fullName": "stand.video.test_restart#test_restart",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera restart"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_restart"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_restart"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_restart.py"
+ ]
+}

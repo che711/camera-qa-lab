@@ -1,0 +1,31 @@
+18:06:18.508 GET /api/status → 200 {"uptime_s": 161, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:18.553 GET /api/status → 200 {"uptime_s": 161, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:18.640 GET /api/status → 200 {"uptime_s": 162, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:18.651 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:18.662 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:18.663 step: 800×1280
+18:06:18.840 POST /api/settings {"mode": {"width": 800, "height": 1280, "fps": 50}} → 200 {"mode": {"width": 800, "height": 1280, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:18.851 GET /api/settings → 200 {"mode": {"width": 800, "height": 1280, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:19.930 GET /capture → JPEG, 264135 bytes
+18:06:19.937 the picture is 800×1280
+18:06:19.938 step: 800×640
+18:06:20.067 POST /api/settings {"mode": {"width": 800, "height": 640, "fps": 50}} → 200 {"mode": {"width": 800, "height": 640, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:20.078 GET /api/settings → 200 {"mode": {"width": 800, "height": 640, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:20.557 GET /capture → JPEG, 139034 bytes
+18:06:20.560 the picture is 800×640
+18:06:20.560 step: 800×800
+18:06:20.678 POST /api/settings {"mode": {"width": 800, "height": 800, "fps": 50}} → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:20.690 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:21.238 GET /capture → JPEG, 170040 bytes
+18:06:21.253 the picture is 800×800
+18:06:21.253 step: 1920×1080
+18:06:21.407 POST /api/settings {"mode": {"width": 1920, "height": 1080, "fps": 30}} → 200 {"mode": {"width": 1920, "height": 1080, "fps": 30}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:21.464 GET /api/settings → 200 {"mode": {"width": 1920, "height": 1080, "fps": 30}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:22.238 GET /capture → JPEG, 667673 bytes
+18:06:22.282 the picture is 1920×1080
+18:06:22.283 step: 1280×960
+18:06:22.414 POST /api/settings {"mode": {"width": 1280, "height": 960, "fps": 45}} → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:22.431 GET /api/settings → 200 {"mode": {"width": 1280, "height": 960, "fps": 45}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:22.856 GET /capture → JPEG, 256756 bytes
+18:06:22.861 the picture is 1280×960
+18:06:23.036 camera settings restored

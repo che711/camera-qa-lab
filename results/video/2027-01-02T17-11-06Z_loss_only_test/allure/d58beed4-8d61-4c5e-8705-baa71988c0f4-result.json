@@ -1,0 +1,86 @@
+{
+ "name": "A person came and left: two events, each at once and only once",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "the first line is about the journal",
+   "status": "passed",
+   "start": 1798909831871,
+   "stop": 1798909831886
+  },
+  {
+   "name": "appeared: {'n': 1, 'event': 'appeared', 'class': 'person', 'score': 0.924, 'frame_id': 1305, 'frame_us': 43402744, 'event_us': 43910946}",
+   "status": "passed",
+   "start": 1798909832996,
+   "stop": 1798909832996
+  },
+  {
+   "name": "nothing new while the person is there",
+   "status": "passed",
+   "start": 1798909832996,
+   "stop": 1798909835007
+  },
+  {
+   "name": "gone: {'n': 2, 'event': 'gone', 'class': 'person', 'score': 0.0, 'frame_id': 1429, 'frame_us': 47017528, 'event_us': 47525249}",
+   "status": "passed",
+   "start": 1798909836580,
+   "stop": 1798909836580
+  },
+  {
+   "name": "the times are in order",
+   "status": "passed",
+   "start": 1798909836580,
+   "stop": 1798909836581
+  },
+  {
+   "name": "whoever comes later finds the same events in the journal",
+   "status": "passed",
+   "start": 1798909836581,
+   "stop": 1798909836600
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "c3199766-8304-4210-b24b-969f2df33fd2-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "start": 1798909830525,
+ "stop": 1798909836601,
+ "uuid": "7fbfe7c4-0135-4f0d-8c57-ec03eaeb0ad8",
+ "historyId": "10109228ac2c527a0d377e21ecb31ac6",
+ "testCaseId": "10109228ac2c527a0d377e21ecb31ac6",
+ "fullName": "stand.video.test_search#test_person_appears_and_goes",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

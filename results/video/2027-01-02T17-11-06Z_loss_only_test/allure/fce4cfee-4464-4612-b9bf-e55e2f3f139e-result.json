@@ -1,0 +1,76 @@
+{
+ "name": "Refuses a word instead of the number of an event",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "answer: 400, {'error': 'after: the number of an event'}",
+   "status": "passed",
+   "start": 1798909865852,
+   "stop": 1798909865852
+  },
+  {
+   "name": "the search is off, as it was",
+   "status": "passed",
+   "start": 1798909865852,
+   "stop": 1798909865907
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "315bd2f6-e838-41ed-890e-bf81395ae787-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'a word instead of the number of an event'"
+  },
+  {
+   "name": "path",
+   "value": "'/api/detect/events?after=last'"
+  },
+  {
+   "name": "body",
+   "value": "None"
+  }
+ ],
+ "start": 1798909865786,
+ "stop": 1798909865907,
+ "uuid": "1ea83d46-0d8a-4aeb-801d-5a2cf46eb0f7",
+ "historyId": "0293291c0d4c32c0f10703d284f3678b",
+ "testCaseId": "7f30e382e926ff97f8ee254bdcc6fd62",
+ "fullName": "stand.video.test_search#test_refuses_search",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Events"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_search"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_search"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_search.py"
+ ]
+}

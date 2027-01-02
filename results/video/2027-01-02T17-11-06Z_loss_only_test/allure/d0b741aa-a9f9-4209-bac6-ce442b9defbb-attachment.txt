@@ -1,0 +1,10 @@
+18:10:48.651 GET /api/status → 200 {"uptime_s": 59, "reset": "crash", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:10:48.670 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:10:48.681 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 956}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+18:10:48.694 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1317447559, "first": 1, "last": 2}
+18:10:48.704 POST /api/restart → 200 {"restarting": true}
+18:10:48.704 waiting until the camera comes back
+18:11:03.798 came back after 14.9 s: {"uptime_s": 12, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:11:03.820 GET /api/detect → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2606702712, "first": 0, "last": 0}
+18:11:03.820 step: now: {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 2606702712, "first": 0, "last": 0}
+18:11:04.130 camera settings restored

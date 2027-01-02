@@ -1,0 +1,8 @@
+18:06:34.687 GET /api/status → 200 {"uptime_s": 178, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:34.697 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:06:34.748 GET /api/status → 200 {"uptime_s": 178, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:34.817 POST /api/ota <65536 bytes> → 400 {"error": "not an ESP-IDF firmware, build/p4-camera.bin is needed"}
+18:06:34.817 step: answer: 400, {'error': 'not an ESP-IDF firmware, build/p4-camera.bin is needed'}
+18:06:34.817 step: the firmware is the same, the camera did not restart
+18:06:34.863 GET /api/status → 200 {"uptime_s": 178, "reset": "restart", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_0", "trial": false, "ota": true, "password": true}}
+18:06:34.897 camera settings restored

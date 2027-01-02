@@ -1,0 +1,23 @@
+18:10:42.980 GET /api/status → 200 {"uptime_s": 53, "reset": "crash", "fw": {"version": "1.9.0", "idf": "v6.1.1", "built": "02.01.2027 18:02", "slot": "ota_1", "trial": false, "ota": true, "password": true}}
+18:10:42.990 GET /api/settings → 200 {"mode": {"width": 800, "height": 800, "fps": 50}, "quality": 90, "vflip": true, "hmirror": true, "fixed_color": true, "exposure": "fixed", "brightness": 0, "contrast": 128, "saturation": 128, "hue": 0}
+18:10:42.999 GET /api/model → 200 {"active": 0, "running": {"detector": true, "self_test": true, "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "load_ms": 956}, "problem": null, "self_test": true, "max_bytes": 4124672, "slots": [{"name": "coco_detect_yolo11n_320_s8_v1", "bytes": 2989296, "sha256": "383b67556c491b7f5ded02f1f9542d512f454f6339cbd12528048f0ce64977a6", "answer": "b762ef9ae2875a1044049212e5c2f4a6c4dec531c8a26722d8c418239d90cbbb", "ok": true, "crashed": false}, {"name": "selftest", "bytes": 7648, "sha256": "a1305232f863bf9d0eac3baed14f70636087cda31bb4e1d49f59942ea7823aa1", "answer": null, "ok": true, "crashed": false}]}
+18:10:43.011 POST /api/detect {"on": true} → 200 {"on": true, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 0, "errors": 0, "period_ms": 0, "session": 1317447559, "first": 1, "last": 2}
+18:10:43.019 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":53979603}
+18:10:43.026 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":53986586}
+18:10:43.034 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":53993745}
+18:10:43.041 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":54001320}
+18:10:43.041 step: the answer to the oldest one has ended
+18:10:43.042 GET /api/detect/events?after=0&wait=1 → {"n":1,"event":"appeared","class":"person","score":0.924,"frame_id":1305,"frame_us":43402744,"event_us":43910946}
+18:10:43.042 GET /api/detect/events?after=0&wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1429,"frame_us":47017528,"event_us":47525249}
+18:10:43.042 step: the others hear that the camera is alive
+18:10:43.042 GET /api/detect/events?after=0&wait=1 → {"n":1,"event":"appeared","class":"person","score":0.924,"frame_id":1305,"frame_us":43402744,"event_us":43910946}
+18:10:43.042 GET /api/detect/events?after=0&wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1429,"frame_us":47017528,"event_us":47525249}
+18:10:48.047 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":58986973}
+18:10:48.048 GET /api/detect/events?after=0&wait=1 → {"n":1,"event":"appeared","class":"person","score":0.924,"frame_id":1305,"frame_us":43402744,"event_us":43910946}
+18:10:48.048 GET /api/detect/events?after=0&wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1429,"frame_us":47017528,"event_us":47525249}
+18:10:48.048 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":58993902}
+18:10:48.049 GET /api/detect/events?after=0&wait=1 → {"n":1,"event":"appeared","class":"person","score":0.924,"frame_id":1305,"frame_us":43402744,"event_us":43910946}
+18:10:48.049 GET /api/detect/events?after=0&wait=1 → {"n":2,"event":"gone","class":"person","score":0.000,"frame_id":1429,"frame_us":47017528,"event_us":47525249}
+18:10:48.049 GET /api/detect/events?after=0&wait=1 → {"session":1317447559,"first":1,"last":2,"on":true,"camera_us":59001903}
+18:10:48.569 POST /api/detect {"on": false} → 200 {"on": false, "rule": {"class": "person", "score": 0.5, "gone_after": 2}, "person": false, "frames": 9, "errors": 0, "period_ms": 583, "session": 1317447559, "first": 1, "last": 2}
+18:10:48.602 camera settings restored

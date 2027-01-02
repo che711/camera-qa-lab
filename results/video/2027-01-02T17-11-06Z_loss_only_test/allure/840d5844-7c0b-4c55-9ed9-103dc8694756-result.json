@@ -1,0 +1,68 @@
+{
+ "name": "Refuses quality 0",
+ "status": "passed",
+ "steps": [
+  {
+   "name": "refused: 400, value out of range or unknown mode",
+   "status": "passed",
+   "start": 1798909588514,
+   "stop": 1798909588514
+  },
+  {
+   "name": "the settings are the same",
+   "status": "passed",
+   "start": 1798909588514,
+   "stop": 1798909588524
+  }
+ ],
+ "attachments": [
+  {
+   "name": "log",
+   "source": "f10367e5-8b5a-4285-9f5b-9d5f8a51d04a-attachment.txt",
+   "type": "text/plain"
+  }
+ ],
+ "parameters": [
+  {
+   "name": "what",
+   "value": "'quality 0'"
+  }
+ ],
+ "start": 1798909588122,
+ "stop": 1798909588524,
+ "uuid": "08e0b5cf-1007-4398-9976-36c0c94f97f8",
+ "historyId": "e74f7c02c44daaf03095d34d8cd2109c",
+ "testCaseId": "6a0c33572bfaa5c9e72c99e135adf167",
+ "fullName": "stand.video.test_settings#test_wrong_values",
+ "labels": [
+  {
+   "name": "feature",
+   "value": "Camera settings"
+  },
+  {
+   "name": "parentSuite",
+   "value": "stand.video"
+  },
+  {
+   "name": "suite",
+   "value": "test_settings"
+  },
+  {
+   "name": "framework",
+   "value": "pytest"
+  },
+  {
+   "name": "language",
+   "value": "cpython3"
+  },
+  {
+   "name": "package",
+   "value": "stand.video.test_settings"
+  }
+ ],
+ "titlePath": [
+  "stand",
+  "video",
+  "test_settings.py"
+ ]
+}
